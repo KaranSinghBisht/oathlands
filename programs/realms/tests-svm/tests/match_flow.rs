@@ -57,7 +57,7 @@ fn reject_lobby_orders(game: &mut Game) {
         Some(&RuleError::LobbyNotReady.to_string()),
     );
     game.reject(
-        game.crank(instruction::GenerateMap { match_id: [1; 16] }),
+        game.crank(instruction::GenerateMap { match_id: [1; 16], max_steps: 1 }),
         None,
         anchor_lang::error::ErrorCode::ConstraintSeeds,
         None,

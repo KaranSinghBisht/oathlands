@@ -349,12 +349,7 @@ pub fn pick_and_generate(game: &mut Game, native: &mut MatchState, agents: u8) {
         if account.header.phase == engine::PLAYING {
             return;
         }
-        game.good(
-            "generate_map",
-            game.crank(instruction::GenerateMap { match_id: game.id }),
-            None,
-            GENERATE_LIMIT,
-        );
+        generate_adaptive(game);
         let account = game.state();
         let cursor = account.header.gen_cursor;
         assert!(cursor > native.header.gen_cursor || account.header.phase == engine::PLAYING);
@@ -366,4 +361,28 @@ pub fn pick_and_generate(game: &mut Game, native: &mut MatchState, agents: u8) {
         game.assert_native(native);
     }
     panic!("map generation did not finish");
+}
+
+/// Runs one map-generation transaction the way a client does: ask for many
+/// steps, and halve the request whenever the transaction runs out of compute.
+pub fn generate_adaptive(game: &mut Game) {
+    let mut steps = 32u8;
+    loop {
+        let ix = game.crank(instruction::GenerateMap {
+            match_id: game.id,
+            max_steps: steps,
+        });
+        match game.send(ix, None, GENERATE_LIMIT) {
+            Ok(meta) => {
+                assert!(meta.compute_units_consumed < u64::from(GENERAL_LIMIT));
+                game.samples
+                    .entry("generate_map")
+                    .or_default()
+                    .push(meta.compute_units_consumed);
+                return;
+            }
+            Err(_) if steps > 1 => steps /= 2,
+            Err(err) => panic!("generate_map: {:?}\n{}", err.err, err.meta.pretty_logs()),
+        }
+    }
 }

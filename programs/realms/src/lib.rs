@@ -38,8 +38,12 @@ pub mod realms {
         instructions::lobby::start(ctx, match_id)
     }
 
-    pub fn generate_map(ctx: Context<CrankMatch>, match_id: [u8; 16]) -> Result<()> {
-        instructions::play::generate(ctx, match_id)
+    pub fn generate_map(
+        ctx: Context<CrankMatch>,
+        match_id: [u8; 16],
+        max_steps: u8,
+    ) -> Result<()> {
+        instructions::play::generate(ctx, match_id, max_steps)
     }
 
     pub fn order(

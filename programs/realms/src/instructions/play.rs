@@ -5,23 +5,22 @@ use crate::errors::rule;
 use crate::events::{latest_after, lifecycle, publish, MAP_GENERATED};
 use crate::{state, OrderArgs, RealmsError};
 
-const STEP_RESERVE: u64 = 360_000;
-const FINAL_STEP_RESERVE: u64 = 865_000;
-const MAP_WORK_BUDGET: u64 = 960_000;
-
-pub fn generate(ctx: Context<CrankMatch>, match_id: [u8; 16]) -> Result<()> {
+/// Map generation is split into engine steps. The caller chooses how many steps
+/// to run in this transaction; a transaction that runs out of compute changes
+/// nothing, so the caller retries with fewer. The heavy final step always runs
+/// alone.
+pub fn generate(ctx: Context<CrankMatch>, match_id: [u8; 16], max_steps: u8) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
     let event = state::edit(&ctx.accounts.match_account, |state| {
         if !matches!(state.header.phase, engine::GENERATING | engine::PLAYING) {
             return rule(Err(engine::RuleError::NotGenerating));
         }
         let seq = state.header.event_seq;
-        let start = remaining_units();
-        while state.header.phase == engine::GENERATING {
-            let remaining = remaining_units();
-            let used = start.saturating_sub(remaining);
-            let available = remaining.min(MAP_WORK_BUDGET.saturating_sub(used));
-            if available < generation_reserve(state) {
+        for done in 0..max_steps.max(1) {
+            if state.header.phase != engine::GENERATING {
+                break;
+            }
+            if done > 0 && is_final_step(state) {
                 break;
             }
             if rule(engine::generate_map_step(state, now))? {
@@ -36,7 +35,7 @@ pub fn generate(ctx: Context<CrankMatch>, match_id: [u8; 16]) -> Result<()> {
     Ok(())
 }
 
-fn generation_reserve(state: &engine::MatchState) -> u64 {
+fn is_final_step(state: &engine::MatchState) -> bool {
     use engine::data::{EXTRA_NODES, RUINS_PER_SEAT};
     use engine::{tiers, MAX_ROWS, MAX_SEATS};
 
@@ -54,11 +53,7 @@ fn generation_reserve(state: &engine::MatchState) -> u64 {
         0
     };
     let finish = 3 * MAX_SEATS + 2 * MAX_ROWS + 1 + nodes + ruins;
-    if usize::from(state.header.gen_cursor) >= finish {
-        FINAL_STEP_RESERVE
-    } else {
-        STEP_RESERVE
-    }
+    usize::from(state.header.gen_cursor) >= finish
 }
 
 pub fn order(
@@ -107,17 +102,4 @@ pub fn advance(ctx: Context<CrankMatch>, match_id: [u8; 16]) -> Result<()> {
     })?;
     publish(match_id, event, None);
     Ok(())
-}
-
-#[inline]
-fn remaining_units() -> u64 {
-    #[cfg(target_os = "solana")]
-    // SAFETY: This syscall reads the current compute meter and takes no arguments.
-    unsafe {
-        solana_define_syscall::definitions::sol_remaining_compute_units()
-    }
-    #[cfg(not(target_os = "solana"))]
-    {
-        u64::MAX
-    }
 }

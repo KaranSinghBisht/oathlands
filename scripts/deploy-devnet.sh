@@ -26,7 +26,7 @@ balance_lamports() {
 before="$(balance_lamports)"
 [[ "$before" =~ ^[0-9]+$ ]] || { echo "Unable to read the wallet balance" >&2; exit 1; }
 solana --url "$rpc" --keypair "$wallet" --commitment confirmed program deploy \
-  --use-rpc --program-id "$program_key" "$program_binary"
+  --fee-payer "$wallet" --max-sign-attempts 60 --program-id "$program_key" "$program_binary"
 after="$(balance_lamports)"
 [[ "$after" =~ ^[0-9]+$ ]] || { echo "Unable to read the wallet balance" >&2; exit 1; }
 
