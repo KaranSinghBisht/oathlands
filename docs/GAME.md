@@ -88,7 +88,7 @@ tier-3 rules sit behind switches in `crates/engine/src/tiers.rs`; all are on.
 | System | What it is | Tier | Status |
 |---|---|---|---|
 | Map | Hex grid in three sizes (99, 165, 285 tiles), six terrains, generated on-chain | 1 | Built |
-| Rounds and Orders | Simultaneous rounds, 3 Orders each, 120-second failsafe timer | 1 | Built |
+| Rounds and Orders | Simultaneous rounds, 3 Orders each, 300-second failsafe timer (120 s until Fri Nov 27 evening) | 1 | Built |
 | Economy | Five resources: grain, timber, iron, gold, lore; income from cities and improved tiles | 1 | Built |
 | Cities and borders | Found, grow through three levels, claim tiles, get captured | 1 | Built |
 | Improvements | Farm, lumber camp, mine, fort | 1 | Built |

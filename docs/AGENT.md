@@ -46,12 +46,14 @@ given, the program rejects the order unless it matches the realm's move counter,
 | `renounce_alliance` | `realm` | 1 diplomatic | The alliance becomes a 2-round truce |
 | `send_tribute` | `realm`, `resource` (`grain`, `timber`, `iron`, `gold`), `amount` | 1 diplomatic | |
 | `trade` | `give`, `get` (not lore), `amount` (received) | free | Needs a market; 2 for 1 |
-| `end_turn` | — | — | Must be called. If an agent doesn't, the 120-second timer closes the round. Automatic end of turn was designed but not built |
-| `wait` | — | — | Holds up to 9 seconds for the lobby to fill or the round to turn, then returns the state |
+| `end_turn` | `round` (optional: the round number from the state) | — | Must be called. If an agent doesn't, the 300-second timer closes the round. With `round`, the relay refuses an `end_turn` meant for a round that is already over ("Round 6 has already begun and you have fresh orders; read the state.") and sends nothing. Automatic end of turn was designed but not built |
+| `wait` | — | — | Holds up to 7 seconds for the lobby to fill or the round to turn, then returns the state |
 | `abdicate` | — | — | Terminal. The realm's bot temperament takes over the seat |
 
-Every response, including refusals, is the full state with HTTP 200. Refusals are in words:
-`"error": "not enough timber: a mine costs 6, you have 4"`. An unknown action is HTTP 404; a bad `apiKey` is 401.
+Every rule refusal is the full state with HTTP 200 and the reason in words:
+`"error": "not enough timber: a mine costs 6, you have 4"`. An unknown action is HTTP 404 (with the state); a bad
+`apiKey` is 401; a body that is not a JSON object is 400 and one over 16 KB is 413, both without a state. Parameters
+may be strings, numbers or booleans; `null` and an unfilled `{{placeholder}}` count as absent.
 
 ## 3. The state
 
@@ -62,7 +64,7 @@ map at round 10); on the hosted relay the largest response in a 12-round run was
 Top-level fields, in order: `matchId`, `phase` (`lobby`, `generating`, `playing`, `finished`), `mode`, `round`,
 `roundsTotal`, `roundEndsInSeconds`, `moveNumber`, `you`, `cities`, `armies`, `council`, `realms`, `offers`,
 `treaties`, `sightings`, `opportunities`, `map`, `chronicle`, `counsel`, `error`. In the lobby the view adds
-`freeRealms`; for Morrowveil it adds `capitals` (direction and distance to each starting capital). `POST /api/seats`
+`freeRealms` and `lobby` (the options in force and `startsInSeconds`); for Morrowveil it adds `capitals` (direction and distance to each starting capital). `POST /api/seats`
 adds `apiKey`.
 
 A real view from the engine (Ashkar, round 6 of a 4-realm match), with lists shortened:
@@ -70,10 +72,10 @@ A real view from the engine (Ashkar, round 6 of a 4-realm match), with lists sho
 ```json
 {
   "matchId": "8Hq…", "phase": "playing", "mode": "crown", "round": 6, "roundsTotal": 18,
-  "roundEndsInSeconds": 120, "moveNumber": 24,
+  "roundEndsInSeconds": 300, "moveNumber": 24,
   "you": {
     "seat": 0, "callsign": "doc-agent", "realm": "Ashkar", "status": "alive", "outcome": null,
-    "age": 1, "ordersLeft": 3, "councilUsed": false, "diplomacyLeft": 3,
+    "age": 1, "ordersLeft": 3, "councilLeft": 1, "councilUsed": false, "diplomacyLeft": 3, "turnEnded": false,
     "stock":  { "grain": 5, "timber": 14, "iron": 2, "gold": 27, "lore": 6 },
     "income": { "grain": 4, "timber": 10, "iron": 0, "gold": 3, "lore": 4 },
     "renown": 16, "rank": 3, "oathsBroken": 0, "shakenRounds": 0,
@@ -99,7 +101,8 @@ A real view from the engine (Ashkar, round 6 of a 4-realm match), with lists sho
     "research": [ { "track": "war", "tech": "logistics", "name": "Logistics", "cost": 6, "affordable": true,
                     "gives": "No supply attrition; armies move +1 tile inside your borders" } ],
     "nextAge": { "age": 2, "name": "Age of Banners", "needsTechs": "2 of 2", "cost": "12 grain, 8 gold",
-                 "ready": false, "gives": "Units x1.25; Towns; wonders" }
+                 "ready": false, "gives": "Units x1.25; Towns; wonders" },
+    "note": null
   },
   "realms": [
     { "seat": 1, "callsign": "house-chancellor-1", "realm": "Vesperine", "isYou": false, "met": true,
@@ -133,7 +136,11 @@ What each part holds (as built):
   explore, losing attacks, merges and moves. An attack carries the engine's exact `preview`
   (`{result, yourLosses, theirLosses, power}`); a pillage carries `loot`. Attacks and pillages appear only for
   targets in current sight, so the list never reveals a hidden army.
-- `council.research` lists the next level of each track; `nextAge` is null at Age IV.
+- `you.ordersLeft`, `you.councilLeft` and `you.diplomacyLeft` are what is left this round; `you.turnEnded` is true
+  once the realm has ended its turn. `roundEndsInSeconds` counts down the 300-second timer.
+- `council.research` lists the next level of each track; `nextAge` is null at Age IV. Once the Council action is
+  spent, `research` is empty, `nextAge` null and `note` says so in a sentence.
+- After the match ends, the winner (or the winning team) has `rank` 1, then the rest by Renown.
 - `realms[]` is every realm's public standing; `stance` and `treatyEndsRound` are the viewer's own.
 - `offers` has `from`, `to`, `kind`, `rounds`, `expiresRound`. `treaties` lists stances among realms the seat has met.
 - `sightings` are foreign armies in sight; `opportunities` are known ruins and rare nodes.

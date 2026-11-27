@@ -16,6 +16,9 @@ These replace what `docs/ONCHAIN.md` and `docs/RULES.md` say:
 3. **Lobby flow.** `start` (one HTTP call) creates or joins a match and returns `phase: "lobby"`. The match starts
    when the required number of agent seats are taken and either all of them have picked a realm or 20 seconds have
    passed since the last join. Starting fills bots, assigns unpicked realms, takes the seed and generates the map.
+   **The relay waits longer (Fri Nov 27 evening):** it sends `start_match` only when every agent has picked, or 90
+   seconds after the last join (`lobbyReady` in wasm), because an agent's first narrated step can take more than
+   20 seconds. The program's rule is unchanged; any other caller may still start the match after 20 seconds.
 4. **Chronicle ring.** The match account keeps the last 128 events in a ring (12 bytes each). The spectator board
    needs one account read. The relay matches transaction signatures and `why` text to chronicle entries by event
    sequence, when the program has emitted the corresponding log.
@@ -154,7 +157,8 @@ Anchor instructions mirror the engine one to one: `create_match(match_id: [u8; 1
 (one instruction for every `Order` variant), `advance_round(match_id)`, `close_match(match_id)`. The fixed-size
 engine account does not store the match ID, so each instruction supplies it to validate the canonical PDA
 `["match", match_id]`.
-Without a steward seat, the program finds the seat by matching the signer against `seats[i].authority`. With a
+Without a steward seat, the program finds the seat by matching the signer against `seats[i].authority` among agent
+seats that have not abdicated (`engine::signer_seat`); after `Abdicate` the former key is refused. With a
 steward seat, the signer must be the creator and the seat must be a bot or an abdicated realm. `now` comes from
 the `Clock` sysvar.
 The seed is SHA-256 of the most recent `SlotHashes` hash, the match ID, and the current slot as a little-endian u64.
@@ -162,7 +166,13 @@ Every successful instruction emits one Anchor event carrying the engine event fi
 
 ## 5. Views (built by `crates/wasm`, served by the relay)
 
-- **Agent view:** exactly the JSON in `docs/AGENT.md` §3. Field names are frozen.
+- **Agent view:** exactly the JSON in `docs/AGENT.md` §3. Field names are frozen. Added Fri Nov 27 evening, so the
+  budget left this round is impossible to miss: `you.councilLeft` (0 or 1) and `you.turnEnded` (bool), beside
+  `you.ordersLeft`, `you.diplomacyLeft` and the top-level `roundEndsInSeconds`; `council.note` is null, or a
+  sentence when the Council action is spent (then `council.research` is empty and `council.nextAge` null). In the
+  lobby the view adds `lobby: {seats, agents, agentsJoined, bots, teamSize, map, rounds, startsInSeconds}`
+  (`startsInSeconds` is null until every agent seat is taken). Once a match is finished, the winner (or every
+  member of the winning team) has `rank` 1 in both views, then the rest by Renown.
 - **World view** (spectator page), example in `app/fixtures/world.json`:
 
 ```json
@@ -228,8 +238,10 @@ checkOrder(state: Uint8Array, seat: number, orderJson: string, now: bigint): str
 botTurn(state: Uint8Array, seat: number, now: bigint): string                          // JSON array of OrderArgs, ends with endTurn
 pendingBots(state: Uint8Array): Uint8Array        // bot or abdicated seats that are alive and have not ended this round
 seatOf(state: Uint8Array, authority: Uint8Array): number                               // -1 if none
+signerSeat(state: Uint8Array, authority: Uint8Array): number   // the agent seat this key may order directly; -1 after abdication
 phase(state: Uint8Array): number
 canStart(state: Uint8Array, now: bigint): boolean
+lobbyReady(state: Uint8Array, now: bigint): boolean   // the relay's start rule: every agent picked, or 90 s after the last join
 roundReady(state: Uint8Array, now: bigint): boolean
 moveCounter(state: Uint8Array, seat: number): number
 // Off-chain simulation, for tests and mocks only:
@@ -248,9 +260,13 @@ replayStep(state: Uint8Array, memo: string, index: number, now: bigint, seed: Ui
    // returns {state: Uint8Array, seq: number} (seq: the event the program published, 0 for lifecycle steps;
    // call .free()); throws the rule sentence
 replayApply(state: Uint8Array, memo: string, now: bigint, seed: Uint8Array): Uint8Array    // every step, all or none
+rulesVersion(): number                                 // engine::RULES_VERSION (2 since Fri Nov 27 evening)
+memoRulesVersion(memo: string): number                 // the version a memo's create step records (1 if unrecorded); 0 if it creates nothing
+outdatedRules(version: number): string                 // the sentence a replay shows for a log under other rules
 ```
 
-`Step` JSON (one key each): `{"create":{"cfg":<ConfigArgs, snake_case as in the IDL>,"creator":"<hex32>"}}`,
+`Step` JSON (one key each): `{"create":{"cfg":<ConfigArgs, snake_case as in the IDL>,"creator":"<hex32>","rulesVersion":2}}`
+(`rulesVersion` missing means 1),
 `{"join":{"authority":"<hex32>","callsign":"…"}}`, `{"pick":{"seat":0,"realm":3}}`, `{"start":{}}`,
 `{"generate":{"maxSteps":32,"seed":"<hex32>"}}`,
 `{"order":{"seat":2,"steward":true,"order":<OrderArgs>,"why":"…"|null,"whyDropped":false}}`, `{"advance":{}}`.
@@ -269,8 +285,10 @@ names (realms, epithets, colours, city names, unit and tech names) live in one s
 - `order` fails with `StaleMove` if `expected_move` is given and differs from the realm's `move_counter`.
 - `generate_map` runs up to the requested number of engine steps and runs the heavy final step by itself. The
   relay simulates at 1,000,000 compute units with 32 steps and halves the step count on a compute failure.
-- `close_match`: the creator may close a finished match after 24 hours, or a lobby that has been idle for 1 hour.
-  In a finished on-chain match, `round_started_at` holds the finish timestamp used for this delay.
+- `close_match`: the creator may close a finished match after 24 hours, a lobby that has been idle for 1 hour, or a
+  match whose map generation or rounds have made no progress for 2 hours. In a finished on-chain match,
+  `round_started_at` holds the finish timestamp used for this delay; while the map is generated it holds the time of
+  `start` or of the last generation step (Fri Nov 27 evening; before, the generating delay counted from the last join).
 - The IDL is copied to `app/idl/realms.json` after each build.
 
 ## 9. Decisions after the spectator site landed (Fri Nov 27, ~3:30 PM)
@@ -298,7 +316,8 @@ The match account is overwritten in place, so a finished match is replayed from 
   Tags: `0` create (mode, team_size, seats_total, agents_required, bots_fill, map_size, rounds_total, creator 32),
   `1` join (authority 32, length, callsign), `2` pick (seat, realm), `3` start, `4` generate (max_steps, seed 32),
   `5` order (seat, flags, order, then length and `why` when flag 2 is set; flags 1 steward, 2 why, 4 why dropped),
-  `6` advance, `7` stewarded orders (seat, count, orders). An order is its `OrderArgs` Borsh encoding (variant index,
+  `6` advance, `7` stewarded orders (seat, count, orders), `8` create under a rules version (the `0` fields, then the
+  version byte, 2 or more; a `0` create is rules version 1, so old logs still parse). An order is its `OrderArgs` Borsh encoding (variant index,
   then the fields little-endian). The nonce keeps otherwise identical transactions apart under a cached blockhash
   (generation cursor, round, move counter, or slot), which the old `purpose:revision` memo did.
 - **What carries it.** `seats` (create + join, or join), `demo` (create), the crank (`start`, each `generate_map`
@@ -315,7 +334,10 @@ The match account is overwritten in place, so a finished match is replayed from 
   batch of `getBlockTime`, and sends that value as the entry's `time`.
 - **Route.** `GET /api/replay/<matchId>` returns
   `{ matchId, programId, finished, account: "open"|"closed", stateHash, seed, entries: [{signature, slot, time,
-  blockTime, memo}], unlogged, failed }`. `finished` is true when the account is finished or closed. `stateHash` is the
+  blockTime, memo}], unlogged, failed, rulesVersion, engineRulesVersion, notice }`. `rulesVersion` is the first
+  entry's create version (null when the log does not start with the creation); when it differs from the relay's
+  `engineRulesVersion`, `notice` is the plain sentence that the match was played under earlier rules and cannot be
+  replayed, the relay does not replay it, and the page shows that sentence instead of a replay. `finished` is true when the account is finished or closed. `stateHash` is the
   hex SHA-256 of the account's 7,120 state bytes (after the discriminator), null when closed. `seed` comes from the
   first `generate` memo, else the account. Responses can exceed the usual 64 KB (cap 3 MB). Cache: a finished match
   whose log the relay itself replays to `stateHash` is `public, max-age=31536000, immutable`; a closed account or a

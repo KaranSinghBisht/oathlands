@@ -35,7 +35,7 @@ export interface StepResult {
 
 const PLAYING = 2;
 const START = 1_700_000_000n;
-/** An order takes a quarter of a second of match time, so a round stays well inside its 120-second limit. */
+/** An order takes a quarter of a second of match time, so a round stays well inside its 300-second limit. */
 const ORDER_SECONDS = 0.25;
 const MAX_ORDERS_PER_SEAT = 24;
 const END_TURN = JSON.stringify({ endTurn: {} });

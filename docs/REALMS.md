@@ -28,7 +28,9 @@ Each realm has **traits** (always on), one **unique unit** that replaces a stand
 | **Morrowveil** | The Veiled Court | Midnight `#4B4E7A` | Crescent | Schemer who knows every secret and breaks oaths cheaply |
 
 ### Aurevane, the Gilded League
-- **Traits:** markets give +2 more gold. Each trade route gives +1 more. Tribute you receive is increased by 10%.
+- **Traits:** markets give +2 more gold. Each trade route gives +1 more. The first tribute you receive each round is
+  increased by 10% (rounded down), unless it comes from a sworn ally or a teammate; later tributes that round arrive
+  at face value. (The limit stops two partners from growing their stock by passing the same gold back and forth.)
 - **Unique unit, Free Blades** (replaces Spears): cost 3 gold instead of 4 grain, and their upkeep is paid in gold.
 - **Start:** +8 gold; Markets (Coin 1) already known.
 

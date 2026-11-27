@@ -45,7 +45,7 @@ pub const UNIQUE_UNITS: [(usize, &str); 8] = [
 pub const REALM_POWERS: [&[&str]; 8] = [
     &[
         "Markets give +2 more gold and trade routes +1 more",
-        "Tribute you receive is increased by 10%",
+        "The first tribute you receive each round is increased by 10%, unless it comes from an ally or teammate",
         "Free Blades replace Spears: they cost 3 gold and eat gold, not grain",
     ],
     &[

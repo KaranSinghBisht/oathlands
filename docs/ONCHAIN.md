@@ -44,8 +44,9 @@ PDA.
 | **Total** | | | **7,120** |
 
 Rent is 36,860,480 lamports (about 0.037 SOL) per match on devnet, measured on a relay-made account. The creator gets
-it back on `close_match`: after 1 hour for an idle lobby, 2 hours for a match stalled in generation or play, and
-24 hours after a finish. Until then the account is the replay.
+it back on `close_match`: after 1 hour for an idle lobby, 2 hours for a match stalled in generation (counted from the
+start or the last generation step) or play (from the last round turn), and 24 hours after a finish. Until then the
+account is the replay. Nothing in this repo calls `close_match` yet, so the rent is not returned today.
 
 There is no global account and no admin instruction: no key can change a match. The upgrade authority is the deploy
 wallet, as usual on devnet.
@@ -57,19 +58,20 @@ Every instruction takes `match_id: [u8; 16]` first. The table is the deployed pr
 | Instruction | Who signs | What it does |
 |---|---|---|
 | `create_match(match_id, cfg)` | Anyone (the payer becomes creator and rent payer) | Creates the account with mode, team size, seats, agents to wait for, bot fill, map size, rounds |
-| `join_match(match_id, callsign)` | The seat's key | Takes a free seat with a 1–24 character printable ASCII callsign. Joining again with the same key returns the same seat |
+| `join_match(match_id, callsign)` | The seat's key | Takes a free seat with a callsign of 1–24 bytes of UTF-8 without control characters. Joining again with the same key returns the same seat |
 | `pick_realm(match_id, realm)` | Seat | Lobby only; realms can't be duplicated |
-| `start_match(match_id)` | Anyone | When the required agents have joined and either all have picked or 20 seconds have passed since the last join: fills bots, assigns unpicked realms, takes the seed |
+| `start_match(match_id)` | Anyone | When the required agents have joined and either all have picked or 20 seconds have passed since the last join: fills bots, assigns unpicked realms, takes the seed. The relay waits for every pick or 90 seconds before it sends this |
 | `generate_map(match_id, max_steps)` | Anyone | Runs up to `max_steps` generation steps; the heavy final step runs by itself. Repeat until the phase is `playing`, which starts round 1 |
 | `order(match_id, order, why, expected_move, steward_seat)` | Seat, or the creator as steward | One instruction for all 15 order kinds (below) |
-| `advance_round(match_id)` | Anyone | Succeeds only if every living realm has ended its turn or the 120-second timer has run out |
+| `advance_round(match_id)` | Anyone | Succeeds only if every living realm has ended its turn or the 300-second timer has run out |
 | `close_match(match_id)` | Creator | Closes the account and returns rent, after the delays in §2 |
 
 `order` covers: `Move` (army, to, half), `Recruit`, `Build` (improvement, walls or wonder), `FoundCity`,
 `UpgradeCity`, `Research` (track), `AdvanceAge`, `ProposeTreaty`, `AnswerTreaty`, `DeclareWar`, `RenounceAlliance`,
 `SendTribute`, `Trade`, `EndTurn` and `Abdicate`.
 
-- Without `steward_seat`, the program finds the seat whose authority signed. With it, the signer must be the match
+- Without `steward_seat`, the program finds the agent seat whose authority signed; once an agent abdicates, its key
+  no longer orders the seat. With it, the signer must be the match
   creator and the seat must be a bot or an abdicated realm. House bots have no key of their own, so this is how the
   relay plays them.
 - `expected_move` makes a retried call fail with `StaleMove` instead of applying twice.

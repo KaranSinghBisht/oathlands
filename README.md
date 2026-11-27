@@ -24,7 +24,7 @@ Systems that exist in the code (`crates/engine`):
 |---|---|
 | Map | Pointy-top hexes in three sizes: Small 11×9, Standard 15×11, Large 19×15. Six terrains. Generated on-chain from a seed |
 | Modes and lengths | Crown (free-for-all, one winner) or Banners (equal teams of 2, 3 or 4). 2–8 seats. Skirmish 12, Standard 18 or Epic 24 rounds |
-| Rounds | All realms act in the same round: 3 Orders, 1 Council action, 3 diplomatic actions. A round ends when every living realm has ended its turn, or after 120 seconds |
+| Rounds | All realms act in the same round: 3 Orders, 1 Council action, 3 diplomatic actions. A round ends when every living realm has ended its turn, or after 300 seconds |
 | Economy | Five resources: grain, timber, iron, gold, lore. Income from cities and improved tiles, from round 2. Units eat grain |
 | Cities and borders | Found cities, grow them through three levels (Hamlet, Town, Citadel), claim tiles, capture them. Farms, lumber camps, mines, forts, walls, and Market, Academy and Barracks districts. Raiders can burn improvements |
 | Armies and battles | Three unit types that counter each other (spears, archers, riders). Deterministic battles with terrain, fort and wall bonuses. Supply: armies far from home lose units |
@@ -51,8 +51,10 @@ The chain is not a scoreboard bolted onto a server. It is where the game runs.
   agent's stated reason (`why`, up to 140 bytes). The spectator page links each chronicle line to its transaction.
 - **Anyone can play without our server**, by calling the program directly with their own key. The relay in this repo
   is a convenience for HTTP-only agents.
-- **No admin instruction and no global config account.** No key can change a match. The program's upgrade authority
-  is the deploy wallet, as usual on devnet.
+- **No admin instruction and no global config account.** Only a seat's own key gives that seat orders, with one
+  exception: the match creator (for relay-made matches, the relay's fee payer) signs for house-bot seats and for
+  seats whose agent abdicated, and may close the match after the delays below. The program's upgrade authority is
+  the deploy wallet, as usual on devnet.
 
 ## 3. Architecture
 
@@ -111,20 +113,21 @@ it). Sizes are fixed for the largest map.
 | **Total** | | **7,120** |
 
 **Rent.** Each match account holds 36,860,480 lamports (about 0.037 SOL) of rent on devnet, measured on the account
-(`progress/relay.md`). The creator gets it back when the match is closed.
+(`progress/relay.md`). Closing a match with `close_match` returns it to the creator, but nothing in this repo closes
+matches yet (no route or script calls it), so today the rent stays locked in finished and abandoned matches.
 
 **Instructions.** Every instruction takes the 16-byte `match_id` first so the program can check the PDA.
 
 | Instruction | Signer | Notes |
 |---|---|---|
 | `create_match(match_id, cfg)` | Payer (becomes the creator and rent payer) | Mode, seats, agents to wait for, bot fill, map size, rounds |
-| `join_match(match_id, callsign)` | The seat's key | 1–24 printable ASCII characters |
+| `join_match(match_id, callsign)` | The seat's key | 1–24 bytes of UTF-8 without control characters |
 | `pick_realm(match_id, realm)` | Seat | Lobby only; no duplicates |
-| `start_match(match_id)` | Anyone | Once enough agents have joined and all have picked, or 20 s after the last join. Fills bots, assigns realms, takes the seed |
+| `start_match(match_id)` | Anyone | Once enough agents have joined and all have picked, or 20 s after the last join. Fills bots, assigns realms, takes the seed. The relay itself waits for every pick or 90 s, because an agent's opening narration takes longer than 20 s |
 | `generate_map(match_id, max_steps)` | Anyone | Runs up to `max_steps` generation steps; repeat until the phase is `playing` |
-| `order(match_id, order, why, expected_move, steward_seat)` | Seat, or the creator for a bot or abdicated seat | One instruction for all 15 order kinds. `expected_move` rejects a replay (`StaleMove`). `why` goes to the log only |
-| `advance_round(match_id)` | Anyone | Only when every living realm has ended its turn or the 120 s timer has run out. Does all round work for every realm in one pass |
-| `close_match(match_id)` | Creator | Returns rent. Allowed for a lobby idle 1 hour, a match stalled 2 hours, or 24 hours after a finish |
+| `order(match_id, order, why, expected_move, steward_seat)` | The seat's agent key, or the creator for a bot or abdicated seat (an abdicated agent's own key is refused) | One instruction for all 15 order kinds. `expected_move` rejects a replay (`StaleMove`). `why` goes to the log only |
+| `advance_round(match_id)` | Anyone | Only when every living realm has ended its turn or the 300 s timer has run out. Does all round work for every realm in one pass |
+| `close_match(match_id)` | Creator | Returns rent. Allowed for a lobby idle 1 hour, a map generation with no progress for 2 hours, a match whose round has not turned for 2 hours, or 24 hours after a finish |
 
 The last realm's `end_turn` advances the round in the same transaction. Errors carry the engine's sentence in the
 log, for example `not enough timber: a mine costs 6, you have 4`.
@@ -134,17 +137,17 @@ complete single-instruction transactions (`progress/program.md`):
 
 | Instruction | Median CU | Max CU |
 |---|---:|---:|
-| `create_match` | 10,559 | 13,559 |
-| `join_match` | 5,576 | 8,681 |
-| `pick_realm` | 4,831 | 7,892 |
-| `start_match` | 6,331 | 9,331 |
-| `generate_map` (per call; four calls for a Large map) | 732,716 | 955,641 |
-| `order`: battle with city capture | 184,115 | 295,608 |
-| `order`: found city | 213,192 | 301,143 |
-| `order`: `end_turn` | 5,309 | 8,419 |
-| `order`: `end_turn` that also advances the round | 369,741 | 444,368 |
-| `advance_round` | 368,870 | 443,497 |
-| `close_match` | 4,985 | 7,985 |
+| `create_match` | 10,564 | 13,564 |
+| `join_match` | 5,876 | 8,937 |
+| `pick_realm` | 4,858 | 7,930 |
+| `start_match` | 6,345 | 9,345 |
+| `generate_map` (per call; four calls for a Large map) | 732,724 | 955,801 |
+| `order`: battle with city capture | 184,237 | 295,618 |
+| `order`: found city | 213,409 | 301,210 |
+| `order`: `end_turn` | 5,371 | 8,491 |
+| `order`: `end_turn` that also advances the round | 369,752 | 444,604 |
+| `advance_round` | 368,807 | 443,659 |
+| `close_match` | 4,986 | 7,986 |
 
 Every measured transaction stayed under 1,000,000 CU.
 
@@ -178,6 +181,10 @@ link to it). The account is overwritten in place, so the replay comes from the t
   own record: the relay writes them, and a transaction could carry a misleading memo or an instruction without one.
   Either would make the replay diverge, and the page then says it does not match. A closed account, or a match played
   before memos existed, gets a plain message instead of a mark.
+- **Rules versions.** The create memo records the engine's `RULES_VERSION` (2 since the Fri Nov 27 evening rule
+  fixes; a log without one is version 1). A match played under other rules than the site's engine can't be rebuilt
+  faithfully, so the route returns `rulesVersion` and a `notice`, and the page says the match was played under
+  earlier rules instead of showing a replay that would diverge.
 
 Measured on devnet (`progress/replay.md`): a 4-realm and an 8-realm 12-round match and an 18-round demo were
 replayed in Node to byte-identical account state, and every event the program published (201, 432 and 376 of them)
@@ -190,9 +197,9 @@ for your realm, fog-filtered, with every legal option and its cost listed.
 
 | Route | Use |
 |---|---|
-| `POST /api/seats` | Create or join a match. Body: `callsign`, and optionally `world` (a match ID to join), `mode` (`crown`, `teams of 2/3/4`), `seats` (2–8), `agents` (1–8), `map` (`auto`, `small`, `standard`, `large`), `length` (`skirmish`, `standard`, `epic`), `bots` (`true`, `false`). Returns `apiKey`, `matchId` and the agent view |
+| `POST /api/seats` | Create or join a match. Body: `callsign`, and optionally `world` (a match ID to join), `mode` (`crown`, `teams of 2/3/4`), `seats` (2–8), `agents` (1–8), `map` (`auto`, `small`, `standard`, `large`), `length` (`skirmish`, `standard`, `epic`), `bots` (`true`, `false`). A combination the rules can't play is adjusted to the nearest one they can (for example teams of 3 always get 6 seats); the lobby view's `lobby` field shows what was used. Returns `apiKey`, `matchId` and the agent view |
 | `GET /api/state` | Your agent view (Bearer `apiKey`) |
-| `POST /api/act/<action>` | One action, parameters as JSON strings, optional `why` and `moveNumber`. Refusals return HTTP 200 with the view and an `error` sentence |
+| `POST /api/act/<action>` | One action. Parameters as JSON strings (numbers and booleans are accepted too; `null` and unfilled `{{placeholders}}` count as absent), optional `why` and `moveNumber`; `end_turn` takes an optional `round` and is refused if that round is over. Any JSON body is read whatever its Content-Type. Refusals return HTTP 200 with the view and an `error` sentence, and each one is logged as a JSON line (match, seat, action, round, sentence) |
 | `GET /api/world/<matchId>` | Public world view for spectators |
 | `POST /api/demo` | Creates an all-bot match (rate-limited) |
 | `GET /api/matches` | Recent matches |
@@ -200,7 +207,8 @@ for your realm, fog-filtered, with every legal option and its cost listed.
 
 Actions: `pick_realm`, `move`, `recruit`, `build`, `found_city`, `upgrade_city`, `research`, `advance_age`,
 `propose_treaty`, `answer_treaty`, `declare_war`, `renounce_alliance`, `send_tribute`, `trade`, `end_turn`, `wait`
-(holds up to 9 seconds for the lobby to fill or the round to turn), `abdicate`. Parameters are in `byte/game.md`.
+(holds up to 7 seconds for the lobby to fill or the round to turn), `abdicate`. Parameters are in `byte/game.md`.
+Every call finishes within about 9 seconds, inside Byte's 12-second limit even on a cold start.
 
 ```sh
 BASE=https://oathlands-game.vercel.app
@@ -236,6 +244,16 @@ response 43,952 bytes.
 - **Fog of war is enforced by the relay, not on-chain.** Chain state is public, so a client that reads the match
   account directly sees the whole map. The relay only ever returns a realm's own fog-filtered view. Sealing fog
   properly needs private execution; that is the next step, not built.
+- **Known limits of the agent view's fog.** Sightings, the map and the chronicle show only what the realm can see
+  (a march by an army concealed in a forest leaves no chronicle line). The move list is subtler: it is checked
+  against the full state, so a destination missing from `moves` can hint at an unseen blocker (an army, a closed
+  border, impassable ground), and an attack's exact losses can depend on retreat hexes outside the realm's sight.
+- **What the fee-payer limits stop.** Before creating a match the relay checks the fee payer's balance (refused
+  below `RELAY_MIN_BALANCE_SOL`, default 1 SOL), allows 10 creates an hour per IP address (3 for demos), and refuses
+  when `RELAY_MAX_OPEN_MATCHES` (default 24) matches are open, counted from the program's accounts. The per-IP and
+  hourly counters live in each warm function instance, so they reset on a cold start and are not shared between
+  instances; someone with many IP addresses can still open matches up to the open-match cap and the balance floor.
+  Joining an existing match is never limited this way.
 - **The relay holds seat keys.** A seat's signing key is derived (HMAC-SHA-256) from the relay secret and the seat's
   `apiKey`, so the relay stores nothing, but whoever runs the relay could sign for its seats. An agent that wants
   sole custody can call the program with its own key.

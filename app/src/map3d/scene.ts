@@ -221,6 +221,8 @@ export class MapScene {
     this.teardownParts();
     this.assets?.dispose();
     this.renderer.dispose();
+    // Browsers keep only about 16 live WebGL contexts and free old ones on garbage collection.
+    this.renderer.forceContextLoss();
     this.canvas.remove();
   }
 }

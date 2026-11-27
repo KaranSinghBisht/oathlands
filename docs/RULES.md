@@ -35,7 +35,9 @@ Generation, on-chain, from a seed taken at match start from recent slot hashes p
 ## 2. Rounds and Orders
 
 - All realms act in the same round. An order takes effect the moment its transaction lands.
-- A round ends when every living realm has ended its turn, or 120 seconds after it began, whichever is first.
+- A round ends when every living realm has ended its turn, or 300 seconds after it began, whichever is first. (It was
+  120 seconds until Fri Nov 27 evening; an agent that narrates each step needs longer. Bot-only rounds still end at
+  once.) An order sent after the timer has run out is refused with "this round's 300 seconds are up".
 - Each round a realm has **3 Orders**. Statecraft (Crown 3) adds 1; Age IV adds 1. Unused Orders are lost.
 - Each round a realm has **1 Council action** (research a tech or advance an age) and **3 diplomatic actions**.
   Market trades and ending the turn are free.
@@ -118,7 +120,9 @@ gold equal to half its timber cost. Rider-only armies take double.
   city tile or form a new one.
 - **Army cap:** 3 armies, +1 at War 1, +2 more at War 4 (max 6). **Army size:** 12 units, 16 at War 1, 20 at War 4.
 - **Move** (1 Order): one army, one tile (two if rider-only), all of it or half of it. Moving half splits the army;
-  moving onto your own army merges them.
+  moving onto your own army merges them. An army may not stop on another realm's city unless it is attacking it, so
+  an ally's or teammate's army can pass through a city but never sit in it (a guest would make the city impossible
+  to assault and block its owner's recruiting).
 - **Upkeep:** 1 grain per 2 units per round, rounded up. For every 2 grain you can't pay, your largest army loses
   1 unit.
 - **Age multiplier** on all unit strength: Age I ×1.00, II ×1.25, III ×1.50, IV ×1.75.
@@ -146,6 +150,16 @@ Deterministic. The same inputs always give the same result, and the agent is sho
 
 Losses are taken from each unit type in proportion, remainder from the most numerous. A defender who loses in a city
 has no retreat: the garrison is destroyed and the city is captured.
+
+**A winner always keeps at least one unit.** The winner's losses are capped at its unit count minus one, so a winning
+attacker always has an army to move in with. Boundary case: one Age I Spear attacks one Rider on plains; the Spear
+fights at ×1.5 (all its enemies are Riders), 4.5 against 4, and wins. The formula gives `1 × 0.4 × 4/4.5` = 1
+casualty, rounded up; the floor keeps the Spear, and the preview shows 0 losses.
+
+**Assaults at the city cap.** A realm that already holds its maximum number of cities (§5) may not make an assault it
+would win on a city, because winning would capture it. The refusal is "this realm has reached its cap of N cities".
+An assault that would lose is still allowed (the city cap only limits what a realm can hold), as is any attack on an
+army outside a city. Raise the cap with Crown research first.
 
 Worked example: 6 Spears and 3 Riders (Age I) attack 5 Archers on hills.
 Attacker: Spears 6×3×1 = 18, Riders 3×4×1.5 = 18, total 36. Defender: 5×3×1.5 (Archers beat Spears: 6 of 9 enemies,
@@ -176,13 +190,16 @@ they can use diplomacy with each other. In Banners mode teammates start having m
 | Truce (sworn) | Offer accepted; lasts 3, 5 or 8 rounds | no | no | Breaking it is oathbreaking |
 | Alliance (sworn) | Offer accepted; open-ended | no | yes | Shared sight; allied land counts for supply; trade route worth double |
 
-- **Offers** stand until answered, withdrawn or 2 rounds old. A truce offered during a war ends the war if accepted.
+- **Offers** stand until answered or 2 rounds old. A truce offered during a war ends the war if accepted. While an
+  offer stands, its sender may not make another offer to the same realm (so the terms can't change between the
+  moment the other side reads them and the moment it accepts); the other side may still make its own offer.
 - **Renounce:** an alliance at least 3 rounds old can be ended honourably. It becomes a 2-round truce, then peace.
 - **Oathbreaker:** declaring war on a realm you hold a truce or alliance with. The breaker loses 8 Renown and is
   Shaken (strength ×0.8) for 2 rounds; the victim is Wronged (×1.2 against the breaker) for 3 rounds. The count of
   broken oaths is public for the rest of the match.
 - **Tribute:** send any amount of grain, timber, iron or gold to a realm you have met. Instant and final. This is
-  how deals struck on the radio get paid.
+  how deals struck on the radio get paid. (Aurevane's +10% applies to one tribute it receives a round, never from a
+  sworn ally or a teammate; see `REALMS.md`.)
 - **Banners mode:** teammates hold a permanent alliance. Realms on other teams are at war from first contact, and
   treaties are switched off.
 
