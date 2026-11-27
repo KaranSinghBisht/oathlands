@@ -245,6 +245,22 @@ impl Game {
         )
     }
 
+    /// An order for `seat` through `steward_seat`, signed by the payer (the creator) when `signer` is None, or by
+    /// one of the seat keys.
+    pub fn steward(&self, signer: Option<usize>, seat: u8, order: Order, expected_move: Option<u32>) -> Instruction {
+        let authority = signer.map_or(self.payer.pubkey(), |i| self.signers[i].pubkey());
+        self.ix(
+            accounts::SeatMatch { match_account: self.pda, authority },
+            instruction::Order {
+                match_id: self.id,
+                order: OrderArgs::from(order),
+                why: None,
+                expected_move,
+                steward_seat: Some(seat),
+            },
+        )
+    }
+
     pub fn checked_order(&mut self, seat: usize, order: Order, label: &'static str) -> MatchEvent {
         let state = self.state();
         engine::check(&state, seat as u8, &order, self.now).unwrap_or_else(|error| {

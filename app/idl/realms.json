@@ -509,7 +509,7 @@
     {
       "code": 6003,
       "name": "InvalidCallsign",
-      "msg": "A callsign must contain 1 to 24 printable ASCII bytes"
+      "msg": "A callsign must contain 1 to 24 UTF-8 bytes without control characters"
     },
     {
       "code": 6004,
@@ -759,7 +759,7 @@
     {
       "code": 6064,
       "name": "CreatorRequired",
-      "msg": "Only the creator can close this match"
+      "msg": "Only the match creator may sign this instruction"
     },
     {
       "code": 6065,

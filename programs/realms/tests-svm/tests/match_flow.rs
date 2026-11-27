@@ -123,6 +123,7 @@ fn play_match(game: &mut Game, native: &mut MatchState) -> MatchEvent {
             }
             game.assert_native(native);
         }
+        steward_bot_turn(game, native, 3);
         game.set_time(native.header.round_started_at + engine::data::TIMEOUT);
         assert!(engine::round_ready(native, game.now));
         let event = game.good(
@@ -142,6 +143,72 @@ fn play_match(game: &mut Game, native: &mut MatchState) -> MatchEvent {
         }
         game.assert_native(native);
     }
+}
+
+/// The creator plays a house bot's turn through `steward_seat`, the way the relay does.
+fn steward_bot_turn(game: &mut Game, native: &mut MatchState, seat: u8) {
+    if !native.is_living(seat) {
+        return;
+    }
+    let first = find_order(native, seat, game.now);
+    let plan = if first == Order::EndTurn { vec![first] } else { vec![first, Order::EndTurn] };
+    for order in plan {
+        let counter = native.realms[usize::from(seat)].move_counter;
+        let event = game.good("steward_order", game.steward(None, seat, order, Some(counter)), None, GENERAL_LIMIT);
+        compare_event(&event, engine::apply(native, seat, order, game.now).unwrap());
+        game.assert_native(native);
+    }
+}
+
+#[test]
+fn steward_seat_serves_only_the_creator_and_only_bot_or_abdicated_seats() {
+    let mut game = Game::new([0x5e; 16]);
+    let mut native = engine::boxed_zeroed();
+    create_and_join(&mut game, &mut native, 2);
+    pick_and_generate(&mut game, &mut native, 2);
+    game.reject(
+        game.steward(None, 0, Order::EndTurn, None),
+        None,
+        RealmsError::SeatSignerRequired,
+        None,
+    );
+    game.reject(
+        game.steward(Some(1), 3, Order::EndTurn, None),
+        Some(1),
+        RealmsError::CreatorRequired,
+        None,
+    );
+    game.checked_order(1, Order::Abdicate, "order_abdicate");
+    engine::apply(&mut native, 1, Order::Abdicate, game.now).unwrap();
+    game.assert_native(&native);
+    game.reject(
+        game.order(1, Order::EndTurn, None, None),
+        Some(1),
+        RealmsError::SeatSignerRequired,
+        None,
+    );
+    let counter = native.realms[1].move_counter;
+    game.good("steward_order", game.steward(None, 1, Order::EndTurn, Some(counter)), None, GENERAL_LIMIT);
+    engine::apply(&mut native, 1, Order::EndTurn, game.now).unwrap();
+    game.assert_native(&native);
+    game.good("steward_order", game.steward(None, 3, Order::EndTurn, Some(native.realms[3].move_counter)), None, GENERAL_LIMIT);
+}
+
+#[test]
+fn a_generating_match_closes_two_hours_after_its_last_progress() {
+    let mut game = Game::new([0x6a; 16]);
+    let mut native = engine::boxed_zeroed();
+    create_and_join(&mut game, &mut native, 1);
+    game.good("pick_realm", game.pick(0, 0), Some(0), GENERAL_LIMIT);
+    game.set_time(NOW + 10_000);
+    game.good("start_match", game.crank(instruction::StartMatch { match_id: game.id }), None, GENERAL_LIMIT);
+    assert_eq!(game.state().header.phase, engine::GENERATING);
+    assert_eq!(game.state().header.round_started_at, NOW + 10_000);
+    game.reject(game.close(game.payer.pubkey()), None, RealmsError::CloseNotReady, None);
+    game.set_time(NOW + 10_000 + 7_199);
+    game.reject(game.close(game.payer.pubkey()), None, RealmsError::CloseNotReady, None);
+    game.set_time(NOW + 10_000 + 7_200);
+    game.good("close_match", game.close(game.payer.pubkey()), None, GENERAL_LIMIT);
 }
 
 fn find_order(state: &MatchState, seat: u8, now: i64) -> Order {
