@@ -513,261 +513,266 @@
     },
     {
       "code": 6004,
-      "name": "InvalidAuthority"
+      "name": "CallsignTaken",
+      "msg": "A realm with this callsign is already seated"
     },
     {
       "code": 6005,
-      "name": "InvalidSeat"
+      "name": "InvalidAuthority"
     },
     {
       "code": 6006,
-      "name": "InvalidRealm"
+      "name": "InvalidSeat"
     },
     {
       "code": 6007,
-      "name": "RealmTaken"
+      "name": "InvalidRealm"
     },
     {
       "code": 6008,
-      "name": "LobbyNotReady"
+      "name": "RealmTaken"
     },
     {
       "code": 6009,
-      "name": "NotGenerating"
+      "name": "LobbyNotReady"
     },
     {
       "code": 6010,
-      "name": "MapCapacity"
+      "name": "NotGenerating"
     },
     {
       "code": 6011,
-      "name": "BadMap"
+      "name": "MapCapacity"
     },
     {
       "code": 6012,
-      "name": "NotPlaying"
+      "name": "BadMap"
     },
     {
       "code": 6013,
-      "name": "SeatEliminated"
+      "name": "NotPlaying"
     },
     {
       "code": 6014,
-      "name": "TurnEnded"
+      "name": "SeatEliminated"
     },
     {
       "code": 6015,
-      "name": "RoundNotReady"
+      "name": "TurnEnded"
     },
     {
       "code": 6016,
-      "name": "NoOrders"
+      "name": "RoundNotReady"
     },
     {
       "code": 6017,
-      "name": "NoCouncil"
+      "name": "NoOrders"
     },
     {
       "code": 6018,
-      "name": "NoDiplomacy"
+      "name": "NoCouncil"
     },
     {
       "code": 6019,
-      "name": "InvalidTile"
+      "name": "NoDiplomacy"
     },
     {
       "code": 6020,
-      "name": "InvalidArmy"
+      "name": "InvalidTile"
     },
     {
       "code": 6021,
-      "name": "InvalidCity"
+      "name": "InvalidArmy"
     },
     {
       "code": 6022,
-      "name": "InvalidUnit"
+      "name": "InvalidCity"
     },
     {
       "code": 6023,
-      "name": "InvalidImprovement"
+      "name": "InvalidUnit"
     },
     {
       "code": 6024,
-      "name": "InvalidTrack"
+      "name": "InvalidImprovement"
     },
     {
       "code": 6025,
-      "name": "InvalidResource"
+      "name": "InvalidTrack"
     },
     {
       "code": 6026,
-      "name": "InvalidAmount"
+      "name": "InvalidResource"
     },
     {
       "code": 6027,
-      "name": "NotOwned"
+      "name": "InvalidAmount"
     },
     {
       "code": 6028,
-      "name": "Impassable"
+      "name": "NotOwned"
     },
     {
       "code": 6029,
-      "name": "NoPath"
+      "name": "Impassable"
     },
     {
       "code": 6030,
-      "name": "ClosedBorder"
+      "name": "NoPath"
     },
     {
       "code": 6031,
-      "name": "CannotAttack"
+      "name": "ClosedBorder"
     },
     {
       "code": 6032,
-      "name": "Occupied"
+      "name": "CannotAttack"
     },
     {
       "code": 6033,
-      "name": "CannotSplit"
+      "name": "Occupied"
     },
     {
       "code": 6034,
-      "name": "ArmyCap"
+      "name": "CannotSplit"
     },
     {
       "code": 6035,
-      "name": "ArmySize"
+      "name": "ArmyCap"
     },
     {
       "code": 6036,
-      "name": "RecruitLimit"
+      "name": "ArmySize"
     },
     {
       "code": 6037,
-      "name": "CityCap"
+      "name": "RecruitLimit"
     },
     {
       "code": 6038,
-      "name": "CityTooClose"
+      "name": "CityCap"
     },
     {
       "code": 6039,
-      "name": "Capacity"
+      "name": "CityTooClose"
     },
     {
       "code": 6040,
-      "name": "WrongTerrain"
+      "name": "Capacity"
     },
     {
       "code": 6041,
-      "name": "AlreadyBuilt"
+      "name": "WrongTerrain"
     },
     {
       "code": 6042,
-      "name": "NeedsAdjacentCity"
+      "name": "AlreadyBuilt"
     },
     {
       "code": 6043,
-      "name": "NeedsTech"
+      "name": "NeedsAdjacentCity"
     },
     {
       "code": 6044,
-      "name": "NeedsAge"
+      "name": "NeedsTech"
     },
     {
       "code": 6045,
-      "name": "NeedsTechCount"
+      "name": "NeedsAge"
     },
     {
       "code": 6046,
-      "name": "MaxTech"
+      "name": "NeedsTechCount"
     },
     {
       "code": 6047,
-      "name": "MaxAge"
+      "name": "MaxTech"
     },
     {
       "code": 6048,
-      "name": "MaxCity"
+      "name": "MaxAge"
     },
     {
       "code": 6049,
-      "name": "Unmet"
+      "name": "MaxCity"
     },
     {
       "code": 6050,
-      "name": "InvalidTreaty"
+      "name": "Unmet"
     },
     {
       "code": 6051,
-      "name": "NoOffer"
+      "name": "InvalidTreaty"
     },
     {
       "code": 6052,
-      "name": "AlreadyAtWar"
+      "name": "NoOffer"
     },
     {
       "code": 6053,
-      "name": "AllianceTooNew"
+      "name": "AlreadyAtWar"
     },
     {
       "code": 6054,
-      "name": "TeamDiplomacy"
+      "name": "AllianceTooNew"
     },
     {
       "code": 6055,
-      "name": "Disabled"
+      "name": "TeamDiplomacy"
     },
     {
       "code": 6056,
-      "name": "NeedsMarket"
+      "name": "Disabled"
     },
     {
       "code": 6057,
-      "name": "TradeLimit"
+      "name": "NeedsMarket"
     },
     {
       "code": 6058,
-      "name": "Stock"
+      "name": "TradeLimit"
     },
     {
       "code": 6059,
+      "name": "Stock"
+    },
+    {
+      "code": 6060,
       "name": "InvalidMatchData",
       "msg": "The match account has invalid size or alignment"
     },
     {
-      "code": 6060,
+      "code": 6061,
       "name": "SeatSignerRequired",
       "msg": "The signer does not control a seat in this match"
     },
     {
-      "code": 6061,
+      "code": 6062,
       "name": "SlotHashesUnavailable",
       "msg": "SlotHashes has no recent hash"
     },
     {
-      "code": 6062,
+      "code": 6063,
       "name": "StaleMove",
       "msg": "The expected move counter is stale"
     },
     {
-      "code": 6063,
+      "code": 6064,
       "name": "WhyTooLong",
       "msg": "Why must be at most 140 bytes"
     },
     {
-      "code": 6064,
+      "code": 6065,
       "name": "CreatorRequired",
       "msg": "Only the match creator may sign this instruction"
     },
     {
-      "code": 6065,
+      "code": 6066,
       "name": "CloseNotReady",
       "msg": "The match is not ready to close"
     },
     {
-      "code": 6066,
+      "code": 6067,
       "name": "MissingRoundEvent",
       "msg": "A successful round advance did not create an engine event"
     }

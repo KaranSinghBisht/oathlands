@@ -2,7 +2,7 @@ mod common;
 
 use common::*;
 use engine::{Event, MatchState, Order, RuleError};
-use realms::{instruction, MatchEvent, RealmsError};
+use realms::{instruction, ConfigArgs, MatchEvent, RealmsError};
 use solana_signer::Signer;
 
 #[test]
@@ -301,6 +301,61 @@ fn idle_lobby_closes_one_hour_after_last_join() {
         GENERAL_LIMIT,
     );
     assert!(game.vm.get_account(&game.pda).is_none());
+}
+
+#[test]
+fn a_two_agent_lobby_with_one_agent_starts_after_the_fill_wait() {
+    let mut game = Game::new([0x71; 16]);
+    let mut native = engine::boxed_zeroed();
+    let cfg = ConfigArgs { mode: engine::CROWN, team_size: 0, seats_total: 2, agents_required: 2, bots_fill: true, map_size: 0, rounds_total: 12 };
+    game.good("create_match", game.create(cfg), None, GENERAL_LIMIT);
+    engine::init(&mut native, cfg.into(), game.payer.pubkey().to_bytes(), game.now).unwrap();
+    game.assert_native(&native);
+    game.good("join_match", game.join(0, "agent-0"), Some(0), GENERAL_LIMIT);
+    engine::join(&mut native, game.signers[0].pubkey().to_bytes(), b"agent-0", game.now).unwrap();
+    game.assert_native(&native);
+    game.set_time(NOW + engine::data::FILL_WAIT - 1);
+    game.reject(
+        game.crank(instruction::StartMatch { match_id: game.id }),
+        None,
+        RealmsError::LobbyNotReady,
+        Some(&RuleError::LobbyNotReady.to_string()),
+    );
+    game.set_time(NOW + engine::data::FILL_WAIT);
+    game.good("start_match", game.crank(instruction::StartMatch { match_id: game.id }), None, GENERAL_LIMIT);
+    let seed = solana_sha256_hasher::hashv(&[&HASH, &game.id, &SLOT.to_le_bytes()]).to_bytes();
+    engine::start(&mut native, seed, game.now).unwrap();
+    game.assert_native(&native);
+    assert_eq!(game.state().header.phase, engine::GENERATING);
+    assert_eq!(game.state().seats[0].kind, engine::AGENT);
+    assert_eq!(game.state().seats[1].kind, engine::BOT, "the empty seat is filled by a house bot");
+}
+
+#[test]
+fn a_silent_seat_is_taken_over_after_two_timed_out_rounds_and_its_key_refused() {
+    let mut game = Game::new([0x82; 16]);
+    let mut native = engine::boxed_zeroed();
+    let cfg = ConfigArgs { mode: engine::CROWN, team_size: 0, seats_total: 2, agents_required: 2, bots_fill: true, map_size: 0, rounds_total: 12 };
+    create_and_join_with_config(&mut game, &mut native, cfg);
+    pick_and_generate(&mut game, &mut native, 2);
+    for _ in 0..2 {
+        let counter = native.realms[1].move_counter;
+        game.good("order_end_turn", game.order(1, Order::EndTurn, None, Some(counter)), Some(1), GENERAL_LIMIT);
+        engine::apply(&mut native, 1, Order::EndTurn, game.now).unwrap();
+        game.assert_native(&native);
+        game.set_time(native.header.round_started_at + engine::data::TIMEOUT);
+        game.good("advance_round", game.crank(instruction::AdvanceRound { match_id: game.id }), None, GENERAL_LIMIT);
+        engine::advance_round(&mut native, game.now).unwrap();
+        game.assert_native(&native);
+    }
+    assert_eq!(game.state().seats[0].status, engine::ABDICATED);
+    assert_eq!(game.state().seats[0].kind, engine::BOT);
+    game.reject(
+        game.order(0, Order::EndTurn, None, None),
+        Some(0),
+        RealmsError::SeatSignerRequired,
+        None,
+    );
 }
 
 #[test]

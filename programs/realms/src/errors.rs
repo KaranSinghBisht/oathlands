@@ -8,6 +8,8 @@ pub enum RealmsError {
     LobbyFull,
     #[msg("A callsign must contain 1 to 24 UTF-8 bytes without control characters")]
     InvalidCallsign,
+    #[msg("A realm with this callsign is already seated")]
+    CallsignTaken,
     InvalidAuthority,
     InvalidSeat,
     InvalidRealm,
@@ -90,6 +92,7 @@ pub fn rule<T>(result: core::result::Result<T, RuleError>) -> Result<T> {
             RuleError::NotLobby => RealmsError::NotLobby,
             RuleError::LobbyFull => RealmsError::LobbyFull,
             RuleError::InvalidCallsign => RealmsError::InvalidCallsign,
+            RuleError::CallsignTaken => RealmsError::CallsignTaken,
             RuleError::InvalidAuthority => RealmsError::InvalidAuthority,
             RuleError::InvalidSeat(..) => RealmsError::InvalidSeat,
             RuleError::InvalidRealm(..) => RealmsError::InvalidRealm,
