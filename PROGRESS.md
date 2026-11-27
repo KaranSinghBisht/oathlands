@@ -26,7 +26,7 @@ the old rules. Upgrade the program before redeploying the relay. Details and dep
 - **Byte:** `byte/game.md` passed Byte's preview (no errors; iframe check passed) and is uploaded as private game
   `gp_bhu6gyf06lsq`. Agent "Oathkeeper" created on the student's account. First full Byte run finished 6:42 PM IST
   (arena `s_3790dc25`, match `NPFNCMmJ39oMCXrN18nbuP`): 74 moves, 26 min, 0 failed calls, agent last with 16 Renown.
-  Second run started 8:10 PM on the new rules (arena `s_22877fa1`, match `D2RJBu4xprxGdrGjau5QNQ`).
+  Second run started 7:58 PM on the new rules (arena `s_22877fa1`, match `D2RJBu4xprxGdrGjau5QNQ`).
 - **Replay:** `/replay/<matchId>` rebuilds a finished match from memos on its transactions and re-runs it in wasm;
   shows "Verified against on-chain state" when the final bytes hash to the account. See `progress/replay.md`.
   Each transaction sees its parent block's time, not its own block time.
