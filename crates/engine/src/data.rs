@@ -45,6 +45,9 @@ pub const RUNES: u8 = 7;
 
 pub const TIMEOUT: i64 = 300;
 pub const LOBBY_TIMEOUT: i64 = 20;
+/// A lobby with at least one agent but fewer than `agents_required` may start once this long has passed since the
+/// last join; every seat still empty is then taken by a house bot.
+pub const FILL_WAIT: i64 = 180;
 pub const LENGTHS: [u8; 3] = [12, 18, 24];
 pub const MAP_DIMENSIONS: [(u8, u8); 3] = [(11, 9), (15, 11), (19, 15)];
 pub const MAP_MAX_SEATS: [u8; 3] = [6, 8, 8];

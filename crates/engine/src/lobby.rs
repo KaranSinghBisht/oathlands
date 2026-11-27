@@ -125,6 +125,9 @@ pub fn join(
     if !valid_callsign(callsign) {
         return Err(RuleError::InvalidCallsign);
     }
+    if seats.iter().any(|s| s.kind == AGENT && s.callsign[..callsign.len()] == *callsign) {
+        return Err(RuleError::CallsignTaken);
+    }
     let i = seats
         .iter()
         .position(|s| s.kind == EMPTY)
@@ -163,10 +166,13 @@ pub fn can_start(state: &MatchState, now: i64) -> bool {
     if state.header.version == 0 || state.header.phase != LOBBY {
         return false;
     }
-    let agents = state.seats.iter().filter(|s| s.kind == AGENT);
-    agents.clone().count() == usize::from(state.header.agents_required)
-        && (agents.clone().all(|s| s.realm != NONE)
-            || now.saturating_sub(state.header.last_join_at) >= LOBBY_TIMEOUT)
+    let joined = state.seats.iter().filter(|s| s.kind == AGENT).count();
+    let full = joined >= usize::from(state.header.agents_required);
+    let all_picked = state.seats.iter().filter(|s| s.kind == AGENT).all(|s| s.realm != NONE);
+    let waited = now.saturating_sub(state.header.last_join_at);
+    // A full lobby starts once every agent has picked, or LOBBY_TIMEOUT after the last join. A lobby with at
+    // least one agent but still-open seats starts once FILL_WAIT has passed since the last join.
+    (full && (all_picked || waited >= LOBBY_TIMEOUT)) || (joined > 0 && waited >= FILL_WAIT)
 }
 
 pub fn start(state: &mut MatchState, seed: [u8; 32], now: i64) -> Result<(), RuleError> {

@@ -174,6 +174,7 @@ pub fn apply(state: &mut MatchState, seat: u8, order: Order, now: i64) -> Result
     let i = usize::from(seat);
     let realm = &mut state.realms[i];
     realm.move_counter = realm.move_counter.saturating_add(1);
+    state.seats[i].acted = 1;
     if matches!(action, Plan::Move(_) | Plan::Build(_) | Plan::City(_)) {
         realm.orders_left = realm.orders_left.saturating_sub(1);
     }

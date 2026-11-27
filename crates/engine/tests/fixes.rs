@@ -173,6 +173,52 @@ fn callsigns_are_utf8_without_control_characters() {
 }
 
 #[test]
+fn a_lobby_with_one_agent_starts_after_the_fill_wait_with_a_house_bot() {
+    let mut world = World::new();
+    let s = world.state_mut();
+    init(
+        s,
+        Config { mode: CROWN, team_size: 0, seats_total: 4, agents_required: 2, bots_fill: true, map_size: NONE, rounds_total: LENGTHS[0] },
+        [1; 32],
+        NOW,
+    )
+    .unwrap();
+    join(s, [2; 32], b"a", NOW).unwrap();
+    assert!(!can_start(s, NOW + FILL_WAIT - 1));
+    assert!(can_start(s, NOW + FILL_WAIT), "one agent is enough once the fill wait passes");
+    start(s, [9; 32], NOW + FILL_WAIT).unwrap();
+    assert_eq!(s.header.phase, GENERATING);
+    assert_eq!(s.seats[0].kind, AGENT);
+    assert_eq!(s.seats[1].kind, BOT, "the empty seat is filled by a house bot");
+    assert_eq!(s.seats[2].kind, BOT);
+    assert_eq!(s.seats[3].kind, BOT);
+}
+
+#[test]
+fn a_join_with_a_callsign_already_seated_is_refused() {
+    let mut world = World::new();
+    let s = world.state_mut();
+    init(s, config(2, NONE, CROWN, 0), [1; 32], NOW).unwrap();
+    assert_eq!(join(s, [2; 32], b"Oathkeeper", NOW), Ok(0));
+    assert_eq!(join(s, [3; 32], b"Oathkeeper", NOW), Err(RuleError::CallsignTaken));
+    assert_eq!(join(s, [3; 32], b"Other", NOW), Ok(1));
+}
+
+#[test]
+fn a_silent_seat_is_taken_over_after_two_timed_out_rounds() {
+    let mut world = sandbox(&[REALM_1, REALM_2]);
+    assert_eq!(signer_seat(world.state(), &[1; 32]), Some(0));
+    // Two rounds in which seat 0 sends nothing and never ends its turn; seat 1 ends each round.
+    for _ in 0..2 {
+        world.order(1, Order::EndTurn);
+        world.next();
+    }
+    assert_eq!(world.state().seats[0].status, ABDICATED);
+    assert_eq!(world.state().seats[0].kind, BOT);
+    assert_eq!(signer_seat(world.state(), &[1; 32]), None, "the silent agent's key is refused");
+}
+
+#[test]
 fn a_timed_out_round_says_so() {
     let mut world = sandbox(&[REALM_1, REALM_2]);
     let late = world.state().header.round_started_at + TIMEOUT;

@@ -71,7 +71,11 @@ pub struct Seat {
     pub kind: u8,
     pub status: u8,
     pub temperament: u8,
-    pub _pad: [u8; 3],
+    /// Rounds in a row this agent seat let the timer close without sending an accepted action.
+    pub missed: u8,
+    /// 1 once this seat has sent an accepted action in the current round.
+    pub acted: u8,
+    pub _pad: [u8; 1],
 }
 
 #[repr(C)]

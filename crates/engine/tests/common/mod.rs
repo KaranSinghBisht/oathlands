@@ -50,7 +50,7 @@ pub fn make(cfg: Config, ids: &[u8], seed: u32) -> Result<World, RuleError> {
     let state = world.state_mut();
     init(state, cfg, [1; 32], NOW)?;
     for i in 0..cfg.agents_required {
-        assert_eq!(join(state, [i + 1; 32], b"test", NOW)?, i);
+        assert_eq!(join(state, [i + 1; 32], format!("test-{i}").as_bytes(), NOW)?, i);
         if let Some(&realm) = ids.get(usize::from(i)) {
             pick_realm(state, i, realm)?;
         }

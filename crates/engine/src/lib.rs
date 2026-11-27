@@ -29,7 +29,7 @@ pub use map::generate_map_step;
 pub use orders::{apply, check, move_kind, signer_seat, MoveKind, Order};
 
 /// Rises whenever a rule change makes an old move log replay differently. Logs without a version are version 1.
-pub const RULES_VERSION: u8 = 2;
+pub const RULES_VERSION: u8 = 3;
 pub use renown::renown;
 pub use round::{advance_round, income, round_ready};
 pub use sight::{is_concealed, sight, TileSet};

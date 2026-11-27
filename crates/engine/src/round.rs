@@ -41,6 +41,7 @@ pub(crate) fn tick(state: &mut MatchState, now: i64) {
     for seat in 0..state.seat_count() as u8 {
         eliminate_if_empty(state, seat);
     }
+    hand_silent_seats_to_stewards(state);
     if victory::check_victory(state) {
         // After the finish this field records when the match ended.
         state.header.round_started_at = now.max(state.header.round_started_at);
@@ -81,6 +82,31 @@ fn expire_timers(state: &mut MatchState) {
             if *until <= round {
                 *until = 0;
             }
+        }
+    }
+}
+
+/// An agent seat that let the timer close two rounds in a row without an accepted action is handed to a steward:
+/// the same state change as abdication, so the old key no longer controls the realm. The `acted` flag is reset here
+/// for the new round, whatever the seat is.
+fn hand_silent_seats_to_stewards(state: &mut MatchState) {
+    for seat in 0..state.seat_count() as u8 {
+        let i = usize::from(seat);
+        let (kind, status, acted) = (state.seats[i].kind, state.seats[i].status, state.seats[i].acted);
+        state.seats[i].acted = 0;
+        if kind != AGENT || status != ALIVE {
+            continue;
+        }
+        if acted != 0 {
+            state.seats[i].missed = 0;
+            continue;
+        }
+        state.seats[i].missed = state.seats[i].missed.saturating_add(1);
+        if state.seats[i].missed >= 2 {
+            state.seats[i].status = ABDICATED;
+            state.seats[i].kind = BOT;
+            state.seats[i].missed = 0;
+            event::simple(state, seat, event::SILENCED, 0);
         }
     }
 }

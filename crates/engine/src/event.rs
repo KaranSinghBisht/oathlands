@@ -46,6 +46,7 @@ pub const ROUND_ADVANCED: u8 = 23;
 pub const MATCH_WON: u8 = 24;
 pub const ABDICATED: u8 = 25;
 pub const TURN_ENDED: u8 = 26;
+pub const SILENCED: u8 = 27;
 
 pub(crate) fn append(
     state: &mut MatchState,
