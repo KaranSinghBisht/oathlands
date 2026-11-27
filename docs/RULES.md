@@ -249,7 +249,8 @@ its city transfers it.
 A match ends the moment one of these is true at the end of a round:
 
 1. **Conquest:** one realm (or one team) is left.
-2. **Dominion:** a realm owns 32% of all land tiles (a team: 60% together).
+2. **Dominion:** a realm owns a set share of all land tiles, by number of seats: 55% with 2, 40% with 3, 32% with 4,
+   29% with 5, 27% with 6, 25% with 7, 24% with 8 (a team in Banners: 60% together).
 3. **Renown:** the final round ends. Highest Renown wins; ties go to more tiles, then to the lower seat number.
 
 | Renown from | Points |
@@ -311,3 +312,10 @@ Renown per tech level 2 → 1, Dominion 30% → 32% of land, and Saltreach's sta
 inside its band at both seat counts, and so are first battle (8 at 8 realms; 9 at 4 realms; 8 over both), lead
 changes, early eliminations and violations. Still failing: seat 3 at 4 realms (19.6%; map generation seats it
 closest to its neighbours) and decided early (0.0% at 8 realms, 28.0% at 4, 14.0% over both).
+
+**Third change (lead, Fri Nov 27, ~3:30 PM).** Two engine rules changed on the second pass's recommendation: the
+Dominion threshold now depends on the number of seats (§14), and which seat gets which capital site is shuffled
+from the map seed. Over 10,000 + 10,000 matches (seed 4242) all seven gates pass when judged over both runs: every
+realm inside its band (8 realms: 8.1%–16.0%; 4 realms: 19.1%–30.6%), every seat within 1.2 points of even,
+15.9% decided early (3.3% at 8 realms, 28.4% at 4), first battle median round 8 (7 at 8 realms, 9 at 4), lead
+changes median 5, eliminations before round 6 at 0.4%, and no rule violation.

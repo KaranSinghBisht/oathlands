@@ -1,4 +1,4 @@
-use crate::data::{DOMINION_BANNERS, DOMINION_CROWN};
+use crate::data::{DOMINION_BANNERS, DOMINION_CROWN, DOMINION_CROWN_BY_SEATS};
 use crate::event;
 use crate::*;
 
@@ -59,7 +59,10 @@ pub(crate) fn check_victory(state: &mut MatchState) -> bool {
     let threshold = if state.header.mode == BANNERS {
         DOMINION_BANNERS
     } else {
-        DOMINION_CROWN
+        DOMINION_CROWN_BY_SEATS
+            .get(state.seat_count())
+            .copied()
+            .unwrap_or(DOMINION_CROWN)
     };
     let land = u32::from(state.header.land_tiles);
     let dominant = live()

@@ -184,6 +184,9 @@ pub const CAPITAL_RENOWN: u16 = 15;
 pub const BATTLE_RENOWN_LIMIT: u16 = 16;
 pub const ILLUMINATION_RENOWN: i32 = 3;
 pub const DOMINION_CROWN: u32 = 32;
+/// Crown-mode Dominion threshold (percent of land) by number of seats. Fewer
+/// realms each hold more land, so the share that means "dominant" is higher.
+pub const DOMINION_CROWN_BY_SEATS: [u32; 9] = [100, 100, 55, 40, DOMINION_CROWN, 29, 27, 25, 24];
 pub const DOMINION_BANNERS: u32 = 60;
 
 pub const REALM_0: u8 = 0;

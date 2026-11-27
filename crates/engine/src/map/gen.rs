@@ -371,6 +371,16 @@ fn place_feature(state: &mut MatchState, index: usize, i: u16, nodes: usize, fea
     }
 }
 
+/// Capital sites are found in a fixed order, which would give some seats
+/// closer neighbours than others. Shuffling decides which seat gets which site.
+fn shuffle_capitals(state: &mut MatchState) {
+    let rng = seeded(&state.header.seed);
+    for i in (1..state.seat_count()).rev() {
+        let j = rng.sample(i as u32, 11) as usize % (i + 1);
+        state.header.gen_capitals.swap(i, j);
+    }
+}
+
 fn finish(state: &mut MatchState, now: i64) {
     state.header.phase = PLAYING;
     state.header.round = 1;
@@ -379,6 +389,7 @@ fn finish(state: &mut MatchState, now: i64) {
         .iter()
         .filter(|t| is_land(t.terrain))
         .count() as u16;
+    shuffle_capitals(state);
     for i in 0..state.seat_count() {
         place_start(state, i);
     }

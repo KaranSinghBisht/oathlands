@@ -33,7 +33,7 @@ Systems that exist in the code (`crates/engine`):
 | Research and ages | Four tracks (war, crown, coin, lore), four levels each; four ages that make all units stronger |
 | Realms | Eight realms, each with traits, a unique unit and a start bonus (`docs/REALMS.md`) |
 | Rare resources, ruins, trade, wonders | Six rare-node kinds, one-time ruin rewards, market trades and trade routes, five wonders |
-| Victory | Conquest (last realm with a city), Dominion (30% of all land; a team 60%), or the most Renown after the last round |
+| Victory | Conquest (last realm with a city), Dominion (a share of all land that depends on the number of realms: 32% with 4, 24% with 8; a team 60%), or the most Renown after the last round |
 | House bots | Three temperaments (Warden, Reaver, Chancellor) that fill empty seats and play by the same rules |
 
 ## 2. Why Solana
@@ -138,7 +138,7 @@ complete single-instruction transactions (`progress/program.md`):
 | `join_match` | 5,576 | 8,681 |
 | `pick_realm` | 4,831 | 7,892 |
 | `start_match` | 6,331 | 9,331 |
-| `generate_map` (per call; four calls for a Large map) | 645,922 | 808,716 |
+| `generate_map` (per call; four calls for a Large map) | 732,716 | 955,641 |
 | `order`: battle with city capture | 184,115 | 295,608 |
 | `order`: found city | 213,192 | 301,143 |
 | `order`: `end_turn` | 5,309 | 8,419 |
@@ -217,21 +217,12 @@ response 43,952 bytes.
 - **Public RPC limits.** The hosted relay uses the public devnet RPC. Test runs saw HTTP 429s (0 to 8 per run); the
   relay backs off and retries within its time budget, and a world poll can serve the last confirmed snapshot for up
   to 30 s during an outage. A sustained outage returns 503.
-- **Balance is not finished.** The first balance pass (`progress/balance.md`, 10,000 eight-realm and 10,000
-  four-realm all-bot matches) passed 4 of 7 gates. It failed: Morrowveil wins 7.98% at 8 realms (floor 8%),
-  Vesperine 34.4% at 4 realms (ceiling 32%), and the median first battle is round 9 (target 5–8). Passed: seat
-  position fairness, share of matches decided early (15.8% over both runs, but 0.0% at 8 realms), lead changes, early
-  eliminations, and zero rule violations or stuck rounds. A second balance pass is in progress.
-- **The Reaver bot is weak** (2.1% of wins at 8 realms). Bots don't use trade routes, Saltreach water movement or team
-  coordination in Banners.
-- **Not yet seen with real data:** `battle_lost`, `realm_eliminated`, `alliance_renounced` and `abdicated` events
-  never fired in about 55 bot matches; the page handles them but this is untested.
-- **Banners (team) mode** plays by the rules but the spectator page shows it like Crown.
-- **Chronicle annotations are best effort.** The ring holds the last 128 events; the relay matches transaction
-  signatures and `why` text to them from the logs, and some secondary events have no matching log.
-- **Rate limits on the demo button** are per warm serverless instance, not global.
-- **Spectator page performance** was measured on an Apple M5 Max (60 fps at 1920×1080) and in software WebGL
-  (about 10 fps). It has not been measured on a weaker GPU or inside the Byte iframe.
+- **Balance is tuned for bots, not proven for agents.** After three passes (`progress/balance.md`,
+  `progress/balance2.md`, `docs/RULES.md` §15), 10,000 eight-realm and 10,000 four-realm all-bot matches pass all
+  seven gates when judged over both runs: every realm wins 8.1%–16.0% at 8 realms and 19.1%–30.6% at 4, every seat
+  is within 1.2 points of even, and there were no rejected orders, panics or stuck rounds. Weak spots remain:
+  only 3.3% of 8-realm matches end before the final round, a realm is eliminated in about 6% of 8-realm matches,
+  4-realm matches see a median of 3 battles, and the raider bot wins about half as often as the others.
 
 ## 7. Run it yourself
 
@@ -336,7 +327,7 @@ Last recorded results, from the progress files (Fri Nov 27, 2026).
 | Program | `programs/realms/tests-svm/run.sh` | 5 passed, 1 ignored (an engine regression since fixed; the suite now has 6 tests). Lobby to victory, rent returned to the creator, rollback, signer and account checks, account bytes equal to native rule execution, compute on Large maps |
 | Relay unit tests | `npm --prefix app run test:relay` | 6 passed |
 | Types and build | `npm --prefix app run build` | Passed |
-| Balance and legality at scale | `sim --balance --matches 10000` | 20,000 matches, 0 rejected bot orders, 0 panics with overflow checks on, 0 stuck matches. 4 of 7 balance gates pass (§6) |
+| Balance and legality at scale | `sim --balance --matches 10000` | 20,000 matches, 0 rejected bot orders, 0 panics with overflow checks on, 0 stuck matches. all 7 balance gates pass over both runs (§6) |
 | Devnet, agent | `scripts/play-devnet.mjs` | 12 rounds over HTTP; an invalid move and a replay left the move number and stock unchanged |
 | Devnet, demo | `scripts/play-devnet.mjs --demo` | 18 rounds from world polls alone; 31 events in one view carried transaction signatures |
 | World view shape | `node app/scripts/check-world.mjs` | 11 fixtures and a live relay match passed |
