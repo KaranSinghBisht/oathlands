@@ -1,10 +1,11 @@
 import * as wasm from "../wasm/node/oathlands.js";
 import { agentView } from "./_lib/agent.ts";
-import { relaySecret } from "./_lib/config.ts";
+import { feePayer, relaySecret } from "./_lib/config.ts";
 import { body, handler } from "./_lib/http.ts";
 import { cleanCallsign, lobbyOptions, RuleError } from "./_lib/input.ts";
 import { decodeMatchId, issueKey, newMatchId } from "./_lib/keys.ts";
 import { rememberMatch } from "./_lib/matches.ts";
+import { logMemo, step } from "./_lib/memo.ts";
 import { ix, matchAddress, readMatch } from "./_lib/program.ts";
 import { transactionRefusal } from "./_lib/refusals.ts";
 import { send } from "./_lib/solana.ts";
@@ -17,9 +18,15 @@ export default handler("POST", async (req, deadline) => {
     const id = world.trim() ? decodeMatchId(world.trim()) : newMatchId();
     const match = matchAddress(id);
     const { apiKey, authority } = issueKey(relaySecret(), id);
-    const join = ix.join(match, authority.publicKey, cleanCallsign(params.callsign));
+    const callsign = cleanCallsign(params.callsign);
+    const join = ix.join(match, authority.publicKey, callsign);
     const creating = !world.trim();
-    const instructions = creating ? [ix.create(match, lobbyOptions(params)), join] : [join];
+    const joined = step.join(authority.publicKey, callsign);
+    let instructions = [join, logMemo("seat", 0, [joined])];
+    if (creating) {
+      const cfg = lobbyOptions(params);
+      instructions = [ix.create(match, cfg), join, logMemo("seat", 0, [step.create(cfg, feePayer().publicKey), joined])];
+    }
     if (!creating && !await readMatch(match, deadline)) {
       return { status: 404, payload: { error: "This match could not be found." } };
     }

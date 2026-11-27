@@ -3,13 +3,14 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/{seats,state,demo,matches,act/*,world/*}.ts": {
+    "api/{seats,state,demo,matches,act/*,world/*,replay/*}.ts": {
       "maxDuration": 30,
       "includeFiles": "{wasm/node,idl}/**"
     }
   },
   "rewrites": [
-    { "source": "/watch/:path*", "destination": "/index.html" }
+    { "source": "/watch/:path*", "destination": "/index.html" },
+    { "source": "/replay/:path*", "destination": "/index.html" }
   ],
   "headers": [
     {
@@ -26,6 +27,12 @@
     },
     {
       "source": "/watch/:path*",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self' https://app.bytearena.fun" }
+      ]
+    },
+    {
+      "source": "/replay/:path*",
       "headers": [
         { "key": "Content-Security-Policy", "value": "frame-ancestors 'self' https://app.bytearena.fun" }
       ]

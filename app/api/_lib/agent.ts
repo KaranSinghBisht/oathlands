@@ -1,12 +1,13 @@
-import type { Keypair } from "@solana/web3.js";
+import type { Keypair, TransactionInstruction } from "@solana/web3.js";
 import * as wasm from "../../wasm/node/oathlands.js";
 import { crank } from "./crank.ts";
 import { HttpError, reportError, type Params } from "./http.ts";
 import { actionParams, expectedMove, RuleError, trimWhy } from "./input.ts";
-import { ix, matchHeader, Phase, readMatch, revisionMemo, type Match, type Order, type Snapshot } from "./program.ts";
+import { logMemo, step } from "./memo.ts";
+import { ix, matchHeader, Phase, readMatch, type Match, type Order, type Snapshot } from "./program.ts";
 import { transactionRefusal } from "./refusals.ts";
 import { delay, secondsNow } from "./rpc.ts";
-import { send } from "./solana.ts";
+import { send, TxTooLarge } from "./solana.ts";
 import { rememberMatch } from "./matches.ts";
 
 const actions = new Set([
@@ -59,28 +60,44 @@ async function waitForTurn(ctx: Context, deadline: number) {
   return agentView(match, current, seat);
 }
 
-function planAction(ctx: Context, action: string, body: Params) {
+type Plan = { instructions: TransactionInstruction[]; smaller?: TransactionInstruction[]; units: number };
+
+function planAction(ctx: Context, action: string, body: Params): Plan {
   const { match, authority, seat, snapshot } = ctx;
   const { state } = snapshot;
   const result = JSON.parse(wasm.parseAction(state, seat, action, JSON.stringify(actionParams(body)))) as Parsed;
   if (result.error) throw new RuleError(result.error);
   if (result.pickRealm !== undefined) {
     if (wasm.phase(state) !== Phase.Lobby) throw new RuleError("Realms can only be picked in the lobby.");
-    return {
-      instructions: [ix.pick(match, authority.publicKey, result.pickRealm), revisionMemo("pick", snapshot.slot)],
-      units: 30_000,
-    };
+    const memo = logMemo("pick", snapshot.slot, [step.pick(seat, result.pickRealm)]);
+    return { instructions: [ix.pick(match, authority.publicKey, result.pickRealm), memo], units: 30_000 };
   }
-  if (!result.order) throw new Error("Unexpected action parser response");
+  const parsed = result.order;
+  if (!parsed) throw new Error("Unexpected action parser response");
   const current = wasm.moveCounter(state, seat);
   const expected = expectedMove(body.moveNumber, current);
   if (expected !== current) throw new RuleError("That move number is stale. Read the latest state before trying again.");
-  const reason = wasm.checkOrder(state, seat, JSON.stringify(result.order), secondsNow());
+  const reason = wasm.checkOrder(state, seat, JSON.stringify(parsed), secondsNow());
   if (reason) throw new RuleError(reason);
+  const why = trimWhy(body.why);
+  const order = ix.order(match, authority.publicKey, parsed, why, expected, null);
+  const logged = (text: string | null) => logMemo("order", expected, [step.order(seat, false, parsed, text, !!why && !text)]);
   return {
-    instructions: [ix.order(match, authority.publicKey, result.order, trimWhy(body.why), expected, null)],
+    instructions: [order, logged(why)],
+    // The log copies the reason; if that ever pushes the transaction past its size limit, it records the order alone.
+    smaller: why ? [order, logged(null)] : undefined,
     units: 650_000,
   };
+}
+
+async function submit(plan: Plan, deadline: number, authority: Keypair) {
+  try {
+    return await send(plan.instructions, plan.units, deadline, authority);
+  } catch (error) {
+    // Raised before submission, so the smaller transaction cannot duplicate the first.
+    if (!(error instanceof TxTooLarge) || !plan.smaller) throw error;
+    return send(plan.smaller, plan.units, deadline, authority);
+  }
 }
 
 export async function act(ctx: Context, action: string, body: Params, deadline: number) {
@@ -93,8 +110,7 @@ export async function act(ctx: Context, action: string, body: Params, deadline: 
   }
   if (action === "wait") return { payload: await waitForTurn(ctx, deadline) };
   try {
-    const { instructions, units } = planAction(ctx, action, body);
-    const receipt = await send(instructions, units, deadline - 1_000, authority);
+    const receipt = await submit(planAction(ctx, action, body), deadline - 1_000, authority);
     const updated = await readMatch(match, deadline, receipt.slot);
     if (!updated) throw new Error("Confirmed match missing");
     const latest = await crank(match, updated, Math.min(deadline, Date.now() + 3_300));

@@ -6,11 +6,30 @@ import { rpc } from "./rpc.ts";
 const HOUR = 60 * 60 * 1_000;
 const PER_IP = 3;
 const GLOBAL = 12;
+const MINUTE = 60 * 1_000;
+const REPLAYS_PER_IP = 20;
+const REPLAYS_GLOBAL = 120;
 let recent: { time: number; ip: string }[] = [];
+let replays: { time: number; ip: string }[] = [];
+
+function clientIp(req: Request) {
+  const forwarded = process.env.VERCEL ? req.headers["x-vercel-forwarded-for"] : undefined;
+  return (typeof forwarded === "string" ? forwarded.split(",")[0].trim() : req.socket.remoteAddress) ?? "unknown";
+}
+
+/** Replay logs that miss every cache read the chain's history, so they are counted per warm instance. */
+export function checkReplayLimits(req: Request) {
+  const ip = clientIp(req);
+  const now = Date.now();
+  replays = replays.filter(entry => now - entry.time < MINUTE);
+  if (replays.length >= REPLAYS_GLOBAL || replays.filter(entry => entry.ip === ip).length >= REPLAYS_PER_IP) {
+    throw new HttpError(429, "Too many replays were requested. Try again in a minute.");
+  }
+  replays.push({ time: now, ip });
+}
 
 export async function checkDemoLimits(req: Request, deadline: number) {
-  const forwarded = process.env.VERCEL ? req.headers["x-vercel-forwarded-for"] : undefined;
-  const ip = (typeof forwarded === "string" ? forwarded.split(",")[0].trim() : req.socket.remoteAddress) ?? "unknown";
+  const ip = clientIp(req);
   const now = Date.now();
   recent = recent.filter(entry => now - entry.time < HOUR);
   if (recent.length >= GLOBAL || recent.filter(entry => entry.ip === ip).length >= PER_IP) {

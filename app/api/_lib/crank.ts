@@ -1,7 +1,8 @@
 import * as wasm from "../../wasm/node/oathlands.js";
 import { feePayer } from "./config.ts";
 import { reportError } from "./http.ts";
-import { ix, matchHeader, Phase, readMatch, revisionMemo, type Match, type Order, type Snapshot } from "./program.ts";
+import { logMemo, step } from "./memo.ts";
+import { ix, matchHeader, matchSeed, Phase, readMatch, type Match, type Order, type Snapshot } from "./program.ts";
 import { RpcDeadline, secondsNow, within } from "./rpc.ts";
 import { computeExceeded, send, simulate, TxFailure, TxTooLarge } from "./solana.ts";
 
@@ -25,7 +26,7 @@ async function runCrank(match: Match, initial: Snapshot, deadline: number): Prom
   try {
     const { state } = current;
     if (wasm.phase(state) === Phase.Lobby && wasm.canStart(state, secondsNow())) {
-      const receipt = await send([ix.start(match)], 35_000, deadline);
+      const receipt = await send([ix.start(match), logMemo("start", 0, [step.start()])], 35_000, deadline);
       current = await readMatch(match, deadline, receipt.slot) ?? current;
     }
     while (wasm.phase(current.state) === Phase.Generating && Date.now() + 450 < deadline) {
@@ -44,9 +45,10 @@ async function runCrank(match: Match, initial: Snapshot, deadline: number): Prom
 }
 
 async function generate(match: Match, snapshot: Snapshot, deadline: number) {
-  const memo = revisionMemo("generate", matchHeader(snapshot.state).cursor);
+  const cursor = matchHeader(snapshot.state).cursor;
+  const seed = matchSeed(snapshot.state);
   for (let steps = 32; steps >= 1; steps /= 2) {
-    const instructions = [ix.generate(match, steps), memo];
+    const instructions = [ix.generate(match, steps), logMemo("generate", cursor, [step.generate(steps, seed)])];
     try {
       await simulate(instructions, 1_000_000, deadline);
       const receipt = await send(instructions, 1_000_000, deadline);
@@ -59,7 +61,7 @@ async function generate(match: Match, snapshot: Snapshot, deadline: number) {
 }
 
 async function advance(match: Match, snapshot: Snapshot, deadline: number) {
-  const memo = revisionMemo("round", matchHeader(snapshot.state).round);
+  const memo = logMemo("round", matchHeader(snapshot.state).round, [step.advance()]);
   const receipt = await send([ix.advance(match), memo], 650_000, deadline);
   return await readMatch(match, deadline, receipt.slot) ?? snapshot;
 }
@@ -116,7 +118,8 @@ async function sendPlan(turn: BotTurn, orders: Order[], expected: number): Promi
   try {
     const payer = feePayer().publicKey;
     const instructions = orders.map((order, i) => ix.order(match, payer, order, null, expected + i, seat));
-    return (await send(instructions, 1_400_000, deadline)).slot;
+    const memo = logMemo("bot", expected, orders.map(order => step.order(seat, true, order, null)));
+    return (await send([...instructions, memo], 1_400_000, deadline)).slot;
   } catch (error) {
     if (stale(error)) return null;
     if (error instanceof TxTooLarge || computeExceeded(error)) {

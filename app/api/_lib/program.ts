@@ -40,6 +40,10 @@ export function matchHeader(state: Buffer) {
   };
 }
 
+export function matchSeed(state: Buffer) {
+  return state.subarray(16, 48);
+}
+
 export function validAccount(data: Buffer, expectedSize = ACCOUNT_SIZE) {
   return data.length === expectedSize && data.subarray(0, 8).equals(discriminator) && data[8 + 183] === 1;
 }

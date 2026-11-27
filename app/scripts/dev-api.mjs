@@ -9,6 +9,7 @@ import demo from "../api/demo.ts";
 import matches from "../api/matches.ts";
 import seats from "../api/seats.ts";
 import state from "../api/state.ts";
+import replay from "../api/replay/[matchId].ts";
 import world from "../api/world/[matchId].ts";
 import { respond } from "../api/_lib/http.ts";
 import { localMetrics } from "../api/_lib/rpc.ts";
@@ -25,7 +26,8 @@ const port = Number(process.env.PORT ?? "8788");
 const server = createServer((req, res) => {
   const path = (req.url ?? "").split("?")[0];
   const route = Object.hasOwn(routes, path) ? routes[path] :
-    path.startsWith("/api/act/") ? act : path.startsWith("/api/world/") ? world : undefined;
+    path.startsWith("/api/act/") ? act : path.startsWith("/api/world/") ? world :
+    path.startsWith("/api/replay/") ? replay : undefined;
   if (!route) return respond(res, 404, { error: "This route was not found." });
   void localMetrics.run({ calls: 0, submitted: 0, rateLimited: 0 }, () => route(req, res));
 });

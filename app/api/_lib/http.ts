@@ -24,11 +24,13 @@ export function reportError(operation: string, error: unknown) {
   process.stderr.write(JSON.stringify({ service: "oathlands-relay", operation, type, issue }) + "\n");
 }
 
-export function respond(res: ServerResponse, status: number, payload: unknown) {
+export function respond(res: ServerResponse, status: number, payload: unknown, options: Delivery = {}) {
   let json = JSON.stringify(payload);
-  if (Buffer.byteLength(json) >= RESPONSE_CAP) {
+  let cache = options.cache ?? "no-store";
+  if (Buffer.byteLength(json) >= (options.cap ?? RESPONSE_CAP)) {
     reportError("response-size", new Error());
     status = 500;
+    cache = "no-store";
     json = JSON.stringify({ error: "The relay could not fit this view in one response." });
   }
   const metrics = rpcMetrics();
@@ -39,11 +41,13 @@ export function respond(res: ServerResponse, status: number, payload: unknown) {
   }
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Cache-Control", cache);
   res.end(json);
 }
 
-type Result = { status?: number; payload: unknown };
+/** `cache` is a Cache-Control value for a successful response; `cap` raises the response size limit. */
+type Delivery = { cache?: string; cap?: number };
+type Result = { status?: number; payload: unknown } & Delivery;
 type Route = (req: Request, deadline: number) => Promise<Result>;
 
 export function handler(method: "GET" | "POST", route: Route, publicRead = false) {
@@ -55,7 +59,8 @@ export function handler(method: "GET" | "POST", route: Route, publicRead = false
     if (publicRead) res.setHeader("Access-Control-Allow-Origin", "*");
     try {
       const result = await route(req, Date.now() + 10_500);
-      respond(res, result.status ?? 200, result.payload);
+      const status = result.status ?? 200;
+      respond(res, status, result.payload, { cache: status === 200 ? result.cache : undefined, cap: result.cap });
     } catch (error) {
       if (error instanceof HttpError) return respond(res, error.status, { error: error.message });
       reportError("request", error);

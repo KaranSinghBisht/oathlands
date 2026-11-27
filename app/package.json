@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json && tsc --noEmit -p api/tsconfig.json",
     "fixture": "esbuild scripts/dump-fixture.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/dump-fixture.mjs && node node_modules/.cache/dump-fixture.mjs",
     "dev:api": "node --disable-warning=ExperimentalWarning scripts/dev-api.mjs",
-    "test:relay": "node --disable-warning=ExperimentalWarning --test api/_lib/relay.test.ts"
+    "test:relay": "node --disable-warning=ExperimentalWarning --test api/_lib/*.test.ts"
   },
   "dependencies": {
     "@coral-xyz/anchor": "0.32.1",
