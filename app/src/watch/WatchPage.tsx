@@ -68,6 +68,8 @@ function MapArea({ world, feed, highlight, forceFlat, reducedMotion, replay, cha
   );
 }
 
+const VICTORY_CARD_MS = 12_000;
+
 function useVictory(finished: boolean): { show: boolean; close: () => void; reopen: (() => void) | null } {
   const [ready, setReady] = useState(false);
   const [closed, setClosed] = useState(false);
@@ -81,6 +83,12 @@ function useVictory(finished: boolean): { show: boolean; close: () => void; reop
     const t = window.setTimeout(() => setReady(true), 1800);
     return () => window.clearTimeout(t);
   }, [finished]);
+  useEffect(() => {
+    if (!finished || !ready || closed) return;
+    // An unattended broadcast frame should end on the final map and standings, not on the card.
+    const t = window.setTimeout(() => setClosed(true), VICTORY_CARD_MS);
+    return () => window.clearTimeout(t);
+  }, [finished, ready, closed]);
   return {
     show: finished && ready && !closed,
     close: () => setClosed(true),

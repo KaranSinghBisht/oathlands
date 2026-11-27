@@ -197,6 +197,29 @@ a.hud__sig:hover {
 .is-compact .hud__sig-caption {
   font-size: 10px;
 }
+/* Byte embeds the page at phone-like sizes: the round title leaves the centre and the extras give way. */
+@media (max-width: 700px), (max-height: 400px) {
+  .hud .chip--mock,
+  .hud__mode,
+  .hud__sig-caption {
+    display: none;
+  }
+  .hud__round {
+    position: static;
+    translate: none;
+    margin: 0 auto;
+    min-width: 0;
+  }
+  .hud__round-small {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 420px) {
+  .hud__sig-label,
+  .hud__round-small {
+    display: none;
+  }
+}
 .chip__short {
   display: none;
 }
@@ -446,9 +469,11 @@ a.hud__sig:hover {
   filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.35));
 }
 .victory__realm {
+  max-width: 100%;
   font-family: var(--font-title);
   font-weight: 900;
-  font-size: 60px;
+  font-size: clamp(26px, 9vw, 60px);
+  overflow-wrap: anywhere;
   line-height: 1;
   letter-spacing: 0.04em;
   color: color-mix(in srgb, var(--realm) 55%, var(--ink-0));
@@ -529,6 +554,45 @@ a.hud__sig:hover {
   .victory__podium li {
     padding: 2px 6px;
     font-size: 14px;
+  }
+}
+/* A short frame keeps the result and the standings; the ornaments go. */
+@media (max-height: 420px), (max-width: 420px) {
+  .victory__card {
+    padding: 8px 14px;
+    border-width: 12px;
+    max-height: calc(100vh - 12px);
+  }
+  .victory__kicker,
+  .victory__epithet,
+  .victory__rays {
+    display: none;
+  }
+  .victory__emblem {
+    margin: 0 0 4px;
+  }
+  .victory__emblem .emblem {
+    width: 44px !important;
+    height: 44px !important;
+  }
+  .victory__realm {
+    font-size: clamp(22px, 8vw, 32px);
+  }
+  .victory__who {
+    margin-top: 4px;
+    font-size: 14px;
+  }
+  .victory__kind {
+    margin: 6px 0;
+    padding: 3px 12px;
+    font-size: 13px;
+  }
+  .victory__podium {
+    margin-bottom: 6px;
+  }
+  .victory__podium li {
+    padding: 1px 6px;
+    font-size: 13px;
   }
 }
 
