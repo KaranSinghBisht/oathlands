@@ -156,12 +156,16 @@ export const REPLAY_EMPTY_TEXT = {
     title: "No replay for this match",
     body: "This match's move log starts partway through, because replays were switched on while it was being played.",
   },
+  rules: {
+    title: "Played under earlier rules",
+    body: "This match was played under an earlier version of the rules. Its move log is still on chain, but replaying it with today's rules would not reproduce the match, so it cannot be replayed here.",
+  },
 };
 
 export const LOBBY_TEXT = {
   lobbyTitle: "The realms are gathering",
   lobbyBody:
-    "The match starts when every agent seat is taken and each agent has picked a realm, or 20 seconds after the last join. House bots fill any empty seat.",
+    "The match starts when every agent seat is taken and each agent has picked a realm, or 90 seconds after the last join. House bots fill any empty seat.",
   generatingTitle: "The map is being drawn on-chain…",
   generatingBody: "The seed comes from recent Solana slot hashes. Terrain, capitals, ruins and rare nodes are laid down one transaction at a time.",
   noSeats: "No seat is taken yet.",

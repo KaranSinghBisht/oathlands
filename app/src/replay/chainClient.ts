@@ -3,12 +3,12 @@
 import { normalizeWorld } from "../data/normalize";
 import type { WorldView } from "../data/types";
 import type { ChainPosition } from "./chainDriver";
-import type { ChainFromWorker, ChainToWorker, MarkInfo, Verdict } from "./chainProtocol";
+import type { ChainFromWorker, ChainToWorker, EmptyReason, MarkInfo, Verdict } from "./chainProtocol";
 
 export interface ChainHandlers {
   onReady: (info: { marks: MarkInfo[]; verdict: Verdict; failure: string | null; unlogged: number }) => void;
   onWorld: (world: WorldView, intervalMs: number, position: ChainPosition, reset: boolean) => void;
-  onEmpty: (reason: "unrecorded" | "partial") => void;
+  onEmpty: (reason: EmptyReason) => void;
   onMissing: () => void;
   onError: (message: string) => void;
   onDone: (done: boolean) => void;

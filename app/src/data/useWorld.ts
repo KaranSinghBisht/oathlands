@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MockMatch } from "../mock";
 import type { ChainPosition } from "../replay/chainDriver";
-import type { MarkInfo, Verdict } from "../replay/chainProtocol";
+import type { EmptyReason, MarkInfo, Verdict } from "../replay/chainProtocol";
 import type { LocalConfig } from "../replay/driver";
 import { ReplayClient } from "../replay/client";
 import { initialSpeed, localConfig } from "../replay/config";
@@ -42,8 +42,9 @@ export interface ChainReplay {
   failure: string | null;
   /** Successful transactions without a log entry. */
   unlogged: number;
-  /** Set when the match has no usable log: played before replays were recorded, or recorded only in part. */
-  empty: "unrecorded" | "partial" | null;
+  /** Set when the match has no usable log: played before replays were recorded, recorded only in part, or played
+   * under earlier rules than this build replays. */
+  empty: EmptyReason | null;
   seek: (mark: number) => void;
   /** Rises on every jump, so the effects feed starts over instead of replaying the skipped events. */
   epoch: number;

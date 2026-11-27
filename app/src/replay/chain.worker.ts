@@ -79,6 +79,9 @@ async function play(driver: ChainDriver): Promise<void> {
 async function start(msg: Extract<ChainToWorker, { type: "start" }>): Promise<void> {
   const [log] = await Promise.all([fetchLog(msg.base, msg.matchId), init({ module_or_path: wasmUrl })]);
   if (!log.entries.length) return post({ type: "empty", reason: "unrecorded" });
+  // The log's first memo says which rules the match was played under; this build can replay only its own.
+  const rules = log.rulesVersion ?? (engine.memoRulesVersion(log.entries[0].memo) || null);
+  if (rules !== null && rules !== engine.rulesVersion()) return post({ type: "empty", reason: "rules" });
   const driver = new ChainDriver(engine, log);
   if (!driver.complete) return post({ type: "empty", reason: "partial" });
   if (!driver.marks.length) throw new Error(driver.failure ?? "The replay log could not be replayed.");

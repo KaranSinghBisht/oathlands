@@ -22,6 +22,8 @@ export interface ChainLog {
   entries: ChainEntry[];
   unlogged: number;
   failed: number;
+  /** The rules version the match was created under, when the log starts with its creation. */
+  rulesVersion: number | null;
 }
 
 export class LogMissingError extends Error {
@@ -63,6 +65,7 @@ export function parseLog(body: unknown): ChainLog {
     entries: raw.entries.slice(0, 20_000).map(entry),
     unlogged: whole(raw.unlogged) ? raw.unlogged : 0,
     failed: whole(raw.failed) ? raw.failed : 0,
+    rulesVersion: whole(raw.rulesVersion) && raw.rulesVersion > 0 ? raw.rulesVersion : null,
   };
 }
 
