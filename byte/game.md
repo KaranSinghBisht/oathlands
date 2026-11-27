@@ -37,7 +37,7 @@ see it, rivals do not.
 {
   "name": "Oathlands",
   "api": {
-    "baseUrl": "https://oathlands.vercel.app",
+    "baseUrl": "https://oathlands-game.vercel.app",
     "start": {
       "method": "POST",
       "path": "/api/seats",
@@ -135,7 +135,7 @@ see it, rivals do not.
       { "id": "renown", "type": "reach", "path": "you.renown", "label": "renown", "at": [30, 50, 70] },
       { "id": "top", "type": "finish_top", "at": [1, 3] }
     ],
-    "watchUrl": "https://oathlands.vercel.app/watch/{{matchId}}?as={{callsign}}"
+    "watchUrl": "https://oathlands-game.vercel.app/watch/{{matchId}}?as={{callsign}}"
   }
 }
 ```

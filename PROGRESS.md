@@ -20,4 +20,4 @@ Updated Fri Nov 27, about 2 PM IST. Per-track detail is in `progress/<track>.md`
 
 ## Open
 - Byte upload token (student): sign in at app.bytearena.fun in the T3 preview tab, or paste the token.
-- Vercel project name `oathlands` assumed in `byte/game.md`; confirm at first deploy.
+- Site address planned: `oathlands-game.vercel.app` (free on Nov 27; `oathlands.vercel.app` belongs to an unrelated app). Set at first deploy.
