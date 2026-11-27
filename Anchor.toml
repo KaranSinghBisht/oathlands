@@ -13,4 +13,4 @@ realms = "Hv4RYJm87qQbCvKkXm4CeJMbCwzfnoL6ebF6MmJ9nu3Z"
 
 [provider]
 cluster = "localnet"
-wallet = "~/.config/solana/sunhoard-admin.json"
+wallet = "~/.config/solana/id.json"
