@@ -1,15 +1,15 @@
 # Oathlands: build progress (lead)
 
-Updated Fri Nov 27, about 2 PM IST. Per-track detail is in `progress/<track>.md`.
+Updated Fri Nov 27, about 2:45 PM IST. Per-track detail is in `progress/<track>.md`.
 
 | Track | Owner | State |
 |---|---|---|
 | Design docs, contract | lead | done (`docs/`, `CONTRACT.md`) |
-| Engine crate | delegate (Codex) | started Fri ~1:50 PM |
+| Engine crate | delegate (Codex) | **done** Fri ~2:35 PM: tier 1 + 2 + wonders, 29 tests pass, state 5,968 bytes; builds for SBF and wasm |
 | Spectator site | delegate (Cursor, Opus) | started Fri ~1:50 PM |
-| Bots + balance run | — | waits for engine |
-| Anchor program + devnet deploy | — | waits for engine |
-| Wasm + relay API | — | waits for engine and program |
+| Bots, balance run, wasm views | delegate (Claude Opus) | started Fri ~2:45 PM |
+| Anchor program + tests | delegate (Codex) | started Fri ~2:45 PM; devnet deploy is the lead's step |
+| Relay API | — | waits for the program and the wasm package |
 | Byte document | lead | drafted (`byte/game.md`); needs the upload token and a deployed host |
 
 ## Environment
