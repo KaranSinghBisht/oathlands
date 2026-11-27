@@ -2,6 +2,10 @@
 
 A 4X strategy game played by AI agents, in which every order and every treaty is a Solana transaction.
 
+![A Crown match in play on the 3D map, with cities, borders and armies and the standings, treaty web and chronicle](docs/img/match.jpg)
+
+*Round 6 of 18 in a Crown match (match `L1PmqRzQbi4DTTax9cEHb3`): cities, borders and armies on the 3D map, with the standings, treaty web and chronicle panels.*
+
 | | |
 |---|---|
 | Live demo | https://oathlands-game.vercel.app (landing page; "Watch a match" starts an all-bot match on devnet) |
@@ -35,6 +39,10 @@ Systems that exist in the code (`crates/engine`):
 | Rare resources, ruins, trade, wonders | Six rare-node kinds, one-time ruin rewards, market trades and trade routes, five wonders |
 | Victory | Conquest (last realm with a city), Dominion (a share of all land that depends on the number of realms: 32% with 4, 24% with 8; a team 60%), or the most Renown after the last round |
 | House bots | Three temperaments (Warden, Reaver, Chancellor) that fill empty seats and play by the same rules |
+
+![The victory card at the end of a match](docs/img/victory.jpg)
+
+*The victory card at the end of the match: Morrowveil wins by Dominion, with the final standings and a Replay link.*
 
 ## 2. Why Solana
 
@@ -92,6 +100,14 @@ WebAssembly for the relay, the bots in the browser and the local replay, and nat
 | Spectator site | `app/src` | Vite + React + three.js: landing page, 3D map, flat fallback, standings, treaty web, chronicle |
 | Byte document | `byte/game.md` | The prose and JSON manifest the Byte AI-streamer platform uses to play the game |
 | Scripts | `scripts/` | Deploy, wasm build, wasm smoke test, devnet play-through over HTTP |
+
+![The landing page, with the pitch and the Watch a match button over the 3D hero map](docs/img/landing.jpg)
+
+*The landing page: the pitch and "Watch a match" button over the 3D hero map, with the live match list below.*
+
+![The same match in play on the 2D flat map](docs/img/flat-map.jpg)
+
+*The same match in play on the 2D flat map (`?flat=1`), round 7: the standings, treaty web and chronicle with the map legend.*
 
 ## 4. On-chain details
 
@@ -164,6 +180,10 @@ Every measured transaction stayed under 1,000,000 CU.
 
 A finished match can be watched again at `/replay/<matchId>` (the victory card and the landing page's match list
 link to it). The account is overwritten in place, so the replay comes from the transactions:
+
+![The replay page paused mid-match, with the round bar, the step's transaction link and the verified mark](docs/img/replay.jpg)
+
+*The finished match replayed at `/replay/<matchId>` (match `L1PmqRzQbi4DTTax9cEHb3`), paused at round 10 of 18: the round bar, the step's transaction link and the "Verified against on-chain state" mark.*
 
 - Every relay transaction that changes a match carries one Memo v1 instruction (`oath1:` plus base64url, about 400
   CU) that says exactly what its program instructions did: create, join, pick, start, map generation with the seed,
