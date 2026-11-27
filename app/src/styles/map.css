@@ -1,0 +1,289 @@
+/* The 3D map's canvas and labels, and the flat SVG map. */
+
+.map3d {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  isolation: isolate;
+  touch-action: none;
+  user-select: none;
+}
+.map3d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+.map3d-canvas:active {
+  cursor: grabbing;
+}
+.map3d__loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-title);
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  color: var(--gilt);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.map-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  --lbl: clamp(10px, 0.72vw, 14px);
+}
+.map-labels > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  transition: opacity 0.3s ease;
+}
+.map-labels > .is-leaving {
+  opacity: 0;
+}
+
+/* City */
+.lbl-city {
+  translate: -50% -55%;
+}
+.lbl-city__plate {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.15em 0.6em 0.15em 0.5em;
+  font-family: var(--font-title);
+  font-size: var(--lbl);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: var(--ink-0);
+  background: linear-gradient(180deg, var(--parch-0), var(--parch-2));
+  border-radius: 2px;
+  border-bottom: 3px solid var(--realm);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.lbl-city__crown {
+  display: none;
+  font-size: 1.25em;
+  color: #b8860b;
+}
+.lbl-city.is-capital .lbl-city__crown {
+  display: inline-block;
+}
+.lbl-city.is-capital .lbl-city__plate {
+  font-size: calc(var(--lbl) * 1.12);
+}
+.lbl-city__lvl {
+  font-size: 0.62em;
+  letter-spacing: 0.1em;
+  color: color-mix(in srgb, var(--realm) 75%, var(--ink-0));
+}
+.lbl-city.is-highlight .lbl-city__plate {
+  box-shadow: 0 0 0 2px var(--realm), 0 0 14px var(--realm);
+}
+
+/* Army badge */
+.lbl-army {
+  translate: -50% -100%;
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0.12em 0.45em 0.12em 0.35em;
+  font-family: var(--font-text);
+  font-size: calc(var(--lbl) * 1.05);
+  font-weight: 700;
+  color: #fff;
+  background: color-mix(in srgb, var(--realm) 82%, #000);
+  border: 1px solid rgba(0, 0, 0, 0.55);
+  border-radius: 3px 3px 10px 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 5px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+.lbl-army__icon {
+  font-size: 1.05em;
+}
+
+/* Reason bubble */
+.lbl-bubble {
+  translate: -50% -100%;
+  z-index: 100000 !important;
+}
+.lbl-bubble__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-width: 250px;
+  padding: 0.45em 0.7em 0.5em;
+  font-size: calc(var(--lbl) * 1.08);
+  line-height: 1.25;
+  color: var(--ink-0);
+  background: var(--parch-0);
+  border: 2px solid var(--realm);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  animation: bubble-in 0.35s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  margin-bottom: 10px;
+}
+.lbl-bubble__card::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  width: 14px;
+  height: 14px;
+  translate: -50% 0;
+  rotate: 45deg;
+  background: var(--parch-0);
+  border-right: 2px solid var(--realm);
+  border-bottom: 2px solid var(--realm);
+}
+.lbl-bubble__who {
+  font-family: var(--font-title);
+  font-size: 0.78em;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--realm) 70%, var(--ink-0));
+}
+.lbl-bubble__text {
+  font-style: italic;
+}
+.is-compact .lbl-bubble__card {
+  max-width: 190px;
+  font-size: var(--lbl);
+}
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.85);
+  }
+}
+
+/* Battle callout */
+.lbl-callout {
+  translate: -50% -100%;
+  z-index: 100001 !important;
+  font-family: var(--font-title);
+  font-weight: 900;
+  font-size: calc(var(--lbl) * 2);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: #fff6df;
+  -webkit-text-stroke: 1px rgba(0, 0, 0, 0.7);
+  text-shadow: 0 0 12px var(--realm), 0 3px 0 rgba(0, 0, 0, 0.7);
+  animation: callout 2.4s ease-out both;
+}
+@keyframes callout {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.6);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1.12);
+  }
+  22% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px);
+  }
+}
+
+/* Flat map */
+.flatmap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.watch__map > .flatmap {
+  padding: 56px 24px 24px;
+}
+.flatmap--mini {
+  position: static;
+  display: block;
+}
+.flat-hex {
+  stroke: rgba(36, 24, 12, 0.35);
+  stroke-width: 0.6;
+  transition: fill 0.6s ease;
+}
+.flat-hex.is-hidden {
+  stroke: rgba(74, 51, 32, 0.5);
+}
+.flatmap--mini .flat-hex {
+  stroke-width: 0.3;
+}
+.flat-label {
+  font-family: var(--font-title);
+  font-weight: 800;
+  text-anchor: middle;
+  fill: var(--ink-0);
+  paint-order: stroke;
+  stroke: var(--parch-0);
+  stroke-width: 1.6px;
+}
+.flat-army__n {
+  font-family: var(--font-text);
+  font-size: 6.4px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: #fff;
+  paint-order: stroke;
+  stroke: #1a120a;
+  stroke-width: 1.8px;
+}
+.flat-city.is-highlight path:first-child {
+  stroke: #fff;
+  stroke-width: 1.6;
+}
+.flat-ping {
+  fill: none;
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ping 1.6s ease-out both;
+}
+@keyframes ping {
+  from {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+.flat-bubble-fo {
+  overflow: visible;
+}
+.flat-bubble {
+  display: inline-block;
+  font-family: var(--font-text);
+  font-size: 3.6px;
+  line-height: 1.2;
+  font-style: italic;
+  color: var(--ink-0);
+  background: var(--parch-0);
+  border: 0.5px solid var(--realm);
+  border-radius: 2px;
+  padding: 1.2px 2px;
+  box-shadow: 0 0.6px 1.5px rgba(0, 0, 0, 0.4);
+}
+.flat-bubble b {
+  font-family: var(--font-title);
+  font-style: normal;
+  color: color-mix(in srgb, var(--realm) 70%, var(--ink-0));
+}

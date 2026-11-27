@@ -1,0 +1,198 @@
+/* Landing page: a live demo map behind the title, the pitch, and the way in. */
+
+.landing {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.hero {
+  position: relative;
+  flex: 1 0 auto;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.hero__map {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hero__map .map-labels {
+  display: none;
+}
+.hero__fallback {
+  position: absolute;
+  inset: 0;
+  background: var(--parchment) center / 700px;
+  opacity: 0.12;
+}
+.hero__shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(9, 12, 17, 0.96) 0%, rgba(9, 12, 17, 0.86) 38%, rgba(9, 12, 17, 0.25) 75%, rgba(9, 12, 17, 0.5) 100%),
+    linear-gradient(0deg, rgba(9, 12, 17, 0.9), transparent 30%);
+}
+.hero__content {
+  position: relative;
+  z-index: 1;
+  width: min(720px, calc(100% - 48px));
+  margin-left: clamp(24px, 8vw, 140px);
+  padding: 48px 0;
+}
+.hero__emblems {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+.hero__title {
+  font-family: var(--font-title);
+  font-weight: 900;
+  font-size: clamp(44px, 6.2vw, 96px);
+  line-height: 0.95;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fff3cf 0%, var(--gilt-hi) 35%, var(--gilt) 65%, var(--gilt-lo) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 12px 28px rgba(0, 0, 0, 0.6));
+}
+.hero__pitch {
+  margin-top: 18px;
+  max-width: 34ch;
+  font-size: clamp(19px, 1.6vw, 25px);
+  line-height: 1.35;
+  color: var(--parch-0);
+}
+.cta {
+  margin-top: 30px;
+}
+.cta__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.cta__error {
+  margin-top: 12px;
+  max-width: 48ch;
+  padding: 10px 14px;
+  font-size: 15px;
+  color: #ffd2cc;
+  background: rgba(179, 49, 60, 0.18);
+  border-left: 3px solid var(--blood);
+}
+.features {
+  display: grid;
+  gap: 12px;
+  margin-top: 40px;
+}
+.feature {
+  padding: 12px 16px 12px 18px;
+  background: rgba(14, 19, 26, 0.72);
+  border-left: 3px solid var(--gilt);
+  backdrop-filter: blur(3px);
+}
+.feature h3 {
+  font-family: var(--font-title);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--gilt-hi);
+}
+.feature p {
+  margin-top: 3px;
+  font-size: 16px;
+  color: #d6ccb8;
+}
+
+.live {
+  margin-top: 34px;
+}
+.live__title {
+  font-family: var(--font-title);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--mist);
+  margin-bottom: 8px;
+}
+.live__empty {
+  font-style: italic;
+  color: var(--mist);
+}
+.live__list {
+  display: grid;
+  gap: 6px;
+}
+.live__item {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 14px;
+  background: rgba(14, 19, 26, 0.72);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  transition: border-color 0.2s;
+}
+.live__item:hover {
+  border-color: var(--gilt);
+}
+.live__id {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  color: var(--gilt-hi);
+}
+.live__meta {
+  color: var(--mist);
+}
+
+.foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 28px;
+  padding: 16px clamp(24px, 8vw, 140px);
+  font-size: 14px;
+  color: var(--mist);
+  background: var(--bg-0);
+  border-top: 1px solid var(--line);
+}
+.foot__program {
+  display: inline-flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.foot__program code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 13px;
+  color: var(--gilt-hi);
+  overflow-wrap: anywhere;
+}
+a.foot__program:hover code,
+.foot__link:hover {
+  text-decoration: underline;
+}
+.foot__program.is-empty {
+  font-style: italic;
+}
+.foot__link {
+  color: var(--parch-1);
+}
+.foot__credits {
+  margin-left: auto;
+}
+
+@media (max-width: 720px) {
+  .hero__shade {
+    background: rgba(9, 12, 17, 0.84);
+  }
+  .foot__credits {
+    margin-left: 0;
+  }
+}

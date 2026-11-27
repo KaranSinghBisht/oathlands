@@ -146,12 +146,14 @@ pub fn check(state: &MatchState, seat: u8, order: &Order, now: i64) -> Result<()
 
 ## 4. Program instructions (`programs/realms`)
 
-Anchor instructions mirror the engine one to one: `create_match(match_id: [u8; 16], cfg)`, `join_match(callsign)`,
-`pick_realm(realm)`, `start_match()`, `generate_map()`, `order(order: OrderArgs, why: Option<String>,
-expected_move: Option<u32>)` (one instruction for every `Order` variant), `advance_round()`, `close_match()`.
-PDA: `["match", match_id]`. The seat is found by matching the signer against `seats[i].authority`. `now` comes from
-the `Clock` sysvar; the seed from the `SlotHashes` sysvar hashed with the match ID. Every instruction emits one
-Anchor event carrying the engine `Event` plus `why`.
+Anchor instructions mirror the engine one to one: `create_match(match_id: [u8; 16], cfg)`,
+`join_match(match_id, callsign)`, `pick_realm(match_id, realm)`, `start_match(match_id)`, `generate_map(match_id)`,
+`order(match_id, order: OrderArgs, why: Option<String>, expected_move: Option<u32>)` (one instruction for every
+`Order` variant), `advance_round(match_id)`, `close_match(match_id)`. The fixed-size engine account does not store
+the match ID, so each instruction supplies it to validate the canonical PDA `["match", match_id]`.
+The seat is found by matching the signer against `seats[i].authority`. `now` comes from the `Clock` sysvar.
+The seed is SHA-256 of the most recent `SlotHashes` hash, the match ID, and the current slot as a little-endian u64.
+Every successful instruction emits one Anchor event carrying the engine event fields plus match ID and `why`.
 
 ## 5. Views (built by `crates/wasm`, served by the relay)
 
@@ -236,4 +238,15 @@ names (realms, epithets, colours, city names, unit and tech names) live in one s
 - `order` fails with `StaleMove` if `expected_move` is given and differs from the realm's `move_counter`.
 - `generate_map` loops `generate_map_step` while enough compute remains, so most maps finish in one or two calls.
 - `close_match`: the creator may close a finished match after 24 hours, or a lobby that has been idle for 1 hour.
+  In a finished on-chain match, `round_started_at` holds the finish timestamp used for this delay.
 - The IDL is copied to `app/idl/realms.json` after each build.
+
+## 9. Decisions after the spectator site landed (Fri Nov 27, ~3:30 PM)
+
+- `POST /api/demo` returns `{ "matchId": "…" }`. `GET /api/matches` returns a list of
+  `{ matchId, phase, round, roundsTotal, seats }` for recent matches (may return an empty list).
+- The chronicle ring grows from 32 to 128 events (`CHRONICLE_LEN`), because one bot crank can emit more than 32
+  events between two polls. The lead makes this change in the engine once the program and wasm tracks have finished.
+- `GET /api/world/<matchId>` returns the whole ring; the page plays each `seq` once.
+- The relay adds its dependencies to `app/package.json` and its function settings to `app/vercel.json` (shared files;
+  keep the existing rewrite and header rules).

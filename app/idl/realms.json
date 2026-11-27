@@ -1,0 +1,1052 @@
+{
+  "address": "Hv4RYJm87qQbCvKkXm4CeJMbCwzfnoL6ebF6MmJ9nu3Z",
+  "metadata": {
+    "name": "realms",
+    "version": "0.1.0",
+    "spec": "0.1.0"
+  },
+  "instructions": [
+    {
+      "name": "advance_round",
+      "discriminator": [
+        230,
+        88,
+        119,
+        80,
+        54,
+        4,
+        212,
+        250
+      ],
+      "accounts": [
+        {
+          "name": "match_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  116,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "match_id"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "match_id",
+          "type": {
+            "array": [
+              "u8",
+              16
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "close_match",
+      "discriminator": [
+        79,
+        174,
+        36,
+        80,
+        233,
+        185,
+        176,
+        239
+      ],
+      "accounts": [
+        {
+          "name": "match_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  116,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "match_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        }
+      ],
+      "args": [
+        {
+          "name": "match_id",
+          "type": {
+            "array": [
+              "u8",
+              16
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "create_match",
+      "discriminator": [
+        107,
+        2,
+        184,
+        145,
+        70,
+        142,
+        17,
+        165
+      ],
+      "accounts": [
+        {
+          "name": "match_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  116,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "match_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "match_id",
+          "type": {
+            "array": [
+              "u8",
+              16
+            ]
+          }
+        },
+        {
+          "name": "cfg",
+          "type": {
+            "defined": {
+              "name": "ConfigArgs"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "generate_map",
+      "discriminator": [
+        47,
+        250,
+        155,
+        50,
+        125,
+        160,
+        21,
+        74
+      ],
+      "accounts": [
+        {
+          "name": "match_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  116,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "match_id"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "match_id",
+          "type": {
+            "array": [
+              "u8",
+              16
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "join_match",
+      "discriminator": [
+        244,
+        8,
+        47,
+        130,
+        192,
+        59,
+        179,
+        44
+      ],
+      "accounts": [
+        {
+          "name": "match_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  116,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "match_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority",
+          "signer": true
+        }
+      ],
+      "args": [
+        {
+          "name": "match_id",
+          "type": {
+            "array": [
+              "u8",
+              16
+            ]
+          }
+        },
+        {
+          "name": "callsign",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "order",
+      "discriminator": [
+        26,
+        124,
+        48,
+        51,
+        126,
+        66,
+        100,
+        15
+      ],
+      "accounts": [
+        {
+          "name": "match_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  116,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "match_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority",
+          "signer": true
+        }
+      ],
+      "args": [
+        {
+          "name": "match_id",
+          "type": {
+            "array": [
+              "u8",
+              16
+            ]
+          }
+        },
+        {
+          "name": "order",
+          "type": {
+            "defined": {
+              "name": "OrderArgs"
+            }
+          }
+        },
+        {
+          "name": "why",
+          "type": {
+            "option": "string"
+          }
+        },
+        {
+          "name": "expected_move",
+          "type": {
+            "option": "u32"
+          }
+        }
+      ]
+    },
+    {
+      "name": "pick_realm",
+      "discriminator": [
+        129,
+        212,
+        88,
+        244,
+        243,
+        144,
+        227,
+        69
+      ],
+      "accounts": [
+        {
+          "name": "match_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  116,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "match_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority",
+          "signer": true
+        }
+      ],
+      "args": [
+        {
+          "name": "match_id",
+          "type": {
+            "array": [
+              "u8",
+              16
+            ]
+          }
+        },
+        {
+          "name": "realm",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "start_match",
+      "discriminator": [
+        100,
+        246,
+        223,
+        181,
+        176,
+        101,
+        255,
+        19
+      ],
+      "accounts": [
+        {
+          "name": "match_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  116,
+                  99,
+                  104
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "match_id"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "match_id",
+          "type": {
+            "array": [
+              "u8",
+              16
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "MatchAccount",
+      "discriminator": [
+        235,
+        36,
+        243,
+        39,
+        81,
+        16,
+        144,
+        87
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "MatchEvent",
+      "discriminator": [
+        0,
+        93,
+        216,
+        57,
+        140,
+        40,
+        66,
+        151
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "BadConfig"
+    },
+    {
+      "code": 6001,
+      "name": "NotLobby"
+    },
+    {
+      "code": 6002,
+      "name": "LobbyFull"
+    },
+    {
+      "code": 6003,
+      "name": "InvalidCallsign",
+      "msg": "A callsign must contain 1 to 24 printable ASCII bytes"
+    },
+    {
+      "code": 6004,
+      "name": "InvalidAuthority"
+    },
+    {
+      "code": 6005,
+      "name": "InvalidSeat"
+    },
+    {
+      "code": 6006,
+      "name": "InvalidRealm"
+    },
+    {
+      "code": 6007,
+      "name": "RealmTaken"
+    },
+    {
+      "code": 6008,
+      "name": "LobbyNotReady"
+    },
+    {
+      "code": 6009,
+      "name": "NotGenerating"
+    },
+    {
+      "code": 6010,
+      "name": "MapCapacity"
+    },
+    {
+      "code": 6011,
+      "name": "BadMap"
+    },
+    {
+      "code": 6012,
+      "name": "NotPlaying"
+    },
+    {
+      "code": 6013,
+      "name": "SeatEliminated"
+    },
+    {
+      "code": 6014,
+      "name": "TurnEnded"
+    },
+    {
+      "code": 6015,
+      "name": "RoundNotReady"
+    },
+    {
+      "code": 6016,
+      "name": "NoOrders"
+    },
+    {
+      "code": 6017,
+      "name": "NoCouncil"
+    },
+    {
+      "code": 6018,
+      "name": "NoDiplomacy"
+    },
+    {
+      "code": 6019,
+      "name": "InvalidTile"
+    },
+    {
+      "code": 6020,
+      "name": "InvalidArmy"
+    },
+    {
+      "code": 6021,
+      "name": "InvalidCity"
+    },
+    {
+      "code": 6022,
+      "name": "InvalidUnit"
+    },
+    {
+      "code": 6023,
+      "name": "InvalidImprovement"
+    },
+    {
+      "code": 6024,
+      "name": "InvalidTrack"
+    },
+    {
+      "code": 6025,
+      "name": "InvalidResource"
+    },
+    {
+      "code": 6026,
+      "name": "InvalidAmount"
+    },
+    {
+      "code": 6027,
+      "name": "NotOwned"
+    },
+    {
+      "code": 6028,
+      "name": "Impassable"
+    },
+    {
+      "code": 6029,
+      "name": "NoPath"
+    },
+    {
+      "code": 6030,
+      "name": "ClosedBorder"
+    },
+    {
+      "code": 6031,
+      "name": "CannotAttack"
+    },
+    {
+      "code": 6032,
+      "name": "Occupied"
+    },
+    {
+      "code": 6033,
+      "name": "CannotSplit"
+    },
+    {
+      "code": 6034,
+      "name": "ArmyCap"
+    },
+    {
+      "code": 6035,
+      "name": "ArmySize"
+    },
+    {
+      "code": 6036,
+      "name": "RecruitLimit"
+    },
+    {
+      "code": 6037,
+      "name": "CityCap"
+    },
+    {
+      "code": 6038,
+      "name": "CityTooClose"
+    },
+    {
+      "code": 6039,
+      "name": "Capacity"
+    },
+    {
+      "code": 6040,
+      "name": "WrongTerrain"
+    },
+    {
+      "code": 6041,
+      "name": "AlreadyBuilt"
+    },
+    {
+      "code": 6042,
+      "name": "NeedsAdjacentCity"
+    },
+    {
+      "code": 6043,
+      "name": "NeedsTech"
+    },
+    {
+      "code": 6044,
+      "name": "NeedsAge"
+    },
+    {
+      "code": 6045,
+      "name": "NeedsTechCount"
+    },
+    {
+      "code": 6046,
+      "name": "MaxTech"
+    },
+    {
+      "code": 6047,
+      "name": "MaxAge"
+    },
+    {
+      "code": 6048,
+      "name": "MaxCity"
+    },
+    {
+      "code": 6049,
+      "name": "Unmet"
+    },
+    {
+      "code": 6050,
+      "name": "InvalidTreaty"
+    },
+    {
+      "code": 6051,
+      "name": "NoOffer"
+    },
+    {
+      "code": 6052,
+      "name": "AlreadyAtWar"
+    },
+    {
+      "code": 6053,
+      "name": "AllianceTooNew"
+    },
+    {
+      "code": 6054,
+      "name": "TeamDiplomacy"
+    },
+    {
+      "code": 6055,
+      "name": "Disabled"
+    },
+    {
+      "code": 6056,
+      "name": "NeedsMarket"
+    },
+    {
+      "code": 6057,
+      "name": "TradeLimit"
+    },
+    {
+      "code": 6058,
+      "name": "Stock"
+    },
+    {
+      "code": 6059,
+      "name": "InvalidMatchData",
+      "msg": "The match account has invalid size or alignment"
+    },
+    {
+      "code": 6060,
+      "name": "SeatSignerRequired",
+      "msg": "The signer does not control a seat in this match"
+    },
+    {
+      "code": 6061,
+      "name": "SlotHashesUnavailable",
+      "msg": "SlotHashes has no recent hash"
+    },
+    {
+      "code": 6062,
+      "name": "StaleMove",
+      "msg": "The expected move counter is stale"
+    },
+    {
+      "code": 6063,
+      "name": "WhyTooLong",
+      "msg": "Why must be at most 140 bytes"
+    },
+    {
+      "code": 6064,
+      "name": "CreatorRequired",
+      "msg": "Only the creator can close this match"
+    },
+    {
+      "code": 6065,
+      "name": "CloseNotReady",
+      "msg": "The match is not ready to close"
+    },
+    {
+      "code": 6066,
+      "name": "MissingRoundEvent",
+      "msg": "A successful round advance did not create an engine event"
+    }
+  ],
+  "types": [
+    {
+      "name": "ConfigArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mode",
+            "type": "u8"
+          },
+          {
+            "name": "team_size",
+            "type": "u8"
+          },
+          {
+            "name": "seats_total",
+            "type": "u8"
+          },
+          {
+            "name": "agents_required",
+            "type": "u8"
+          },
+          {
+            "name": "bots_fill",
+            "type": "bool"
+          },
+          {
+            "name": "map_size",
+            "type": "u8"
+          },
+          {
+            "name": "rounds_total",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MatchAccount",
+      "docs": [
+        "Opaque engine bytes. The full slice is borrowed and cast with the engine's",
+        "checked decoder, so this type is never loaded or copied onto the stack."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "engine_bytes",
+            "type": {
+              "array": [
+                "u8",
+                5968
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "MatchEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "match_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "seq",
+            "type": "u32"
+          },
+          {
+            "name": "round",
+            "type": "u8"
+          },
+          {
+            "name": "seat",
+            "type": "u8"
+          },
+          {
+            "name": "kind",
+            "type": "u8"
+          },
+          {
+            "name": "other",
+            "type": "u8"
+          },
+          {
+            "name": "tile",
+            "type": "u16"
+          },
+          {
+            "name": "a",
+            "type": "u16"
+          },
+          {
+            "name": "why",
+            "type": {
+              "option": "string"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "OrderArgs",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Move",
+            "fields": [
+              {
+                "name": "army",
+                "type": "u8"
+              },
+              {
+                "name": "to",
+                "type": "u16"
+              },
+              {
+                "name": "half",
+                "type": "bool"
+              }
+            ]
+          },
+          {
+            "name": "Recruit",
+            "fields": [
+              {
+                "name": "city",
+                "type": "u8"
+              },
+              {
+                "name": "unit",
+                "type": "u8"
+              },
+              {
+                "name": "count",
+                "type": "u8"
+              }
+            ]
+          },
+          {
+            "name": "Build",
+            "fields": [
+              {
+                "name": "tile",
+                "type": "u16"
+              },
+              {
+                "name": "what",
+                "type": "u8"
+              }
+            ]
+          },
+          {
+            "name": "FoundCity",
+            "fields": [
+              {
+                "name": "army",
+                "type": "u8"
+              }
+            ]
+          },
+          {
+            "name": "UpgradeCity",
+            "fields": [
+              {
+                "name": "city",
+                "type": "u8"
+              }
+            ]
+          },
+          {
+            "name": "Research",
+            "fields": [
+              {
+                "name": "track",
+                "type": "u8"
+              }
+            ]
+          },
+          {
+            "name": "AdvanceAge"
+          },
+          {
+            "name": "ProposeTreaty",
+            "fields": [
+              {
+                "name": "realm_seat",
+                "type": "u8"
+              },
+              {
+                "name": "kind",
+                "type": "u8"
+              },
+              {
+                "name": "rounds",
+                "type": "u8"
+              }
+            ]
+          },
+          {
+            "name": "AnswerTreaty",
+            "fields": [
+              {
+                "name": "realm_seat",
+                "type": "u8"
+              },
+              {
+                "name": "accept",
+                "type": "bool"
+              }
+            ]
+          },
+          {
+            "name": "DeclareWar",
+            "fields": [
+              {
+                "name": "realm_seat",
+                "type": "u8"
+              }
+            ]
+          },
+          {
+            "name": "RenounceAlliance",
+            "fields": [
+              {
+                "name": "realm_seat",
+                "type": "u8"
+              }
+            ]
+          },
+          {
+            "name": "SendTribute",
+            "fields": [
+              {
+                "name": "realm_seat",
+                "type": "u8"
+              },
+              {
+                "name": "resource",
+                "type": "u8"
+              },
+              {
+                "name": "amount",
+                "type": "u16"
+              }
+            ]
+          },
+          {
+            "name": "Trade",
+            "fields": [
+              {
+                "name": "give",
+                "type": "u8"
+              },
+              {
+                "name": "get",
+                "type": "u8"
+              },
+              {
+                "name": "amount",
+                "type": "u16"
+              }
+            ]
+          },
+          {
+            "name": "EndTurn"
+          },
+          {
+            "name": "Abdicate"
+          }
+        ]
+      }
+    }
+  ]
+}

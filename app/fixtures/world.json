@@ -1,0 +1,3514 @@
+{
+  "matchId": "demo-6",
+  "programId": "Rea1msMockProgram111111111111111111111111111",
+  "phase": "playing",
+  "mode": "crown",
+  "round": 11,
+  "roundsTotal": 18,
+  "roundEndsInSeconds": 6,
+  "map": {
+    "cols": 15,
+    "rows": 11
+  },
+  "tiles": [
+    {
+      "id": "A1",
+      "col": 0,
+      "row": 0,
+      "terrain": "hills",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        1,
+        2,
+        5
+      ]
+    },
+    {
+      "id": "B1",
+      "col": 1,
+      "row": 0,
+      "terrain": "hills",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        1,
+        2,
+        5
+      ]
+    },
+    {
+      "id": "C1",
+      "col": 2,
+      "row": 0,
+      "terrain": "forest",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        1,
+        2,
+        5
+      ]
+    },
+    {
+      "id": "D1",
+      "col": 3,
+      "row": 0,
+      "terrain": "forest",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "E1",
+      "col": 4,
+      "row": 0,
+      "terrain": "forest",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "F1",
+      "col": 5,
+      "row": 0,
+      "terrain": "hills",
+      "owner": 5,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "G1",
+      "col": 6,
+      "row": 0,
+      "terrain": "hills",
+      "owner": 5,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        1,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "H1",
+      "col": 7,
+      "row": 0,
+      "terrain": "plains",
+      "owner": 5,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        1,
+        5
+      ]
+    },
+    {
+      "id": "I1",
+      "col": 8,
+      "row": 0,
+      "terrain": "plains",
+      "owner": 5,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        1,
+        5
+      ]
+    },
+    {
+      "id": "J1",
+      "col": 9,
+      "row": 0,
+      "terrain": "water",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        5
+      ]
+    },
+    {
+      "id": "K1",
+      "col": 10,
+      "row": 0,
+      "terrain": "water",
+      "owner": 2,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2
+      ]
+    },
+    {
+      "id": "L1",
+      "col": 11,
+      "row": 0,
+      "terrain": "plains",
+      "owner": 2,
+      "city": 9,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        5
+      ]
+    },
+    {
+      "id": "M1",
+      "col": 12,
+      "row": 0,
+      "terrain": "plains",
+      "owner": 2,
+      "city": null,
+      "improvement": "farm",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        5
+      ]
+    },
+    {
+      "id": "N1",
+      "col": 13,
+      "row": 0,
+      "terrain": "plains",
+      "owner": 2,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        5
+      ]
+    },
+    {
+      "id": "O1",
+      "col": 14,
+      "row": 0,
+      "terrain": "forest",
+      "owner": 2,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        5
+      ]
+    },
+    {
+      "id": "A2",
+      "col": 0,
+      "row": 1,
+      "terrain": "forest",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        1,
+        2,
+        5
+      ]
+    },
+    {
+      "id": "B2",
+      "col": 1,
+      "row": 1,
+      "terrain": "forest",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        5
+      ]
+    },
+    {
+      "id": "C2",
+      "col": 2,
+      "row": 1,
+      "terrain": "forest",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "D2",
+      "col": 3,
+      "row": 1,
+      "terrain": "forest",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "E2",
+      "col": 4,
+      "row": 1,
+      "terrain": "plains",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "F2",
+      "col": 5,
+      "row": 1,
+      "terrain": "plains",
+      "owner": 5,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "G2",
+      "col": 6,
+      "row": 1,
+      "terrain": "plains",
+      "owner": 5,
+      "city": 5,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "H2",
+      "col": 7,
+      "row": 1,
+      "terrain": "forest",
+      "owner": 5,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "I2",
+      "col": 8,
+      "row": 1,
+      "terrain": "forest",
+      "owner": 5,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "J2",
+      "col": 9,
+      "row": 1,
+      "terrain": "water",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "K2",
+      "col": 10,
+      "row": 1,
+      "terrain": "forest",
+      "owner": 2,
+      "city": null,
+      "improvement": "none",
+      "feature": "yew",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "L2",
+      "col": 11,
+      "row": 1,
+      "terrain": "plains",
+      "owner": 2,
+      "city": null,
+      "improvement": "farm",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        5
+      ]
+    },
+    {
+      "id": "M2",
+      "col": 12,
+      "row": 1,
+      "terrain": "forest",
+      "owner": 2,
+      "city": null,
+      "improvement": "lumber_camp",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        5
+      ]
+    },
+    {
+      "id": "N2",
+      "col": 13,
+      "row": 1,
+      "terrain": "plains",
+      "owner": 2,
+      "city": 2,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        5
+      ]
+    },
+    {
+      "id": "O2",
+      "col": 14,
+      "row": 1,
+      "terrain": "plains",
+      "owner": 2,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        5
+      ]
+    },
+    {
+      "id": "A3",
+      "col": 0,
+      "row": 2,
+      "terrain": "hills",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        1,
+        2,
+        5
+      ]
+    },
+    {
+      "id": "B3",
+      "col": 1,
+      "row": 2,
+      "terrain": "plains",
+      "owner": 1,
+      "city": 1,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        5
+      ]
+    },
+    {
+      "id": "C3",
+      "col": 2,
+      "row": 2,
+      "terrain": "plains",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "D3",
+      "col": 3,
+      "row": 2,
+      "terrain": "plains",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "E3",
+      "col": 4,
+      "row": 2,
+      "terrain": "plains",
+      "owner": 1,
+      "city": 8,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "F3",
+      "col": 5,
+      "row": 2,
+      "terrain": "plains",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "G3",
+      "col": 6,
+      "row": 2,
+      "terrain": "forest",
+      "owner": 5,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "H3",
+      "col": 7,
+      "row": 2,
+      "terrain": "plains",
+      "owner": 5,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "I3",
+      "col": 8,
+      "row": 2,
+      "terrain": "forest",
+      "owner": 5,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "J3",
+      "col": 9,
+      "row": 2,
+      "terrain": "plains",
+      "owner": 5,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "K3",
+      "col": 10,
+      "row": 2,
+      "terrain": "forest",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "L3",
+      "col": 11,
+      "row": 2,
+      "terrain": "forest",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "M3",
+      "col": 12,
+      "row": 2,
+      "terrain": "forest",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        5
+      ]
+    },
+    {
+      "id": "N3",
+      "col": 13,
+      "row": 2,
+      "terrain": "plains",
+      "owner": 2,
+      "city": null,
+      "improvement": "farm",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        5
+      ]
+    },
+    {
+      "id": "O3",
+      "col": 14,
+      "row": 2,
+      "terrain": "hills",
+      "owner": 2,
+      "city": null,
+      "improvement": "mine",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        5
+      ]
+    },
+    {
+      "id": "A4",
+      "col": 0,
+      "row": 3,
+      "terrain": "wastes",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        1
+      ]
+    },
+    {
+      "id": "B4",
+      "col": 1,
+      "row": 3,
+      "terrain": "plains",
+      "owner": 1,
+      "city": null,
+      "improvement": "farm",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "C4",
+      "col": 2,
+      "row": 3,
+      "terrain": "plains",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "D4",
+      "col": 3,
+      "row": 3,
+      "terrain": "plains",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "E4",
+      "col": 4,
+      "row": 3,
+      "terrain": "plains",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "F4",
+      "col": 5,
+      "row": 3,
+      "terrain": "plains",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "G4",
+      "col": 6,
+      "row": 3,
+      "terrain": "forest",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "H4",
+      "col": 7,
+      "row": 3,
+      "terrain": "forest",
+      "owner": 5,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "I4",
+      "col": 8,
+      "row": 3,
+      "terrain": "plains",
+      "owner": 5,
+      "city": 7,
+      "improvement": "none",
+      "feature": "runes",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "J4",
+      "col": 9,
+      "row": 3,
+      "terrain": "forest",
+      "owner": 5,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "K4",
+      "col": 10,
+      "row": 3,
+      "terrain": "forest",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "L4",
+      "col": 11,
+      "row": 3,
+      "terrain": "forest",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "M4",
+      "col": 12,
+      "row": 3,
+      "terrain": "water",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "N4",
+      "col": 13,
+      "row": 3,
+      "terrain": "water",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "O4",
+      "col": 14,
+      "row": 3,
+      "terrain": "forest",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "A5",
+      "col": 0,
+      "row": 4,
+      "terrain": "wastes",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "B5",
+      "col": 1,
+      "row": 4,
+      "terrain": "plains",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "C5",
+      "col": 2,
+      "row": 4,
+      "terrain": "plains",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3,
+        4
+      ]
+    },
+    {
+      "id": "D5",
+      "col": 3,
+      "row": 4,
+      "terrain": "plains",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "E5",
+      "col": 4,
+      "row": 4,
+      "terrain": "forest",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "F5",
+      "col": 5,
+      "row": 4,
+      "terrain": "forest",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "G5",
+      "col": 6,
+      "row": 4,
+      "terrain": "forest",
+      "owner": 1,
+      "city": 13,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "H5",
+      "col": 7,
+      "row": 4,
+      "terrain": "forest",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "I5",
+      "col": 8,
+      "row": 4,
+      "terrain": "hills",
+      "owner": 5,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "J5",
+      "col": 9,
+      "row": 4,
+      "terrain": "plains",
+      "owner": 5,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "K5",
+      "col": 10,
+      "row": 4,
+      "terrain": "plains",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "L5",
+      "col": 11,
+      "row": 4,
+      "terrain": "plains",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "M5",
+      "col": 12,
+      "row": 4,
+      "terrain": "plains",
+      "owner": 4,
+      "city": null,
+      "improvement": "farm",
+      "feature": "none",
+      "exploredBy": [
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "N5",
+      "col": 13,
+      "row": 4,
+      "terrain": "water",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "O5",
+      "col": 14,
+      "row": 4,
+      "terrain": "forest",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "A6",
+      "col": 0,
+      "row": 5,
+      "terrain": "plains",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "ruin",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "B6",
+      "col": 1,
+      "row": 5,
+      "terrain": "plains",
+      "owner": 3,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "C6",
+      "col": 2,
+      "row": 5,
+      "terrain": "forest",
+      "owner": 3,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3,
+        4
+      ]
+    },
+    {
+      "id": "D6",
+      "col": 3,
+      "row": 5,
+      "terrain": "forest",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3,
+        4
+      ]
+    },
+    {
+      "id": "E6",
+      "col": 4,
+      "row": 5,
+      "terrain": "forest",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "F6",
+      "col": 5,
+      "row": 5,
+      "terrain": "forest",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "G6",
+      "col": 6,
+      "row": 5,
+      "terrain": "hills",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "H6",
+      "col": 7,
+      "row": 5,
+      "terrain": "hills",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "I6",
+      "col": 8,
+      "row": 5,
+      "terrain": "hills",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "J6",
+      "col": 9,
+      "row": 5,
+      "terrain": "hills",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "K6",
+      "col": 10,
+      "row": 5,
+      "terrain": "hills",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "horses",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "L6",
+      "col": 11,
+      "row": 5,
+      "terrain": "wastes",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "M6",
+      "col": 12,
+      "row": 5,
+      "terrain": "plains",
+      "owner": 4,
+      "city": 6,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "N6",
+      "col": 13,
+      "row": 5,
+      "terrain": "plains",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "amber",
+      "exploredBy": [
+        2,
+        4
+      ]
+    },
+    {
+      "id": "O6",
+      "col": 14,
+      "row": 5,
+      "terrain": "forest",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "ruin",
+      "exploredBy": [
+        2,
+        4
+      ]
+    },
+    {
+      "id": "A7",
+      "col": 0,
+      "row": 6,
+      "terrain": "mountain",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        3
+      ]
+    },
+    {
+      "id": "B7",
+      "col": 1,
+      "row": 6,
+      "terrain": "hills",
+      "owner": 3,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "C7",
+      "col": 2,
+      "row": 6,
+      "terrain": "plains",
+      "owner": 3,
+      "city": 11,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "D7",
+      "col": 3,
+      "row": 6,
+      "terrain": "forest",
+      "owner": 3,
+      "city": null,
+      "improvement": "none",
+      "feature": "salt",
+      "exploredBy": [
+        0,
+        1,
+        3,
+        4
+      ]
+    },
+    {
+      "id": "E7",
+      "col": 4,
+      "row": 6,
+      "terrain": "forest",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3,
+        4
+      ]
+    },
+    {
+      "id": "F7",
+      "col": 5,
+      "row": 6,
+      "terrain": "forest",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "yew",
+      "exploredBy": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "G7",
+      "col": 6,
+      "row": 6,
+      "terrain": "mountain",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "H7",
+      "col": 7,
+      "row": 6,
+      "terrain": "mountain",
+      "owner": 1,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "I7",
+      "col": 8,
+      "row": 6,
+      "terrain": "hills",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "J7",
+      "col": 9,
+      "row": 6,
+      "terrain": "hills",
+      "owner": 4,
+      "city": 12,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "K7",
+      "col": 10,
+      "row": 6,
+      "terrain": "mountain",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "L7",
+      "col": 11,
+      "row": 6,
+      "terrain": "wastes",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "M7",
+      "col": 12,
+      "row": 6,
+      "terrain": "wastes",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "N7",
+      "col": 13,
+      "row": 6,
+      "terrain": "plains",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "O7",
+      "col": 14,
+      "row": 6,
+      "terrain": "water",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "A8",
+      "col": 0,
+      "row": 7,
+      "terrain": "hills",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "B8",
+      "col": 1,
+      "row": 7,
+      "terrain": "plains",
+      "owner": 3,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "C8",
+      "col": 2,
+      "row": 7,
+      "terrain": "plains",
+      "owner": 3,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "D8",
+      "col": 3,
+      "row": 7,
+      "terrain": "plains",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "horses",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "E8",
+      "col": 4,
+      "row": 7,
+      "terrain": "plains",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "starmetal",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "F8",
+      "col": 5,
+      "row": 7,
+      "terrain": "plains",
+      "owner": 0,
+      "city": 10,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "G8",
+      "col": 6,
+      "row": 7,
+      "terrain": "plains",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "H8",
+      "col": 7,
+      "row": 7,
+      "terrain": "hills",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "I8",
+      "col": 8,
+      "row": 7,
+      "terrain": "mountain",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        4
+      ]
+    },
+    {
+      "id": "J8",
+      "col": 9,
+      "row": 7,
+      "terrain": "mountain",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "K8",
+      "col": 10,
+      "row": 7,
+      "terrain": "mountain",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "L8",
+      "col": 11,
+      "row": 7,
+      "terrain": "wastes",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "M8",
+      "col": 12,
+      "row": 7,
+      "terrain": "forest",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "N8",
+      "col": 13,
+      "row": 7,
+      "terrain": "plains",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "O8",
+      "col": 14,
+      "row": 7,
+      "terrain": "plains",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "A9",
+      "col": 0,
+      "row": 8,
+      "terrain": "plains",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        3
+      ]
+    },
+    {
+      "id": "B9",
+      "col": 1,
+      "row": 8,
+      "terrain": "plains",
+      "owner": 3,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "C9",
+      "col": 2,
+      "row": 8,
+      "terrain": "hills",
+      "owner": 3,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "D9",
+      "col": 3,
+      "row": 8,
+      "terrain": "water",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "E9",
+      "col": 4,
+      "row": 8,
+      "terrain": "water",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "F9",
+      "col": 5,
+      "row": 8,
+      "terrain": "plains",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "G9",
+      "col": 6,
+      "row": 8,
+      "terrain": "plains",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        4
+      ]
+    },
+    {
+      "id": "H9",
+      "col": 7,
+      "row": 8,
+      "terrain": "plains",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        4
+      ]
+    },
+    {
+      "id": "I9",
+      "col": 8,
+      "row": 8,
+      "terrain": "forest",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        4
+      ]
+    },
+    {
+      "id": "J9",
+      "col": 9,
+      "row": 8,
+      "terrain": "mountain",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        4
+      ]
+    },
+    {
+      "id": "K9",
+      "col": 10,
+      "row": 8,
+      "terrain": "mountain",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        4
+      ]
+    },
+    {
+      "id": "L9",
+      "col": 11,
+      "row": 8,
+      "terrain": "hills",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "M9",
+      "col": 12,
+      "row": 8,
+      "terrain": "plains",
+      "owner": 4,
+      "city": null,
+      "improvement": "farm",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "N9",
+      "col": 13,
+      "row": 8,
+      "terrain": "plains",
+      "owner": 4,
+      "city": 4,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "O9",
+      "col": 14,
+      "row": 8,
+      "terrain": "hills",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "A10",
+      "col": 0,
+      "row": 9,
+      "terrain": "forest",
+      "owner": 3,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        3
+      ]
+    },
+    {
+      "id": "B10",
+      "col": 1,
+      "row": 9,
+      "terrain": "plains",
+      "owner": 3,
+      "city": 3,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        3
+      ]
+    },
+    {
+      "id": "C10",
+      "col": 2,
+      "row": 9,
+      "terrain": "plains",
+      "owner": 3,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        3
+      ]
+    },
+    {
+      "id": "D10",
+      "col": 3,
+      "row": 9,
+      "terrain": "water",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        3
+      ]
+    },
+    {
+      "id": "E10",
+      "col": 4,
+      "row": 9,
+      "terrain": "water",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "F10",
+      "col": 5,
+      "row": 9,
+      "terrain": "water",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "G10",
+      "col": 6,
+      "row": 9,
+      "terrain": "hills",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        4
+      ]
+    },
+    {
+      "id": "H10",
+      "col": 7,
+      "row": 9,
+      "terrain": "plains",
+      "owner": 0,
+      "city": 0,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        4
+      ]
+    },
+    {
+      "id": "I10",
+      "col": 8,
+      "row": 9,
+      "terrain": "forest",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1,
+        4
+      ]
+    },
+    {
+      "id": "J10",
+      "col": 9,
+      "row": 9,
+      "terrain": "mountain",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0
+      ]
+    },
+    {
+      "id": "K10",
+      "col": 10,
+      "row": 9,
+      "terrain": "mountain",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0
+      ]
+    },
+    {
+      "id": "L10",
+      "col": 11,
+      "row": 9,
+      "terrain": "mountain",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4
+      ]
+    },
+    {
+      "id": "M10",
+      "col": 12,
+      "row": 9,
+      "terrain": "wastes",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "N10",
+      "col": 13,
+      "row": 9,
+      "terrain": "forest",
+      "owner": 4,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "O10",
+      "col": 14,
+      "row": 9,
+      "terrain": "hills",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "A11",
+      "col": 0,
+      "row": 10,
+      "terrain": "wastes",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        3
+      ]
+    },
+    {
+      "id": "B11",
+      "col": 1,
+      "row": 10,
+      "terrain": "plains",
+      "owner": 3,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        3
+      ]
+    },
+    {
+      "id": "C11",
+      "col": 2,
+      "row": 10,
+      "terrain": "forest",
+      "owner": 3,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        3
+      ]
+    },
+    {
+      "id": "D11",
+      "col": 3,
+      "row": 10,
+      "terrain": "water",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        3
+      ]
+    },
+    {
+      "id": "E11",
+      "col": 4,
+      "row": 10,
+      "terrain": "water",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0
+      ]
+    },
+    {
+      "id": "F11",
+      "col": 5,
+      "row": 10,
+      "terrain": "water",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "G11",
+      "col": 6,
+      "row": 10,
+      "terrain": "water",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "H11",
+      "col": 7,
+      "row": 10,
+      "terrain": "wastes",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "I11",
+      "col": 8,
+      "row": 10,
+      "terrain": "plains",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "J11",
+      "col": 9,
+      "row": 10,
+      "terrain": "mountain",
+      "owner": 0,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        0
+      ]
+    },
+    {
+      "id": "K11",
+      "col": 10,
+      "row": 10,
+      "terrain": "hills",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "ruin",
+      "exploredBy": [
+        0
+      ]
+    },
+    {
+      "id": "L11",
+      "col": 11,
+      "row": 10,
+      "terrain": "mountain",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": []
+    },
+    {
+      "id": "M11",
+      "col": 12,
+      "row": 10,
+      "terrain": "hills",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4
+      ]
+    },
+    {
+      "id": "N11",
+      "col": 13,
+      "row": 10,
+      "terrain": "hills",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "id": "O11",
+      "col": 14,
+      "row": 10,
+      "terrain": "mountain",
+      "owner": null,
+      "city": null,
+      "improvement": "none",
+      "feature": "none",
+      "exploredBy": [
+        2,
+        4,
+        5
+      ]
+    }
+  ],
+  "cities": [
+    {
+      "id": 0,
+      "name": "Anvilhold",
+      "tile": "H10",
+      "owner": 0,
+      "level": 3,
+      "capital": true,
+      "walls": true
+    },
+    {
+      "id": 1,
+      "name": "Hearthstead",
+      "tile": "B3",
+      "owner": 1,
+      "level": 3,
+      "capital": true,
+      "walls": false
+    },
+    {
+      "id": 2,
+      "name": "Veilcourt",
+      "tile": "N2",
+      "owner": 2,
+      "level": 1,
+      "capital": true,
+      "walls": false
+    },
+    {
+      "id": 3,
+      "name": "Greenhallow",
+      "tile": "B10",
+      "owner": 3,
+      "level": 2,
+      "capital": true,
+      "walls": false
+    },
+    {
+      "id": 4,
+      "name": "Tidewatch",
+      "tile": "N9",
+      "owner": 4,
+      "level": 2,
+      "capital": true,
+      "walls": false
+    },
+    {
+      "id": 5,
+      "name": "Lampwick",
+      "tile": "G2",
+      "owner": 5,
+      "level": 3,
+      "capital": true,
+      "walls": false
+    },
+    {
+      "id": 6,
+      "name": "Brinehaven",
+      "tile": "M6",
+      "owner": 4,
+      "level": 2,
+      "capital": false,
+      "walls": false
+    },
+    {
+      "id": 7,
+      "name": "Candlemere",
+      "tile": "I4",
+      "owner": 5,
+      "level": 2,
+      "capital": false,
+      "walls": false
+    },
+    {
+      "id": 8,
+      "name": "Sheafton",
+      "tile": "E3",
+      "owner": 1,
+      "level": 2,
+      "capital": false,
+      "walls": false
+    },
+    {
+      "id": 9,
+      "name": "Nightmere",
+      "tile": "L1",
+      "owner": 2,
+      "level": 2,
+      "capital": false,
+      "walls": false
+    },
+    {
+      "id": 10,
+      "name": "Deepforge",
+      "tile": "F8",
+      "owner": 0,
+      "level": 3,
+      "capital": false,
+      "walls": false
+    },
+    {
+      "id": 11,
+      "name": "Yewmoot",
+      "tile": "C7",
+      "owner": 3,
+      "level": 2,
+      "capital": false,
+      "walls": false
+    },
+    {
+      "id": 12,
+      "name": "Gullport",
+      "tile": "J7",
+      "owner": 4,
+      "level": 2,
+      "capital": false,
+      "walls": false
+    },
+    {
+      "id": 13,
+      "name": "Millbrook",
+      "tile": "G5",
+      "owner": 1,
+      "level": 3,
+      "capital": false,
+      "walls": false
+    }
+  ],
+  "armies": [
+    {
+      "id": 2,
+      "tile": "L3",
+      "owner": 1,
+      "units": {
+        "spears": 3,
+        "archers": 1,
+        "riders": 0
+      }
+    },
+    {
+      "id": 3,
+      "tile": "B2",
+      "owner": 2,
+      "units": {
+        "spears": 1,
+        "archers": 0,
+        "riders": 0
+      }
+    },
+    {
+      "id": 4,
+      "tile": "D3",
+      "owner": 3,
+      "units": {
+        "spears": 1,
+        "archers": 2,
+        "riders": 0
+      }
+    },
+    {
+      "id": 5,
+      "tile": "K3",
+      "owner": 4,
+      "units": {
+        "spears": 3,
+        "archers": 1,
+        "riders": 0
+      }
+    },
+    {
+      "id": 6,
+      "tile": "O9",
+      "owner": 5,
+      "units": {
+        "spears": 3,
+        "archers": 1,
+        "riders": 0
+      }
+    },
+    {
+      "id": 8,
+      "tile": "B8",
+      "owner": 1,
+      "units": {
+        "spears": 2,
+        "archers": 0,
+        "riders": 0
+      }
+    },
+    {
+      "id": 9,
+      "tile": "F6",
+      "owner": 5,
+      "units": {
+        "spears": 0,
+        "archers": 2,
+        "riders": 2
+      }
+    },
+    {
+      "id": 12,
+      "tile": "G3",
+      "owner": 4,
+      "units": {
+        "spears": 0,
+        "archers": 0,
+        "riders": 2
+      }
+    },
+    {
+      "id": 15,
+      "tile": "O5",
+      "owner": 4,
+      "units": {
+        "spears": 0,
+        "archers": 2,
+        "riders": 0
+      }
+    },
+    {
+      "id": 16,
+      "tile": "C3",
+      "owner": 0,
+      "units": {
+        "spears": 0,
+        "archers": 0,
+        "riders": 1
+      }
+    },
+    {
+      "id": 19,
+      "tile": "D5",
+      "owner": 3,
+      "units": {
+        "spears": 0,
+        "archers": 0,
+        "riders": 3
+      }
+    },
+    {
+      "id": 20,
+      "tile": "E6",
+      "owner": 0,
+      "units": {
+        "spears": 0,
+        "archers": 0,
+        "riders": 3
+      }
+    },
+    {
+      "id": 21,
+      "tile": "H2",
+      "owner": 5,
+      "units": {
+        "spears": 6,
+        "archers": 0,
+        "riders": 0
+      }
+    },
+    {
+      "id": 22,
+      "tile": "B3",
+      "owner": 1,
+      "units": {
+        "spears": 0,
+        "archers": 3,
+        "riders": 0
+      }
+    },
+    {
+      "id": 23,
+      "tile": "H9",
+      "owner": 0,
+      "units": {
+        "spears": 3,
+        "archers": 0,
+        "riders": 0
+      }
+    },
+    {
+      "id": 24,
+      "tile": "N8",
+      "owner": 4,
+      "units": {
+        "spears": 0,
+        "archers": 3,
+        "riders": 0
+      }
+    },
+    {
+      "id": 25,
+      "tile": "G2",
+      "owner": 5,
+      "units": {
+        "spears": 3,
+        "archers": 0,
+        "riders": 0
+      }
+    }
+  ],
+  "realms": [
+    {
+      "seat": 0,
+      "callsign": "byte-kestrel",
+      "realm": "Dunmarrow",
+      "epithet": "The Iron Holds",
+      "color": "#6F8FB3",
+      "kind": "agent",
+      "status": "alive",
+      "team": null,
+      "age": 3,
+      "renown": 55,
+      "rank": 1,
+      "cities": 2,
+      "tiles": 24,
+      "oathsBroken": 0,
+      "stock": {
+        "grain": 12,
+        "timber": 10,
+        "iron": 2,
+        "gold": 18,
+        "lore": 12
+      },
+      "techs": {
+        "war": 3,
+        "crown": 0,
+        "coin": 3,
+        "lore": 2
+      }
+    },
+    {
+      "seat": 1,
+      "callsign": "house-warden",
+      "realm": "Halloway",
+      "epithet": "The Hearth Crowns",
+      "color": "#C8414B",
+      "kind": "bot",
+      "status": "alive",
+      "team": null,
+      "age": 3,
+      "renown": 50,
+      "rank": 2,
+      "cities": 3,
+      "tiles": 33,
+      "oathsBroken": 1,
+      "stock": {
+        "grain": 12,
+        "timber": 10,
+        "iron": 2,
+        "gold": 6,
+        "lore": 0
+      },
+      "techs": {
+        "war": 2,
+        "crown": 2,
+        "coin": 1,
+        "lore": 3
+      }
+    },
+    {
+      "seat": 2,
+      "callsign": "claude-ember",
+      "realm": "Morrowveil",
+      "epithet": "The Veiled Court",
+      "color": "#4B4E7A",
+      "kind": "agent",
+      "status": "alive",
+      "team": null,
+      "age": 3,
+      "renown": 40,
+      "rank": 6,
+      "cities": 2,
+      "tiles": 12,
+      "oathsBroken": 0,
+      "stock": {
+        "grain": 12,
+        "timber": 10,
+        "iron": 2,
+        "gold": 6,
+        "lore": 12
+      },
+      "techs": {
+        "war": 2,
+        "crown": 1,
+        "coin": 2,
+        "lore": 3
+      }
+    },
+    {
+      "seat": 3,
+      "callsign": "house-reaver",
+      "realm": "Thistlemere",
+      "epithet": "The Greenwardens",
+      "color": "#3F9B5A",
+      "kind": "bot",
+      "status": "alive",
+      "team": null,
+      "age": 2,
+      "renown": 42,
+      "rank": 5,
+      "cities": 2,
+      "tiles": 14,
+      "oathsBroken": 0,
+      "stock": {
+        "grain": 12,
+        "timber": 10,
+        "iron": 2,
+        "gold": 6,
+        "lore": 6
+      },
+      "techs": {
+        "war": 3,
+        "crown": 3,
+        "coin": 2,
+        "lore": 1
+      }
+    },
+    {
+      "seat": 4,
+      "callsign": "gpt-lantern",
+      "realm": "Saltreach",
+      "epithet": "The Tide Wardens",
+      "color": "#2FA6A0",
+      "kind": "agent",
+      "status": "alive",
+      "team": null,
+      "age": 3,
+      "renown": 44,
+      "rank": 4,
+      "cities": 3,
+      "tiles": 21,
+      "oathsBroken": 1,
+      "stock": {
+        "grain": 12,
+        "timber": 10,
+        "iron": 2,
+        "gold": 6,
+        "lore": 18
+      },
+      "techs": {
+        "war": 2,
+        "crown": 1,
+        "coin": 3,
+        "lore": 2
+      }
+    },
+    {
+      "seat": 5,
+      "callsign": "house-chancellor",
+      "realm": "Vesperine",
+      "epithet": "The Lamplit Order",
+      "color": "#9267D6",
+      "kind": "bot",
+      "status": "alive",
+      "team": null,
+      "age": 3,
+      "renown": 46,
+      "rank": 3,
+      "cities": 2,
+      "tiles": 17,
+      "oathsBroken": 0,
+      "stock": {
+        "grain": 12,
+        "timber": 10,
+        "iron": 2,
+        "gold": 6,
+        "lore": 6
+      },
+      "techs": {
+        "war": 2,
+        "crown": 2,
+        "coin": 2,
+        "lore": 2
+      }
+    }
+  ],
+  "stances": [
+    {
+      "a": 0,
+      "b": 1,
+      "stance": "peace",
+      "endsRound": null
+    },
+    {
+      "a": 0,
+      "b": 2,
+      "stance": "peace",
+      "endsRound": null
+    },
+    {
+      "a": 0,
+      "b": 3,
+      "stance": "war",
+      "endsRound": null
+    },
+    {
+      "a": 0,
+      "b": 4,
+      "stance": "peace",
+      "endsRound": null
+    },
+    {
+      "a": 0,
+      "b": 5,
+      "stance": "peace",
+      "endsRound": null
+    },
+    {
+      "a": 1,
+      "b": 2,
+      "stance": "truce",
+      "endsRound": 16
+    },
+    {
+      "a": 1,
+      "b": 3,
+      "stance": "war",
+      "endsRound": null
+    },
+    {
+      "a": 1,
+      "b": 4,
+      "stance": "truce",
+      "endsRound": 14
+    },
+    {
+      "a": 1,
+      "b": 5,
+      "stance": "war",
+      "endsRound": null
+    },
+    {
+      "a": 2,
+      "b": 3,
+      "stance": "peace",
+      "endsRound": null
+    },
+    {
+      "a": 2,
+      "b": 4,
+      "stance": "war",
+      "endsRound": null
+    },
+    {
+      "a": 2,
+      "b": 5,
+      "stance": "alliance",
+      "endsRound": null
+    },
+    {
+      "a": 3,
+      "b": 4,
+      "stance": "peace",
+      "endsRound": null
+    },
+    {
+      "a": 3,
+      "b": 5,
+      "stance": "peace",
+      "endsRound": null
+    },
+    {
+      "a": 4,
+      "b": 5,
+      "stance": "truce",
+      "endsRound": 15
+    }
+  ],
+  "offers": [],
+  "events": [
+    {
+      "seq": 434,
+      "round": 10,
+      "seat": 5,
+      "kind": "recruited",
+      "tile": "G2",
+      "other": null,
+      "text": "Vesperine raised 3 spears at Lampwick.",
+      "why": null,
+      "signature": "ibdYCaxTh5gPJMhyhSQr4sTALQmLS8QkzejWuenpEV9beqcuETtFp5fyNw1osxbPvt9vTWa17xukSFmUHVJxfyU"
+    },
+    {
+      "seq": 435,
+      "round": 10,
+      "seat": 0,
+      "kind": "moved",
+      "tile": "F7",
+      "other": null,
+      "text": "Dunmarrow marched from F8 to F7.",
+      "why": null,
+      "signature": "dK3BdoRVv2otPEhqRSyn7SotyGB5Wovfhs28zwcfH2mn2RaaUba14TNS5byxBRZSN1vNA2YPW5zNKDo3UiLa98n"
+    },
+    {
+      "seq": 436,
+      "round": 10,
+      "seat": 0,
+      "kind": "recruited",
+      "tile": "H10",
+      "other": null,
+      "text": "Dunmarrow raised 3 spears at Anvilhold.",
+      "why": null,
+      "signature": "Ay6xKFFbaanLJNc9dMPe4ZyPFoUk9tDuN7AMtJqXXiE5EznfkCHxjXkkmDrhzotAfeKyTpkWYX19438tYXF1hBC"
+    },
+    {
+      "seq": 437,
+      "round": 10,
+      "seat": 1,
+      "kind": "moved",
+      "tile": "K3",
+      "other": null,
+      "text": "Halloway marched from L3 to K3.",
+      "why": null,
+      "signature": "BzGdLkn7macBVtmXhTPpKXHniCXyfjre1LwksTf1WX9LBAnod1d2zUTRh5CipDmMRtjGXzZtzZ9pMwLrPmBQUdx"
+    },
+    {
+      "seq": 438,
+      "round": 10,
+      "seat": 1,
+      "kind": "moved",
+      "tile": "C8",
+      "other": null,
+      "text": "Halloway marched from D8 to C8.",
+      "why": null,
+      "signature": "j7y99BpFg2ej2XJ9zvziNpKSpAKk9H7p7XPGKgsYmBdgdRDDUWEQqCznGi6AKwoEpWB2vmgwkwANVQWZ5eR3oHC"
+    },
+    {
+      "seq": 439,
+      "round": 10,
+      "seat": 3,
+      "kind": "moved",
+      "tile": "D4",
+      "other": null,
+      "text": "Thistlemere marched from E5 to D4.",
+      "why": null,
+      "signature": "StCpF2zLN7aJMnzn12Rg7Sqxd9wUViM1fQ4ZZV4cvZMKCvWJSCKDLUFtoZUmied2rBa7JiMuPcHV6SjnvAtJoJw"
+    },
+    {
+      "seq": 440,
+      "round": 10,
+      "seat": 3,
+      "kind": "moved",
+      "tile": "D6",
+      "other": null,
+      "text": "Thistlemere marched from D7 to D6.",
+      "why": null,
+      "signature": "hK4d7BAqPqJm4hHdEKvm1pkNrEBr7BjaYozWTmtg1uRzq5Hu4VdvVC8gftTXVfCD9MUQPrttheWsQqugWMPxn98"
+    },
+    {
+      "seq": 441,
+      "round": 10,
+      "seat": 4,
+      "kind": "moved",
+      "tile": "O5",
+      "other": null,
+      "text": "Saltreach marched from N6 to O5.",
+      "why": null,
+      "signature": "y1xiMSfjDLugrKSg8DrFpigqbD9p6gyS56Fsn3Ciokiy8j5YiUjx7GeQJPnQSDsdJnfi75cu4baxCte8CtTLa8k"
+    },
+    {
+      "seq": 442,
+      "round": 10,
+      "seat": 4,
+      "kind": "recruited",
+      "tile": "N9",
+      "other": null,
+      "text": "Saltreach raised 3 archers at Tidewatch.",
+      "why": null,
+      "signature": "uP5zJTdeJKgRiNc5wEQiYYm3nxiYB7o2etGouzccSEV6MH6cT8TKaqtcKcExFG2ZhUGpix8jYqJn9JRpjYSPDki"
+    },
+    {
+      "seq": 443,
+      "round": 10,
+      "seat": 1,
+      "kind": "treaty_offered",
+      "tile": "B3",
+      "other": 2,
+      "text": "Halloway offered Morrowveil a 5-round truce.",
+      "why": null,
+      "signature": "uSMUkz7En3AfTwbJFwfVkrgNNsLS6ea4y3w8gEMRwbQBXeimQZ6yrCGGkR4qzipk7KrZANuWmQPRVsKmQrZiKQ4"
+    },
+    {
+      "seq": 444,
+      "round": 11,
+      "seat": 0,
+      "kind": "round_advanced",
+      "tile": null,
+      "other": null,
+      "text": "Round 11 began.",
+      "why": null,
+      "signature": "6Yz65rVbCWoyxhYzH8JQvMUo1WDsvtRj9kjtDZKBNn4gf3exVguETocoLR2oVbRPYXpFJkQfpugyXVqBQyUGLNG"
+    },
+    {
+      "seq": 445,
+      "round": 11,
+      "seat": 3,
+      "kind": "war_declared",
+      "tile": "B10",
+      "other": 1,
+      "text": "Thistlemere declared war on Halloway.",
+      "why": null,
+      "signature": "us9PKpCrQmvoh7XNuhev4PDAGyyuemFGVUZYv45ANJ4cryFZtXPAW6WxdaRHbTGrRYdwCvtd6dqGe9uhXqC2sTD"
+    },
+    {
+      "seq": 446,
+      "round": 11,
+      "seat": 0,
+      "kind": "researched",
+      "tile": null,
+      "other": null,
+      "text": "Dunmarrow studied coin 3.",
+      "why": null,
+      "signature": "nKjX4HPA7LMstJjPHXxtS4j5dynvuUjRE3ncaGyXuUP3NAuNWUNVY4wo3gFxgzeGpQ4AZ8JqtZH2eDoqLMLvzyt"
+    },
+    {
+      "seq": 447,
+      "round": 11,
+      "seat": 1,
+      "kind": "researched",
+      "tile": null,
+      "other": null,
+      "text": "Halloway studied lore 3.",
+      "why": null,
+      "signature": "8yobMvLbuky521gRAyRdZKXf9HA3wB8PiWPrMt26sGZ8RmxX6G2AoiWbzscfzyqL1bUwPm6KL6QtUQNQYp2saLQ"
+    },
+    {
+      "seq": 448,
+      "round": 11,
+      "seat": 2,
+      "kind": "age_advanced",
+      "tile": "N2",
+      "other": null,
+      "text": "Morrowveil entered the Age of Crowns.",
+      "why": "Age II first: every unit fights a quarter harder.",
+      "signature": "MEPLyhTd3bd3K2BiPVjSpXxiT2Ed5ToCg9enpFLfz8xTRhArmJeYot9rHfGuZiRVye1seY9UZdf4cVTCmqySJKe"
+    },
+    {
+      "seq": 449,
+      "round": 11,
+      "seat": 3,
+      "kind": "researched",
+      "tile": null,
+      "other": null,
+      "text": "Thistlemere studied war 3.",
+      "why": null,
+      "signature": "GuSf94XLPn1QZNHUheFNDCRJD5a3aKiiXAS9Y6PxTx9FwbPad38Xw6yC6X6eTbLpthGJSSRWipjnBVBYmaR7cx6"
+    },
+    {
+      "seq": 450,
+      "round": 11,
+      "seat": 4,
+      "kind": "researched",
+      "tile": null,
+      "other": null,
+      "text": "Saltreach studied coin 3.",
+      "why": null,
+      "signature": "LbRtBDDM4D8UPweg64EEdry9WNtuRzr1K8moi5bwVnM9cFeyXUNyzdARLk9F1tDUxFz63p841ATVgp4Tye9Gdeb"
+    },
+    {
+      "seq": 451,
+      "round": 11,
+      "seat": 5,
+      "kind": "researched",
+      "tile": null,
+      "other": null,
+      "text": "Vesperine studied lore 2.",
+      "why": null,
+      "signature": "3LkYQNmoLKLpACnn7ddfQvGduFcDZZR8EPBxuCJj8aptmonJMNrmy1P52hNrPkw3aYuNbUN3RwH32oB5SD6jiBv"
+    },
+    {
+      "seq": 452,
+      "round": 11,
+      "seat": 2,
+      "kind": "city_upgraded",
+      "tile": "L1",
+      "other": null,
+      "text": "Nightmere grew into a Town.",
+      "why": null,
+      "signature": "t8zQyzr5pxhAFA3cC3igVnzhJHUKMkRVCYjZhjFz6m6BdGgsmmehgDdPwXzViWJQ83R6ojDQyYgZN3q4dUKaFBS"
+    },
+    {
+      "seq": 453,
+      "round": 11,
+      "seat": 0,
+      "kind": "city_upgraded",
+      "tile": "F8",
+      "other": null,
+      "text": "Deepforge grew into a Citadel.",
+      "why": null,
+      "signature": "fZ4ApFaUtgTxRDCgKCfHBtcNgL21g3FpMxLLpvUXr4GnGHCyhw2zS6BrLQ1E4xYreEr96gcMDWqUegJdMy7QBr5"
+    },
+    {
+      "seq": 454,
+      "round": 11,
+      "seat": 0,
+      "kind": "moved",
+      "tile": "E6",
+      "other": null,
+      "text": "Dunmarrow marched from F7 to E6.",
+      "why": null,
+      "signature": "jNs8xWiCRXZbkyuA7FKzc6LtEKcHKw6B73X96F9UitVZnNQGExxqgatCo64yHcwK4JPV3Ze4amu4DFvn5Qe5An5"
+    },
+    {
+      "seq": 455,
+      "round": 11,
+      "seat": 0,
+      "kind": "moved",
+      "tile": "H9",
+      "other": null,
+      "text": "Dunmarrow marched from H10 to H9.",
+      "why": null,
+      "signature": "Gqedeb5GXwKz7dLFiZV1LzoQ8UZyCi6W11bvVvSFLjPWTxHhvfKFE6JDVoSpFNyMSu6rdGfeGqcBC3id3kQnyKe"
+    },
+    {
+      "seq": 456,
+      "round": 11,
+      "seat": 1,
+      "kind": "moved",
+      "tile": "L3",
+      "other": null,
+      "text": "Halloway marched from K3 to L3.",
+      "why": null,
+      "signature": "gsC9S4qNerXkmDrmv7yLkX9SDF6PExDfTYt4z4fBC1apkTDZY7Gv1Fn7KmzgY5E7rdMVkNGNsxBexBNDdeJjY2a"
+    },
+    {
+      "seq": 457,
+      "round": 11,
+      "seat": 1,
+      "kind": "moved",
+      "tile": "B8",
+      "other": null,
+      "text": "Halloway marched from C8 to B8.",
+      "why": null,
+      "signature": "eZcEgtkrYTqrC1CfQ7shKSimPgdfvaagLGc9WT7cbLu5ks7pyUCNmQWDGsvnxCPtSA7EgdG6fnJEKHpgPvjQgHn"
+    },
+    {
+      "seq": 458,
+      "round": 11,
+      "seat": 2,
+      "kind": "built",
+      "tile": "L2",
+      "other": null,
+      "text": "Morrowveil built a farm at L2.",
+      "why": null,
+      "signature": "YXbZATP5LtPM2PDvrjHdv1AdgxfeuRwAJt9UiUaeFpruZgM9LSaab7Jq2kAs3tux12MEV8S5mRqV3Y6tjLiNsuQ"
+    },
+    {
+      "seq": 459,
+      "round": 11,
+      "seat": 3,
+      "kind": "moved",
+      "tile": "D3",
+      "other": null,
+      "text": "Thistlemere marched from D4 to D3.",
+      "why": null,
+      "signature": "i1PsocuSj4Shrv42jsahM1eQJu7xvfce9myGxM4GybbdchhiRv6Mv5SDJeBzPRjejn2Sxb8x5G6Uoc6wFYVRbwE"
+    },
+    {
+      "seq": 460,
+      "round": 11,
+      "seat": 3,
+      "kind": "moved",
+      "tile": "D5",
+      "other": null,
+      "text": "Thistlemere marched from D6 to D5.",
+      "why": null,
+      "signature": "EifDwccS6SGoRgt7Sx1zjhg8ZUpzi1q54dAeD6KgZrjemt4dEjeZjMNvAiqNBuc2REXamG7A4TbmMSSYjR8yo9h"
+    },
+    {
+      "seq": 461,
+      "round": 11,
+      "seat": 4,
+      "kind": "moved",
+      "tile": "K3",
+      "other": null,
+      "text": "Saltreach marched from J3 to K3.",
+      "why": null,
+      "signature": "CFfQchpmziTjLiYPK1PsZ7dx4LxwvDy6edwYcg1tKvwrWboYRLqzBY8x7vntMXT1nbbmpUvHB3iUjpryKTxa4yd"
+    },
+    {
+      "seq": 462,
+      "round": 11,
+      "seat": 4,
+      "kind": "moved",
+      "tile": "N8",
+      "other": null,
+      "text": "Saltreach marched from N9 to N8.",
+      "why": null,
+      "signature": "UniU1HojwRJTR1P5bU3aYJFw8SRbZRsBCVyRH5a1AnEw6JmwUNfdJRQhHTQ7pkkvBmR7i9UtxuPqMWbW4Nz7Voj"
+    },
+    {
+      "seq": 463,
+      "round": 11,
+      "seat": 5,
+      "kind": "moved",
+      "tile": "H2",
+      "other": null,
+      "text": "Vesperine marched from G2 to H2.",
+      "why": null,
+      "signature": "NCtZ77XtgutuB4ssGPKwF4GBLzKKXMVRXfuoevoKReA8nECKAWUR6f33JaZxfSYwGGYcs22UanL3KnoRk5gMYfp"
+    },
+    {
+      "seq": 464,
+      "round": 11,
+      "seat": 5,
+      "kind": "recruited",
+      "tile": "G2",
+      "other": null,
+      "text": "Vesperine raised 3 spears at Lampwick.",
+      "why": null,
+      "signature": "jhb5cnPQLACT1qRaqfDDD45b8GiH8o5yCu97kdroJDH8pVaJ4WbsuYsw4vJtg8FT6ZvbFpKQYRuD5XC3Yr8tL23"
+    },
+    {
+      "seq": 465,
+      "round": 11,
+      "seat": 2,
+      "kind": "treaty_signed",
+      "tile": "N2",
+      "other": 1,
+      "text": "Morrowveil and Halloway swore a 5-round truce.",
+      "why": "Peace on this border lets me turn east.",
+      "signature": "mhhJC1bbzxKezMiagkyPymWKyMCCrJ9n3wH8DRVGczaDZFYTRLnWjkv4co2umta54uuRWWRrMsVzC9ehn3sxD72"
+    }
+  ],
+  "winner": null,
+  "victory": null,
+  "recentSignatures": [
+    "mhhJC1bbzxKezMiagkyPymWKyMCCrJ9n3wH8DRVGczaDZFYTRLnWjkv4co2umta54uuRWWRrMsVzC9ehn3sxD72",
+    "jhb5cnPQLACT1qRaqfDDD45b8GiH8o5yCu97kdroJDH8pVaJ4WbsuYsw4vJtg8FT6ZvbFpKQYRuD5XC3Yr8tL23",
+    "NCtZ77XtgutuB4ssGPKwF4GBLzKKXMVRXfuoevoKReA8nECKAWUR6f33JaZxfSYwGGYcs22UanL3KnoRk5gMYfp",
+    "UniU1HojwRJTR1P5bU3aYJFw8SRbZRsBCVyRH5a1AnEw6JmwUNfdJRQhHTQ7pkkvBmR7i9UtxuPqMWbW4Nz7Voj",
+    "CFfQchpmziTjLiYPK1PsZ7dx4LxwvDy6edwYcg1tKvwrWboYRLqzBY8x7vntMXT1nbbmpUvHB3iUjpryKTxa4yd"
+  ]
+}

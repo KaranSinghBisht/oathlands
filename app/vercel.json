@@ -1,0 +1,28 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/watch/:path*", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self' https://app.bytearena.fun" }
+      ]
+    },
+    {
+      "source": "/index.html",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self' https://app.bytearena.fun" }
+      ]
+    },
+    {
+      "source": "/watch/:path*",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self' https://app.bytearena.fun" }
+      ]
+    }
+  ]
+}

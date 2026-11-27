@@ -1,0 +1,243 @@
+@font-face {
+  font-family: "Cinzel";
+  src: url("/assets/fonts/Cinzel-wght.ttf") format("truetype");
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  src: url("/assets/fonts/AlegreyaSans-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  src: url("/assets/fonts/AlegreyaSans-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  src: url("/assets/fonts/AlegreyaSans-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --bg-0: #0c1016;
+  --bg-1: #131922;
+  --bg-2: #1b232e;
+  --bg-3: #252f3d;
+  --line: #34404f;
+  --mist: #9aa6b5;
+  --parch-0: #f7ecd3;
+  --parch-1: #efe0bf;
+  --parch-2: #e3cea2;
+  --parch-3: #ccb07a;
+  --ink-0: #24180c;
+  --ink-1: #3f2c1a;
+  --ink-2: #634a2e;
+  --ink-3: #8d714c;
+  --gilt: #d9b468;
+  --gilt-hi: #f2d695;
+  --gilt-lo: #9c7d42;
+  --blood: #b3313c;
+  --sky: #4f86c9;
+  --font-title: "Cinzel", "Trajan Pro", Georgia, serif;
+  --font-text: "Alegreya Sans", "Gill Sans", "Segoe UI", sans-serif;
+  --radius: 4px;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --parchment: url("/assets/carto/parchmentBasic.png");
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: radial-gradient(120% 90% at 40% 30%, #1d2633 0%, var(--bg-1) 45%, var(--bg-0) 100%) fixed;
+  color: var(--parch-1);
+  font-family: var(--font-text);
+  font-size: 15px;
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+h1,
+h2,
+h3,
+p,
+ol,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gilt-hi);
+  outline-offset: 2px;
+}
+
+.ico {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  background-color: currentColor;
+  -webkit-mask: var(--ico) center / contain no-repeat;
+  mask: var(--ico) center / contain no-repeat;
+  vertical-align: -0.12em;
+}
+
+.emblem {
+  display: block;
+  flex: none;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+}
+.emblem.is-dim {
+  filter: grayscale(1) opacity(0.45);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-height: 44px;
+  padding: 0 1.4em;
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-0);
+  background: linear-gradient(180deg, var(--gilt-hi), var(--gilt) 55%, var(--gilt-lo));
+  border: 1px solid #5c4520;
+  border-radius: var(--radius);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 14px rgba(0, 0, 0, 0.4);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.btn:disabled {
+  filter: saturate(0.4) brightness(0.85);
+  cursor: progress;
+  transform: none;
+}
+.btn--primary {
+  min-height: 54px;
+  padding: 0 2.2em;
+  font-size: 17px;
+}
+.btn--ghost {
+  color: var(--parch-0);
+  background: rgba(12, 16, 22, 0.55);
+  border-color: rgba(217, 180, 104, 0.55);
+  box-shadow: none;
+}
+.btn--small {
+  min-height: 32px;
+  padding: 0 1em;
+  font-size: 12px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  height: 24px;
+  padding: 0 0.7em;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.chip--warn {
+  background: rgba(179, 49, 60, 0.18);
+  color: #ffb2b2;
+  border: 1px solid rgba(179, 49, 60, 0.6);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.chip--mock {
+  background: rgba(217, 180, 104, 0.12);
+  color: var(--gilt-hi);
+  border: 1px solid rgba(217, 180, 104, 0.4);
+}
+.chip--info {
+  background: rgba(12, 16, 22, 0.75);
+  color: var(--parch-1);
+  border: 1px solid var(--line);
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 0.45em;
+  padding: 0 0.4em;
+  border-radius: 3px;
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.5;
+  vertical-align: 0.1em;
+}
+.tag--agent {
+  background: var(--ink-1);
+  color: var(--gilt-hi);
+}
+.tag--bot {
+  background: rgba(63, 44, 26, 0.14);
+  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px rgba(63, 44, 26, 0.3);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

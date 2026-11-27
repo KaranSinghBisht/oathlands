@@ -1,0 +1,204 @@
+// Turns an untrusted world-view payload into a clean WorldView. Unknown values fall back to safe defaults rather
+// than throwing, except when the payload is not a world view at all.
+
+import { cleanColor, cleanInt, cleanSignature, cleanText } from "./sanitize";
+import { parseTileId, tileId } from "./hex";
+import { REALMS, realmByName } from "../strings";
+import type {
+  Army,
+  City,
+  GameEvent,
+  Improvement,
+  Offer,
+  Phase,
+  Realm,
+  Stance,
+  StanceKind,
+  Terrain,
+  Tile,
+  WorldView,
+} from "./types";
+
+type Obj = Record<string, unknown>;
+
+const TERRAINS: Terrain[] = ["plains", "forest", "hills", "wastes", "mountain", "water"];
+const IMPROVEMENTS: Improvement[] = [
+  "none", "farm", "lumber_camp", "mine", "fort", "market", "academy", "barracks", "wonder",
+];
+const PHASES: Phase[] = ["lobby", "generating", "playing", "finished"];
+const STANCES: StanceKind[] = ["unmet", "peace", "war", "truce", "alliance"];
+
+function isObj(v: unknown): v is Obj {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function arr(v: unknown): Obj[] {
+  return Array.isArray(v) ? v.filter(isObj) : [];
+}
+
+function oneOf<T extends string>(v: unknown, list: readonly T[], fallback: T): T {
+  return typeof v === "string" && (list as readonly string[]).includes(v) ? (v as T) : fallback;
+}
+
+function seatOrNull(v: unknown): number | null {
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 8 ? v : null;
+}
+
+function normTile(t: Obj): Tile | null {
+  const parsed = parseTileId(typeof t.id === "string" ? t.id : null);
+  const col = cleanInt(t.col, parsed?.col ?? -1);
+  const row = cleanInt(t.row, parsed?.row ?? -1);
+  if (col < 0 || row < 0 || col > 25 || row > 40) return null;
+  const explored = Array.isArray(t.exploredBy) ? t.exploredBy.map(seatOrNull).filter((s): s is number => s !== null) : [];
+  return {
+    id: tileId(col, row),
+    col,
+    row,
+    terrain: oneOf(t.terrain, TERRAINS, "plains"),
+    owner: seatOrNull(t.owner),
+    city: typeof t.city === "number" ? cleanInt(t.city) : null,
+    improvement: oneOf(t.improvement, IMPROVEMENTS, "none"),
+    feature: cleanText(t.feature, 24) || "none",
+    exploredBy: explored,
+  };
+}
+
+function normCity(c: Obj): City | null {
+  const owner = seatOrNull(c.owner);
+  if (owner === null || !parseTileId(c.tile as string)) return null;
+  return {
+    id: cleanInt(c.id),
+    name: cleanText(c.name, 28) || "City",
+    tile: String(c.tile).toUpperCase(),
+    owner,
+    level: Math.min(3, Math.max(1, cleanInt(c.level, 1))),
+    capital: c.capital === true,
+    walls: c.walls === true,
+  };
+}
+
+function normArmy(a: Obj): Army | null {
+  const owner = seatOrNull(a.owner);
+  if (owner === null || !parseTileId(a.tile as string)) return null;
+  const u = isObj(a.units) ? a.units : {};
+  return {
+    id: cleanInt(a.id),
+    tile: String(a.tile).toUpperCase(),
+    owner,
+    units: {
+      spears: Math.max(0, cleanInt(u.spears)),
+      archers: Math.max(0, cleanInt(u.archers)),
+      riders: Math.max(0, cleanInt(u.riders)),
+    },
+  };
+}
+
+function normRealm(r: Obj): Realm | null {
+  const seat = seatOrNull(r.seat);
+  if (seat === null) return null;
+  const info = realmByName(cleanText(r.realm, 24)) ?? REALMS[seat % REALMS.length];
+  const stock = isObj(r.stock) ? r.stock : {};
+  const techs = isObj(r.techs) ? r.techs : {};
+  return {
+    seat,
+    callsign: cleanText(r.callsign, 32) || `seat-${seat}`,
+    realm: info.name,
+    epithet: cleanText(r.epithet, 40) || info.epithet,
+    color: cleanColor(r.color, info.color),
+    kind: r.kind === "agent" ? "agent" : "bot",
+    status: r.status === "eliminated" ? "eliminated" : "alive",
+    team: typeof r.team === "number" ? cleanInt(r.team) : null,
+    age: Math.min(4, Math.max(1, cleanInt(r.age, 1))),
+    renown: cleanInt(r.renown),
+    rank: cleanInt(r.rank, seat + 1),
+    cities: cleanInt(r.cities),
+    tiles: cleanInt(r.tiles),
+    oathsBroken: cleanInt(r.oathsBroken),
+    stock: {
+      grain: cleanInt(stock.grain), timber: cleanInt(stock.timber), iron: cleanInt(stock.iron),
+      gold: cleanInt(stock.gold), lore: cleanInt(stock.lore),
+    },
+    techs: { war: cleanInt(techs.war), crown: cleanInt(techs.crown), coin: cleanInt(techs.coin), lore: cleanInt(techs.lore) },
+  };
+}
+
+function normStance(s: Obj): Stance | null {
+  const a = seatOrNull(s.a);
+  const b = seatOrNull(s.b);
+  if (a === null || b === null || a === b) return null;
+  return { a, b, stance: oneOf(s.stance, STANCES, "unmet"), endsRound: typeof s.endsRound === "number" ? cleanInt(s.endsRound) : null };
+}
+
+function normOffer(o: Obj): Offer | null {
+  const from = seatOrNull(o.from);
+  const to = seatOrNull(o.to);
+  if (from === null || to === null) return null;
+  return { from, to, kind: o.kind === "alliance" ? "alliance" : "truce", rounds: typeof o.rounds === "number" ? cleanInt(o.rounds) : null };
+}
+
+function normEvent(e: Obj): GameEvent | null {
+  if (typeof e.seq !== "number") return null;
+  const tile = parseTileId(e.tile as string) ? String(e.tile).toUpperCase() : null;
+  const why = cleanText(e.why, 160);
+  return {
+    seq: cleanInt(e.seq),
+    round: cleanInt(e.round),
+    seat: cleanInt(e.seat, -1),
+    kind: cleanText(e.kind, 32),
+    tile,
+    other: seatOrNull(e.other),
+    text: cleanText(e.text, 200),
+    why: why || null,
+    signature: cleanSignature(e.signature),
+  };
+}
+
+function compact<T>(list: Obj[], fn: (o: Obj) => T | null): T[] {
+  const out: T[] = [];
+  for (const o of list) {
+    const v = fn(o);
+    if (v !== null) out.push(v);
+  }
+  return out;
+}
+
+export function normalizeWorld(raw: unknown): WorldView {
+  if (!isObj(raw) || !isObj(raw.map)) throw new Error("The server did not return a world view.");
+  const cols = Math.min(25, Math.max(1, cleanInt((raw.map as Obj).cols, 15)));
+  const rows = Math.min(40, Math.max(1, cleanInt((raw.map as Obj).rows, 11)));
+  const tiles = compact(arr(raw.tiles), normTile).filter((t) => t.col < cols && t.row < rows);
+  return {
+    matchId: cleanText(raw.matchId, 64),
+    programId: cleanText(raw.programId, 64),
+    phase: oneOf(raw.phase, PHASES, "playing"),
+    mode: raw.mode === "banners" ? "banners" : "crown",
+    round: cleanInt(raw.round),
+    roundsTotal: cleanInt(raw.roundsTotal),
+    roundEndsInSeconds: Math.max(0, cleanInt(raw.roundEndsInSeconds)),
+    map: { cols, rows },
+    tiles,
+    cities: compact(arr(raw.cities), normCity),
+    armies: compact(arr(raw.armies), normArmy),
+    realms: compact(arr(raw.realms), normRealm),
+    stances: compact(arr(raw.stances), normStance),
+    offers: compact(arr(raw.offers), normOffer),
+    events: compact(arr(raw.events), normEvent).sort((a, b) => a.seq - b.seq),
+    winner: normWinner(raw.winner),
+    victory: raw.victory == null ? null : cleanText(raw.victory, 16),
+    recentSignatures: Array.isArray(raw.recentSignatures)
+      ? raw.recentSignatures.map(cleanSignature).filter((s): s is string => s !== null).slice(0, 8)
+      : [],
+  };
+}
+
+function normWinner(v: unknown): WorldView["winner"] {
+  if (typeof v === "number") return seatOrNull(v);
+  if (isObj(v) && seatOrNull(v.seat) !== null) return { seat: v.seat as number, team: typeof v.team === "number" ? v.team : null };
+  return null;
+}
+
+export function winnerSeat(world: WorldView): number | null {
+  const w = world.winner;
+  if (w === null) return null;
+  return typeof w === "number" ? w : w.seat;
+}

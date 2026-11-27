@@ -11,3 +11,5 @@ assets-src/
 .vercel
 .DS_Store
 test-ledger/
+app/screens/*
+!app/screens/watch-1920-midgame.png
