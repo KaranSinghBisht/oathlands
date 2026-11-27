@@ -21,6 +21,23 @@ Hosted checks: a scripted HTTP agent finished 12-round matches before and after 
 the old rules. Upgrade the program before redeploying the relay. Details and deploy order: `progress/fixes.md`.
 
 
+
+## Fri Nov 27, night (after the 8:30 PM kickoff): advisers, listing fixes, Byte listing request (lead)
+
+- **Advisers' plan** (`progress/counsel.md`): `counsel` is `{plan, notes}`; a seat that only copies the plan plays as
+  well as a house bot offline (25.0% wins vs 21.5% over 200 4-seat matches, 0 refusals).
+- **Join readiness** (`progress/multi-agent.md`, `progress/listing-fixes.md`): rules version 3. A lobby missing agents
+  starts after 180 s with house bots; refused joins return 409/404 with a sentence; `seating` tells Byte when seats are
+  open; a seat silent for two timer-closed rounds goes to a steward; create cap 60 an hour.
+- **Live:** program upgraded (signature `4XLyT7Lk…`), relay redeployed. On the live relay after the upgrade:
+  `check-chain-replay` byte-identical (match `A63p6QvvyZYwoKabsZGqBw`); `check-multi-agent free s1 s2 s4 s6` all
+  pass except the known 24-byte callsign cut.
+- **Byte:** runs 3 and 4 ended after 3–4 calls with Byte's own "LLM error: 402 Upstream provider error (OpenRouter)
+  in_flight_budget_exhausted"; in run 4 the silent seat went to a steward and the match finished. No Byte run has yet
+  used the advisers' plan. Public listing requested 10:30 PM (review pending); the note reports the 402.
+- **Hackathon timing:** kickoff was Fri 8:30 PM; the first commit is 12:09 PM. The form answer is "built before and
+  added features". Added after kickoff: advisers' plan, lobby fill, `seating`, silent-seat steward, join errors.
+
 ## Fri Nov 27, evening: Byte, replay, audits (lead)
 
 - **Byte:** `byte/game.md` passed Byte's preview (no errors; iframe check passed) and is uploaded as private game
