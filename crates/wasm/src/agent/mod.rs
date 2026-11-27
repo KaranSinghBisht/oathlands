@@ -5,7 +5,9 @@ use serde_json::{json, Value};
 use crate::text;
 
 mod armies;
+pub mod budget;
 mod cities;
+pub mod counsel;
 mod intel;
 mod you;
 
@@ -65,7 +67,7 @@ pub fn agent_view(state: &MatchState, seat: u8, now: i64, match_id: &str) -> Val
         "opportunities": if playing { intel::opportunities(state, seat) } else { Vec::new() },
         "map": if playing { intel::map(state, seat) } else { Value::Null },
         "chronicle": intel::chronicle(state, seat),
-        "counsel": counsel(state, seat),
+        "counsel": counsel::counsel(state, seat, now),
         "error": null,
     });
     if h.phase == LOBBY {
@@ -75,6 +77,7 @@ pub fn agent_view(state: &MatchState, seat: u8, now: i64, match_id: &str) -> Val
     if let Some(bearings) = intel::capital_bearings(state, seat) {
         view["capitals"] = bearings;
     }
+    budget::fit(&mut view);
     view
 }
 
@@ -92,10 +95,4 @@ fn lobby(state: &MatchState, now: i64) -> Value {
         "rounds": h.rounds_total,
         "startsInSeconds": crate::sim::lobby_starts_in(state, now),
     })
-}
-
-fn counsel(state: &MatchState, seat: u8) -> Vec<String> {
-    let mut out = Vec::new();
-    bots::counsel(state, seat, &mut out);
-    out
 }

@@ -55,6 +55,9 @@ fn agent_view_field_names_are_frozen() {
     ];
     assert!(keys(realm).starts_with(&row.map(String::from)));
     assert_eq!(keys(&v["council"]), ["research", "nextAge", "note"]);
+    assert_eq!(keys(&v["counsel"]), ["plan", "notes"]);
+    let step = first(&v["counsel"], "plan").expect("a plan entry");
+    assert!(keys(step).starts_with(&["action".to_string(), "params".to_string(), "because".to_string()]));
     assert_eq!(v["phase"], "playing");
     assert_eq!(v["you"]["status"], "alive");
     assert!(v["error"].is_null());
@@ -112,6 +115,8 @@ fn agent_view_respects_fog() {
             let mut refs = Vec::new();
             let mut rest = v.clone();
             let opportunities = rest["opportunities"].take();
+            // The plan may explore; tests/counsel.rs holds it to the fog.
+            rest["counsel"].take();
             tile_refs(&rest, None, &mut refs);
             for o in opportunities.as_array().expect("opportunities") {
                 let t = bots::names::parse_tile(&state, o["tile"].as_str().expect("tile")).expect("tile");

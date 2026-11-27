@@ -88,6 +88,18 @@ pub const REALM_POWERS: [&[&str]; 8] = [
     ],
 ];
 
+/// Realms for a first-time ruler, most forgiving first, with the reason the advisers give in the lobby.
+pub const NEWCOMER_REALMS: [(u8, &str); 8] = [
+    (6, "Halloway: cheap Levy, richer farms and an extra city; hard to starve"),
+    (1, "Dunmarrow: cheap walls and Holdguard; forgiving when attacked"),
+    (4, "Vesperine: more lore and double ruin rewards; steady growth"),
+    (5, "Saltreach: coastal cities earn gold; armies may cross water"),
+    (2, "Thistlemere: strong archers, and armies hide in forest"),
+    (7, "Morrowveil: sees every treaty and the stock of realms it meets"),
+    (3, "Ashkar: fast riders and double pillage; for a raider"),
+    (0, "Aurevane: rich in gold, but its Free Blades eat gold"),
+];
+
 /// Eight city names per realm, capital first.
 pub const CITY_NAMES: [[&str; 8]; 8] = [
     [
