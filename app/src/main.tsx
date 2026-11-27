@@ -7,6 +7,7 @@ import "./styles/panels.css";
 import "./styles/map.css";
 import "./styles/landing.css";
 import "./styles/states.css";
+import "./styles/replay.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");

@@ -1,15 +1,19 @@
-// A tiny client-side router: two routes, history API, no dependency.
+// A tiny client-side router: three routes, history API, no dependency.
 
 import { useEffect, useState } from "react";
 
-export type Route = { name: "home" } | { name: "watch"; matchId: string } | { name: "missing" };
+export type Route =
+  | { name: "home" }
+  | { name: "watch"; matchId: string }
+  | { name: "replay"; matchId: string }
+  | { name: "missing" };
 
 export function parseRoute(pathname: string): Route {
   if (pathname === "/" || pathname === "") return { name: "home" };
-  const m = /^\/watch\/([^/]+)\/?$/.exec(pathname);
+  const m = /^\/(watch|replay)\/([^/]+)\/?$/.exec(pathname);
   if (m) {
     try {
-      return { name: "watch", matchId: decodeURIComponent(m[1]).slice(0, 64) };
+      return { name: m[1] as "watch" | "replay", matchId: decodeURIComponent(m[2]).slice(0, 64) };
     } catch {
       return { name: "missing" };
     }

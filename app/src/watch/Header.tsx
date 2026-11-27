@@ -75,7 +75,7 @@ export function Header({ world, receivedAt, reconnecting, source }: Props) {
         {reconnecting && <span className="chip chip--warn">Reconnecting…</span>}
         {sig ? (
           <a href={EXPLORER_TX(sig)} target="_blank" rel="noreferrer noopener" className="hud__sig">
-            <span className="hud__sig-label">Latest transaction</span>
+            <span className="hud__sig-label">{source === "chain" ? "This step's transaction" : "Latest transaction"}</span>
             <span className="hud__sig-value">{shortSig(sig)}</span>
             <span className="hud__sig-caption">{TX_CAPTION}</span>
           </a>

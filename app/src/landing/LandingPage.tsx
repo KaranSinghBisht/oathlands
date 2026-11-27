@@ -77,7 +77,7 @@ function LiveMatches() {
       ) : (
         <ul className="live__list">
           {matches.map((m) => (
-            <li key={m.matchId}>
+            <li key={m.matchId} className="live__row">
               <a href={`/watch/${encodeURIComponent(m.matchId)}`} className="live__item">
                 <span className="live__id">{cleanText(m.matchId, 14)}</span>
                 <span className="live__meta">
@@ -85,6 +85,11 @@ function LiveMatches() {
                   {m.seats > 0 ? ` · ${m.seats} realms` : ""}
                 </span>
               </a>
+              {m.phase === "finished" && (
+                <a href={`/replay/${encodeURIComponent(m.matchId)}`} className="live__replay" title="Watch the whole match again, rebuilt from its transactions">
+                  Replay
+                </a>
+              )}
             </li>
           ))}
         </ul>

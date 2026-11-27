@@ -1,0 +1,140 @@
+/* On-chain replay (/replay/:matchId): the controls bar, the check against the chain, and replay links. */
+
+.replaybar {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 14px;
+  translate: -50% 0;
+  display: grid;
+  gap: 4px;
+  width: min(720px, calc(100% - 32px));
+  padding: 6px 10px 6px 6px;
+  background: rgba(10, 13, 18, 0.88);
+  border: 1px solid rgba(217, 180, 104, 0.4);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.watch__main--waiting {
+  position: relative;
+}
+.replaybar__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.replaybar__row--meta {
+  gap: 12px;
+  padding: 0 4px 0 8px;
+  font-size: 13px;
+  color: var(--mist);
+}
+.replaybar__sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: rgba(217, 180, 104, 0.3);
+}
+.replaybar__scrub {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--gilt);
+  cursor: pointer;
+}
+.replaybar__round {
+  min-width: 108px;
+  padding-left: 6px;
+  font: 700 15px var(--font-title);
+  color: var(--gilt-hi);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.replaybar__of {
+  font: 400 13px var(--font-text);
+  color: var(--mist);
+}
+.replaybar__tx {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  color: var(--gilt-hi);
+  white-space: nowrap;
+}
+.replaybar__tx:hover {
+  text-decoration: underline;
+}
+.replaybar__time,
+.replaybar__step {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: 999px;
+}
+.verdict--good {
+  color: var(--ink-0);
+  background: linear-gradient(180deg, var(--gilt-hi), var(--gilt));
+}
+.verdict--neutral {
+  color: var(--parch-1);
+  border-color: var(--line);
+}
+.verdict--warn {
+  color: #ffd9dc;
+  background: rgba(179, 49, 60, 0.25);
+  border-color: var(--blood);
+}
+
+.is-compact .replaybar {
+  left: auto;
+  right: 8px;
+  bottom: 8px;
+  translate: none;
+  width: min(520px, calc(100% - 172px));
+  padding: 3px 6px 4px 3px;
+}
+.is-compact .replaybar__time,
+.is-compact .replaybar__step {
+  display: none;
+}
+.is-compact .replaybar__round {
+  min-width: 0;
+  font-size: 13px;
+}
+
+.victory__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.live__row {
+  display: flex;
+  gap: 6px;
+}
+.live__row .live__item {
+  flex: 1;
+}
+.live__replay {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  font-weight: 700;
+  color: var(--gilt-hi);
+  background: rgba(14, 19, 26, 0.72);
+  border: 1px solid var(--gilt-lo);
+  border-radius: var(--radius);
+}
+.live__replay:hover {
+  border-color: var(--gilt);
+}

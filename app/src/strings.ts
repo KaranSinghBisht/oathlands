@@ -106,6 +106,56 @@ export const SOURCE_CHIP: Record<string, { label: string; short: string; title: 
   local: { label: "Local replay · real rules, no chain", short: "Local replay", title: "A bot-only match played in your browser by the real rules engine. Nothing is sent to Solana." },
   mock: { label: "Scripted mock", short: "Mock", title: "A scripted mock match simulated in your browser" },
   fixture: { label: "Saved fixture", short: "Fixture", title: "A saved world view, frozen in time" },
+  chain: {
+    label: "Replay · rebuilt from Solana devnet",
+    short: "Replay",
+    title: "Every step is a transaction from this match's history on Solana devnet, replayed in your browser by the same rules engine the program runs.",
+  },
+};
+
+/** What the replay page says about checking itself against the chain. */
+export const VERDICT_TEXT: Record<string, { label: string; detail: string; tone: "good" | "neutral" | "warn" }> = {
+  verified: {
+    label: "Verified against on-chain state",
+    detail: "The replayed final state is byte for byte the match account on Solana devnet (SHA-256 of its 7,120 bytes).",
+    tone: "good",
+  },
+  differs: {
+    label: "Does not match the chain",
+    detail: "The replayed final state differs from the match account, so this replay may be missing a step.",
+    tone: "warn",
+  },
+  live: {
+    label: "Match still in play",
+    detail: "The replay runs up to the latest recorded move. It is checked against the account once the match ends.",
+    tone: "neutral",
+  },
+  closed: {
+    label: "Account closed: nothing to check against",
+    detail: "The match account has been closed on chain, so the replay cannot be compared with it.",
+    tone: "neutral",
+  },
+  failed: {
+    label: "Replay stopped early",
+    detail: "The rules engine refused a step in the log, so the replay ends there.",
+    tone: "warn",
+  },
+  unchecked: {
+    label: "Not checked",
+    detail: "This browser could not compute the hash needed to compare the replay with the chain.",
+    tone: "neutral",
+  },
+};
+
+export const REPLAY_EMPTY_TEXT = {
+  unrecorded: {
+    title: "No replay for this match",
+    body: "This match was played before Oathlands recorded replays on chain, so there is no move log to rebuild it from.",
+  },
+  partial: {
+    title: "No replay for this match",
+    body: "This match's move log starts partway through, because replays were switched on while it was being played.",
+  },
 };
 
 export const LOBBY_TEXT = {

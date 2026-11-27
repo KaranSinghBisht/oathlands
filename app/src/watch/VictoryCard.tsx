@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { WorldView } from "../data/types";
 import { Emblem } from "../emblems/Emblem";
 import { KIND_LABEL, VICTORY } from "../strings";
@@ -6,9 +7,11 @@ interface Props {
   world: WorldView;
   winner: number;
   onClose: () => void;
+  /** Extra buttons beside "See the final map", such as Replay. */
+  children?: ReactNode;
 }
 
-export function VictoryCard({ world, winner, onClose }: Props) {
+export function VictoryCard({ world, winner, onClose, children }: Props) {
   const realm = world.realms.find((r) => r.seat === winner);
   if (!realm) return null;
   const podium = world.realms.slice().sort((a, b) => a.rank - b.rank).slice(0, 4);
@@ -37,9 +40,12 @@ export function VictoryCard({ world, winner, onClose }: Props) {
             </li>
           ))}
         </ol>
-        <button className="btn btn--ghost" onClick={onClose}>
-          See the final map
-        </button>
+        <div className="victory__actions">
+          {children}
+          <button className="btn btn--ghost" onClick={onClose}>
+            See the final map
+          </button>
+        </div>
       </div>
     </div>
   );

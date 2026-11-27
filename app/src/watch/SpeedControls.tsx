@@ -1,7 +1,7 @@
 import type { ReplayControls } from "../data/useWorld";
 import { SPEEDS } from "../replay/protocol";
 
-function PlayPauseIcon({ paused }: { paused: boolean }) {
+export function PlayPauseIcon({ paused }: { paused: boolean }) {
   return (
     <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden>
       {paused ? <path d="M3 1.5 L10.5 6 L3 10.5 Z" fill="currentColor" /> : (

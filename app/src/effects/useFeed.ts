@@ -19,16 +19,20 @@ export interface Feed {
 
 const EMPTY: Feed = { chronicle: [], cues: [], bubbles: [], announcements: [], cracks: [] };
 
-/** `intervalMs` is how often a new world view arrives; a batch of new events is spread across it. */
-export function useFeed(world: WorldView | null, reducedMotion: boolean, intervalMs: number): Feed {
+/**
+ * `intervalMs` is how often a new world view arrives; a batch of new events is spread across it. A new `resetKey`
+ * (a replay jumping to another round) starts the feed over, as a new match does.
+ */
+export function useFeed(world: WorldView | null, reducedMotion: boolean, intervalMs: number, resetKey = 0): Feed {
   const [feed, setFeed] = useState<Feed>(EMPTY);
   const lastSeq = useRef<number | null>(null);
   const matchRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!world) return;
-    if (matchRef.current !== world.matchId) {
-      matchRef.current = world.matchId;
+    const key = `${world.matchId}#${resetKey}`;
+    if (matchRef.current !== key) {
+      matchRef.current = key;
       lastSeq.current = null;
       setFeed(EMPTY);
     }
@@ -57,7 +61,7 @@ export function useFeed(world: WorldView | null, reducedMotion: boolean, interva
         ],
       };
     });
-  }, [world, reducedMotion, intervalMs]);
+  }, [world, reducedMotion, intervalMs, resetKey]);
 
   return feed;
 }

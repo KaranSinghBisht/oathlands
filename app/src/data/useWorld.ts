@@ -6,6 +6,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MockMatch } from "../mock";
+import type { ChainPosition } from "../replay/chainDriver";
+import type { MarkInfo, Verdict } from "../replay/chainProtocol";
 import type { LocalConfig } from "../replay/driver";
 import { ReplayClient } from "../replay/client";
 import { initialSpeed, localConfig } from "../replay/config";
@@ -16,7 +18,7 @@ import type { WorldView } from "./types";
 
 export { POLL_MS, apiBase } from "./relay";
 
-export type SourceKind = "relay" | "local" | "mock" | "fixture";
+export type SourceKind = "relay" | "local" | "mock" | "fixture" | "chain";
 
 export type SourceSpec =
   | { kind: "relay"; matchId: string }
@@ -32,6 +34,21 @@ export interface ReplayControls {
   setPaused: (paused: boolean) => void;
 }
 
+/** An on-chain match rebuilt from its memo log (`/replay/:matchId`). */
+export interface ChainReplay {
+  marks: MarkInfo[];
+  position: ChainPosition | null;
+  verdict: Verdict | null;
+  failure: string | null;
+  /** Successful transactions without a log entry. */
+  unlogged: number;
+  /** Set when the match has no usable log: played before replays were recorded, or recorded only in part. */
+  empty: "unrecorded" | "partial" | null;
+  seek: (mark: number) => void;
+  /** Rises on every jump, so the effects feed starts over instead of replaying the skipped events. */
+  epoch: number;
+}
+
 export interface WorldFeed {
   world: WorldView | null;
   /** Set when there is no state at all to show. */
@@ -44,6 +61,7 @@ export interface WorldFeed {
   /** How long until the next update is expected; new events are spread across it. */
   intervalMs: number;
   replay: ReplayControls | null;
+  chain?: ChainReplay;
 }
 
 export function sourceFor(matchId: string, search: URLSearchParams): SourceSpec {
