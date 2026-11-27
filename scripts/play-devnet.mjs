@@ -170,6 +170,34 @@ async function playAgent({ call }) {
   return { matchId: final.matchId, roundsPlayed: rounds.size, standings: standings(final), status: final.you.status };
 }
 
+// An agent that only follows its advisers: each step it makes counsel.plan[0], with the reason as its `why`.
+async function playCounsel({ call }) {
+  let view = await call("POST", "/api/seats", { callsign, seats: "4", agents: "1", bots: "true", length: "skirmish" });
+  assert.equal(view.error, null, view.error);
+  const made = {};
+  const refusals = [];
+  const rounds = new Set();
+  for (let i = 0; i < 400 && view.phase !== "finished" && !terminal.has(view.you.status); i++) {
+    roster(view);
+    if (view.phase === "playing") rounds.add(view.round);
+    const next = view.counsel.plan[0];
+    if (!next || next.action === "wait") {
+      view = await call("POST", "/api/act/wait");
+      continue;
+    }
+    const body = { ...next.params, moveNumber: String(view.moveNumber) };
+    if (next.action !== "pick_realm" && next.action !== "end_turn" && next.action !== "trade") body.why = next.because;
+    const after = await call("POST", `/api/act/${next.action}`, body);
+    made[next.action] = (made[next.action] ?? 0) + 1;
+    if (after.error) refusals.push({ round: view.round, action: next.action, params: next.params, error: after.error });
+    view = after;
+  }
+  assert.equal(view.phase, "finished", "Match did not finish");
+  assert.deepEqual(refusals, [], "an action from counsel.plan was refused");
+  const final = await call("GET", "/api/state");
+  return { matchId: final.matchId, roundsPlayed: rounds.size, made, refusals: refusals.length, standings: standings(final), status: final.you.status };
+}
+
 async function playDemo({ call }) {
   const started = performance.now();
   const { matchId, error } = await call("POST", "/api/demo");
@@ -215,8 +243,9 @@ function metrics(values) {
   };
 }
 
-const test = process.argv[2] === "--demo" ? playDemo : playAgent;
-assert.ok(process.argv.length === 2 || process.argv[2] === "--demo", "Usage: node scripts/play-devnet.mjs [--demo]");
+const modes = { "--demo": playDemo, "--counsel": playCounsel };
+const test = modes[process.argv[2]] ?? playAgent;
+assert.ok(process.argv.length === 2 || process.argv[2] in modes, "Usage: node scripts/play-devnet.mjs [--demo | --counsel]");
 const wallet = feePayer().publicKey;
 const before = await walletBalance(wallet);
 const started = performance.now();
