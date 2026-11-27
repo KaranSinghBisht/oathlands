@@ -16,8 +16,9 @@ These replace what `docs/ONCHAIN.md` and `docs/RULES.md` say:
 3. **Lobby flow.** `start` (one HTTP call) creates or joins a match and returns `phase: "lobby"`. The match starts
    when the required number of agent seats are taken and either all of them have picked a realm or 20 seconds have
    passed since the last join. Starting fills bots, assigns unpicked realms, takes the seed and generates the map.
-4. **Chronicle ring.** The match account keeps the last 32 events in a ring (12 bytes each), so the spectator page
-   needs one account read and no log parsing. The `why` text is still only in the transaction's event log.
+4. **Chronicle ring.** The match account keeps the last 128 events in a ring (12 bytes each). The spectator board
+   needs one account read. The relay matches transaction signatures and `why` text to chronicle entries by event
+   sequence, when the program has emitted the corresponding log.
 5. **Income from round 2.** `advance_round` from round N to N+1 pays income for the new round. Round 1 has none.
 
 ## 1. Repository layout and ownership
@@ -58,7 +59,7 @@ pub const MAX_ARMIES: usize = 48;
 pub const MAX_COLS: usize = 19;
 pub const MAX_ROWS: usize = 15;
 pub const MAX_TILES: usize = 285;
-pub const CHRONICLE_LEN: usize = 32;
+pub const CHRONICLE_LEN: usize = 128;
 pub const NONE: u8 = 0xFF;
 
 pub struct MatchState {
@@ -147,11 +148,15 @@ pub fn check(state: &MatchState, seat: u8, order: &Order, now: i64) -> Result<()
 ## 4. Program instructions (`programs/realms`)
 
 Anchor instructions mirror the engine one to one: `create_match(match_id: [u8; 16], cfg)`,
-`join_match(match_id, callsign)`, `pick_realm(match_id, realm)`, `start_match(match_id)`, `generate_map(match_id)`,
-`order(match_id, order: OrderArgs, why: Option<String>, expected_move: Option<u32>)` (one instruction for every
-`Order` variant), `advance_round(match_id)`, `close_match(match_id)`. The fixed-size engine account does not store
-the match ID, so each instruction supplies it to validate the canonical PDA `["match", match_id]`.
-The seat is found by matching the signer against `seats[i].authority`. `now` comes from the `Clock` sysvar.
+`join_match(match_id, callsign)`, `pick_realm(match_id, realm)`, `start_match(match_id)`,
+`generate_map(match_id, max_steps: u8)`,
+`order(match_id, order: OrderArgs, why: Option<String>, expected_move: Option<u32>, steward_seat: Option<u8>)`
+(one instruction for every `Order` variant), `advance_round(match_id)`, `close_match(match_id)`. The fixed-size
+engine account does not store the match ID, so each instruction supplies it to validate the canonical PDA
+`["match", match_id]`.
+Without a steward seat, the program finds the seat by matching the signer against `seats[i].authority`. With a
+steward seat, the signer must be the creator and the seat must be a bot or an abdicated realm. `now` comes from
+the `Clock` sysvar.
 The seed is SHA-256 of the most recent `SlotHashes` hash, the match ID, and the current slot as a little-endian u64.
 Every successful instruction emits one Anchor event carrying the engine event fields plus match ID and `why`.
 
@@ -193,10 +198,18 @@ pointy-top with odd rows shifted right by half a hex.
 | `GET /api/state` (Bearer) | Agent view |
 | `POST /api/act/<action>` (Bearer) body = that action's parameters | One of the actions in `docs/AGENT.md` §2; returns the agent view (with `error` set if refused) |
 | `GET /api/world/<matchId>` | World view (public) |
-| `POST /api/demo` | Starts an all-bot match for the landing page's "watch a match" button; rate-limited |
+| `POST /api/demo` | Creates an all-bot match for the landing page's "watch a match" button; rate-limited |
+| `GET /api/matches` | Recent match summaries for the landing page |
 
-Every request also cranks the match: starts it if `can_start`, continues map generation, plays pending bot turns,
-advances a ready round.
+State, world, wait and successful action requests can crank the match within their time budgets. The relay starts
+a ready lobby, continues map generation, plays pending bot turns and advances a ready round. Seat creation and
+joins return the lobby snapshot so agents can pick a realm. Demo creation returns its ID and subsequent world
+polls drive the match. The list only reads the chain.
+
+Rule refusals for authenticated actions return the agent view with an `error` sentence and HTTP 200. A refused
+seat admission can return an error without a view because it has no seat. Unknown actions return HTTP 404.
+Send the current `moveNumber` with an order to let the program reject a replay. Without it, the relay uses the
+latest counter from its preflight account read, so a later identical request may be another valid order.
 
 ## 7. WebAssembly API (`crates/wasm`, wasm-bindgen)
 
@@ -233,11 +246,12 @@ names (realms, epithets, colours, city names, unit and tech names) live in one s
 
 ## 8. Program details
 
-- Account: one PDA `["match", match_id]`, 8-byte discriminator + `size_of::<MatchState>()` (5,968) bytes, owned by
+- Account: one PDA `["match", match_id]`, 8-byte discriminator + `size_of::<MatchState>()` (7,120) bytes, owned by
   the program, created by `create_match` with the transaction fee payer as rent payer and `creator`.
 - A seat instruction needs the seat authority as a signer; the fee payer may be a different key.
 - `order` fails with `StaleMove` if `expected_move` is given and differs from the realm's `move_counter`.
-- `generate_map` loops `generate_map_step` while enough compute remains, so most maps finish in one or two calls.
+- `generate_map` runs up to the requested number of engine steps and runs the heavy final step by itself. The
+  relay simulates at 1,000,000 compute units with 32 steps and halves the step count on a compute failure.
 - `close_match`: the creator may close a finished match after 24 hours, or a lobby that has been idle for 1 hour.
   In a finished on-chain match, `round_started_at` holds the finish timestamp used for this delay.
 - The IDL is copied to `app/idl/realms.json` after each build.
@@ -247,7 +261,12 @@ names (realms, epithets, colours, city names, unit and tech names) live in one s
 - `POST /api/demo` returns `{ "matchId": "…" }`. `GET /api/matches` returns a list of
   `{ matchId, phase, round, roundsTotal, seats }` for recent matches (may return an empty list).
 - The chronicle ring grows from 32 to 128 events (`CHRONICLE_LEN`), because one bot crank can emit more than 32
-  events between two polls. The lead makes this change in the engine once the program and wasm tracks have finished.
-- `GET /api/world/<matchId>` returns the whole ring; the page plays each `seq` once.
+  events between two polls.
+- `GET /api/world/<matchId>` returns the chronicle entries exposed by WASM, which omits routine end-turn entries.
+  For unusually large views the relay clears oldest signature/reason annotations and then drops oldest entries
+  as needed to stay under 64 KB. The page plays each `seq` once. Transaction annotations are best effort and
+  some secondary engine events have no corresponding log.
+- Match accounts omit their raw IDs. `GET /api/matches` reads the account header slice and recovers IDs for
+  recent, uncached addresses from transaction history. An RPC refusal yields an empty list.
 - The relay adds its dependencies to `app/package.json` and its function settings to `app/vercel.json` (shared files;
   keep the existing rewrite and header rules).

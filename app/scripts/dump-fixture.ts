@@ -1,5 +1,6 @@
-// Plays mock matches to the end, prints a timeline of the loud moments for each, and writes
-// app/fixtures/world.json (demo-6 at round 11, 32 events like the relay ring). Run with `npm run fixture`.
+// Plays scripted mock matches to the end, prints a timeline of the loud moments for each, and writes
+// app/fixtures/mock-demo6.json (demo-6 at round 11). Run with `npm run fixture`. The real engine's fixtures, including
+// fixtures/world.json, come from scripts/real-fixtures.mjs.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { MockMatch } from "../src/mock/index";
@@ -38,7 +39,7 @@ function play(matchId: string): void {
 
 for (const id of process.argv.slice(2).length ? process.argv.slice(2) : ["demo-4", "demo-6", "demo-8", "demo-x1"]) play(id);
 
-const fixture = new MockMatch("demo-6", 30).current(32);
+const fixture = new MockMatch("demo-6", 30).current();
 mkdirSync("fixtures", { recursive: true });
-writeFileSync("fixtures/world.json", `${JSON.stringify(fixture, null, 2)}\n`);
-say(`\nwrote fixtures/world.json (round ${fixture.round}, ${JSON.stringify(fixture).length} bytes)`);
+writeFileSync("fixtures/mock-demo6.json", `${JSON.stringify(fixture)}\n`);
+say(`\nwrote fixtures/mock-demo6.json (round ${fixture.round}, ${JSON.stringify(fixture).length} bytes)`);
