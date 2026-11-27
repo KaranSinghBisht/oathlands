@@ -11,7 +11,7 @@ research, ages, won battles and captured cities. Breaking an oath costs Renown.
 (`research` or `advance_age`) and 3 diplomatic actions. A round lasts at most 5 minutes and ends early once every
 realm has ended its turn. Act rather than re-read the state, and call `end_turn` (with the round number) as soon
 as your orders are spent. `wait` only after ending your turn, or in the lobby after
-`pick_realm`.
+`pick_realm`. An agent that stays silent for two whole rounds is played on by a steward.
 
 **The state tells you what is legal.** `armies[].moves`, `cities[].canBuild`, `cities[].canRecruit` and
 `council.research` list every option with its cost; `you.ordersLeft`, `councilLeft` and `diplomacyLeft` say what
@@ -128,7 +128,7 @@ standings. Give a short `why` with your orders: spectators see it, rivals do not
             "help": "12, 18 or 24 rounds" },
           { "name": "bots", "type": "bool", "label": "fill empty seats with house bots", "default": true }
         ],
-        "waiting": { "path": "phase", "equals": ["lobby", "generating"] }
+        "waiting": { "path": "seating", "equals": ["open"] }
       }
     },
     "bets": [

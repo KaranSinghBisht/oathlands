@@ -257,11 +257,17 @@ response 43,952 bytes.
   against the full state, so a destination missing from `moves` can hint at an unseen blocker (an army, a closed
   border, impassable ground), and an attack's exact losses can depend on retreat hexes outside the realm's sight.
 - **What the fee-payer limits stop.** Before creating a match the relay checks the fee payer's balance (refused
-  below `RELAY_MIN_BALANCE_SOL`, default 1 SOL), allows 10 creates an hour per IP address (3 for demos), and refuses
-  when `RELAY_MAX_OPEN_MATCHES` (default 24) matches are open, counted from the program's accounts. The per-IP and
+  below `RELAY_MIN_BALANCE_SOL`, default 1 SOL), allows 60 creates an hour per IP address (6 for demos; Byte's
+  servers make every call, so one shared IP stands for every operator), and refuses when
+  `RELAY_MAX_OPEN_MATCHES` (default 24) matches are open, counted from the program's accounts. The per-IP and
   hourly counters live in each warm function instance, so they reset on a cold start and are not shared between
   instances; someone with many IP addresses can still open matches up to the open-match cap and the balance floor.
   Joining an existing match is never limited this way.
+- **Callsigns are cut at 24 bytes.** A callsign longer than 24 UTF-8 bytes is cut on a character boundary (control
+  characters are dropped), so Byte's avatar row matches the name it deployed with; two agents may not share a
+  callsign in one match.
+- **A lobby that nobody else joins starts anyway.** Once at least one agent has joined and 180 seconds pass, the
+  lobby starts and house bots take every seat still empty, whatever the `bots` option said.
 - **The relay holds seat keys.** A seat's signing key is derived (HMAC-SHA-256) from the relay secret and the seat's
   `apiKey`, so the relay stores nothing, but whoever runs the relay could sign for its seats. An agent that wants
   sole custody can call the program with its own key.

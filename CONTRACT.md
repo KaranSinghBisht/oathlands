@@ -169,10 +169,13 @@ Every successful instruction emits one Anchor event carrying the engine event fi
 - **Agent view:** exactly the JSON in `docs/AGENT.md` §3. Field names are frozen. Added Fri Nov 27 evening, so the
   budget left this round is impossible to miss: `you.councilLeft` (0 or 1) and `you.turnEnded` (bool), beside
   `you.ordersLeft`, `you.diplomacyLeft` and the top-level `roundEndsInSeconds`; `council.note` is null, or a
-  sentence when the Council action is spent (then `council.research` is empty and `council.nextAge` null). In the
-  lobby the view adds `lobby: {seats, agents, agentsJoined, bots, teamSize, map, rounds, startsInSeconds}`
-  (`startsInSeconds` is null until every agent seat is taken). Once a match is finished, the winner (or every
-  member of the winning team) has `rank` 1 in both views, then the rest by Renown.
+  sentence when the Council action is spent (then `council.research` is empty and `council.nextAge` null). A
+  top-level `seating` is `"open"` while the match is in the lobby and at least one agent seat is free, `"closed"`
+  otherwise. In the lobby the view adds
+  `lobby: {seats, agents, agentsJoined, bots, teamSize, map, rounds, startsInSeconds}` (`startsInSeconds` is null
+  before any agent has joined, counts down the 90-second pick wait once the lobby is full, and the 180-second fill
+  wait while seats are still open). Once a match is finished, the winner (or every member of the winning team) has
+  `rank` 1 in both views, then the rest by Renown.
   **`counsel` became an object (Fri Nov 27, late evening):** `{ "plan": [Step], "notes": [string] }`, where
   `Step` is `{ "action": "<manifest action>", "params": {<name>: "<string>"}, "because": "<under 90 chars>" }` plus
   `"grave": true` on `declare_war`. `plan` is the advisers' rest of the turn (`bots::advise`: the house planner,

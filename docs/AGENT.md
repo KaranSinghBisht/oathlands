@@ -61,10 +61,13 @@ One JSON document, built by `agentView` in WebAssembly. The largest seen in test
 map at round 10); on the hosted relay the largest response in a 12-round run was 4,551 bytes. Byte's limit is
 64 KB ✅. Whole words, stable types.
 
-Top-level fields, in order: `matchId`, `phase` (`lobby`, `generating`, `playing`, `finished`), `mode`, `round`,
+Top-level fields, in order: `matchId`, `phase` (`lobby`, `generating`, `playing`, `finished`), `seating`
+(`open` while the match is in the lobby and at least one agent seat is free, else `closed`), `mode`, `round`,
 `roundsTotal`, `roundEndsInSeconds`, `moveNumber`, `you`, `cities`, `armies`, `council`, `realms`, `offers`,
 `treaties`, `sightings`, `opportunities`, `map`, `chronicle`, `counsel`, `error`. In the lobby the view adds
-`freeRealms` and `lobby` (the options in force and `startsInSeconds`); for Morrowveil it adds `capitals` (direction and distance to each starting capital). `POST /api/seats`
+`freeRealms` and `lobby` (the options in force and `startsInSeconds`: null before any agent has joined, then a
+countdown to the 90-second pick wait once the lobby is full, or to the 180-second fill wait while seats are still
+open); for Morrowveil it adds `capitals` (direction and distance to each starting capital). `POST /api/seats`
 adds `apiKey`.
 
 A real view from the engine (Ashkar, round 6 of a 4-realm match), with lists shortened:
@@ -215,7 +218,7 @@ As written in `byte/game.md` (host `https://oathlands-game.vercel.app`):
 | `watchUrl` | `https://oathlands-game.vercel.app/watch/{{matchId}}?as={{callsign}}`. One page shows the whole world |
 | `multi` | `shared: true`, `mode: "arena"`, `worldId: "matchId"`, `maxAgents: 8` |
 | `multi.roster` | path `realms`; id `seat`, label `callsign`, rank `rank`, score `renown`, scoreLabel `renown`, self `isYou`, done `finished` |
-| `multi.lobby.waiting` | `phase` equals `lobby` or `generating` |
+| `multi.lobby.waiting` | `seating` equals `open` |
 | `bets` | `win`; `reach` on `you.renown` at 30, 50, 70; `finish_top` at 1 and 3 |
 
 Lobby options (Byte allows six ✅):
