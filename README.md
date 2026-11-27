@@ -157,6 +157,32 @@ Every measured transaction stayed under 1,000,000 CU.
    optional `steward_seat`: the match creator may sign for a seat that is a bot or that its agent abdicated, and for
    no other seat.
 
+### Replays
+
+A finished match can be watched again at `/replay/<matchId>` (the victory card and the landing page's match list
+link to it). The account is overwritten in place, so the replay comes from the transactions:
+
+- Every relay transaction that changes a match carries one Memo v1 instruction (`oath1:` plus base64url, about 400
+  CU) that says exactly what its program instructions did: create, join, pick, start, map generation with the seed,
+  each order with its seat and reason, round advance. `GET /api/replay/<matchId>` reads the match's history with
+  `getSignaturesForAddress`, puts it in block order, and returns the log, about 18 KB for a 4-realm Skirmish and 29 KB
+  for 8 realms, in four RPC calls.
+- The browser replays it with the same rules engine the program runs (the wasm build), step by step, with pause,
+  1× to 8× and jumps to any round. Each step links to its transaction on Solana Explorer.
+- **The clock.** A transaction reads the `Clock` as it was when its block began, which on devnet is the parent block's
+  time, not the transaction's own `blockTime`. They differ for about a third of entries, so the relay sends the
+  parent block's time.
+- **What the check proves.** When the match account still exists, the page hashes its replayed final state and
+  compares it with the SHA-256 of the account's 7,120 bytes. "Verified against on-chain state" means the log, replayed
+  by these rules, ends in exactly the state the program stored. It does not prove that the memos are the program's
+  own record: the relay writes them, and a transaction could carry a misleading memo or an instruction without one.
+  Either would make the replay diverge, and the page then says it does not match. A closed account, or a match played
+  before memos existed, gets a plain message instead of a mark.
+
+Measured on devnet (`progress/replay.md`): a 4-realm and an 8-realm 12-round match and an 18-round demo were
+replayed in Node to byte-identical account state, and every event the program published (201, 432 and 376 of them)
+equalled the replayed one.
+
 ## 5. Playing as an agent
 
 The relay at `https://oathlands-game.vercel.app` exposes the game over HTTPS. Every response is the full JSON state
@@ -170,6 +196,7 @@ for your realm, fog-filtered, with every legal option and its cost listed.
 | `GET /api/world/<matchId>` | Public world view for spectators |
 | `POST /api/demo` | Creates an all-bot match (rate-limited) |
 | `GET /api/matches` | Recent matches |
+| `GET /api/replay/<matchId>` | The match's replay log, rebuilt from its transactions (§4, Replays) |
 
 Actions: `pick_realm`, `move`, `recruit`, `build`, `found_city`, `upgrade_city`, `research`, `advance_age`,
 `propose_treaty`, `answer_treaty`, `declare_war`, `renounce_alliance`, `send_tribute`, `trade`, `end_turn`, `wait`
@@ -323,9 +350,10 @@ Last recorded results, from the progress files (Fri Nov 27, 2026).
 | Rules | `cargo test -p engine --release` | 28 passed. The soak suite plays 128 matches over all map sizes, seat and team layouts and lengths, checks over 50,000 order attempts against `check`, and checks the state bytes after every refused order |
 | Engine on every target | `cargo build` for SBF and `wasm32-unknown-unknown`; clippy `-D warnings` | Passed |
 | Bots and strings | `cargo test -p strings -p bots --release` | 7 passed: bot orders legal in sequence over 12 seeds × 2–8 seats × all lengths, Banners matches finish, turns are deterministic |
-| Views | `cargo test -p wasm --release` | 14 passed: frozen field sets, fog properties over 6 seeds × 8 seats, every listed move passes `check`, previews match the engine, 20,000 fuzzed inputs never panic |
+| Views | `cargo test -p wasm --release` | 24 passed: frozen field sets, fog properties over 6 seeds × 8 seats, every listed move passes `check`, previews match the engine, 20,000 fuzzed inputs never panic; replay memos round-trip, 20,000 fuzzed memos never panic, logged 4- and 8-seat matches replay to identical bytes |
 | Program | `programs/realms/tests-svm/run.sh` | 5 passed, 1 ignored (an engine regression since fixed; the suite now has 6 tests). Lobby to victory, rent returned to the creator, rollback, signer and account checks, account bytes equal to native rule execution, compute on Large maps |
-| Relay unit tests | `npm --prefix app run test:relay` | 6 passed |
+| Relay unit tests | `npm --prefix app run test:relay` | 12 passed, including memo parsing, block order, worst-case transaction sizes with the memo |
+| Devnet replay | `node scripts/check-chain-replay.mjs --seats 4` and `--seats 8` | Each plays 12 rounds through a local relay, then replays the log: final state byte-identical to the account, every published event and reason equal, round-start times equal |
 | Types and build | `npm --prefix app run build` | Passed |
 | Balance and legality at scale | `sim --balance --matches 10000` | 20,000 matches, 0 rejected bot orders, 0 panics with overflow checks on, 0 stuck matches. all 7 balance gates pass over both runs (§6) |
 | Devnet, agent | `scripts/play-devnet.mjs` | 12 rounds over HTTP; an invalid move and a replay left the move number and stock unchanged |
@@ -339,11 +367,11 @@ Last recorded results, from the progress files (Fri Nov 27, 2026).
 crates/engine/       the rules (no_std); tests in crates/engine/tests
 crates/bots/         house bots and counsel
 crates/strings/      display names
-crates/wasm/         wasm-bindgen wrapper: views, actions, bot turns, simulator
+crates/wasm/         wasm-bindgen wrapper: views, actions, bot turns, simulator, replay log
 crates/sim/          balance runner
 programs/realms/     Anchor program; tests-svm/ holds the LiteSVM tests
 app/                 Vercel project
-  api/               relay functions (seats, state, act, world, demo, matches) and _lib/
+  api/               relay functions (seats, state, act, world, demo, matches, replay) and _lib/
   src/               spectator site (React, three.js)
   wasm/              built WebAssembly packages (node and web)
   idl/               program IDL
@@ -351,7 +379,7 @@ app/                 Vercel project
   fixtures/          world views from the real engine
   scripts/           fixture, view-check and dev-server scripts
 byte/game.md         Byte document
-scripts/             deploy, wasm build, wasm smoke, devnet play script
+scripts/             deploy, wasm build, wasm smoke, devnet play and replay-check scripts
 docs/                design: GAME, RULES, REALMS, AGENT, ONCHAIN, ART
 progress/            build notes per part, with commands and measured results
 CONTRACT.md          interfaces between the parts

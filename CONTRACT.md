@@ -200,6 +200,7 @@ pointy-top with odd rows shifted right by half a hex.
 | `GET /api/world/<matchId>` | World view (public) |
 | `POST /api/demo` | Creates an all-bot match for the landing page's "watch a match" button; rate-limited |
 | `GET /api/matches` | Recent match summaries for the landing page |
+| `GET /api/replay/<matchId>` | The match's replay log from its transaction history (§10); public, cacheable |
 
 State, world, wait and successful action requests can crank the match within their time budgets. The relay starts
 a ready lobby, continues map generation, plays pending bot turns and advances a ready round. Seat creation and
@@ -238,7 +239,23 @@ simPickRealm(state: Uint8Array, seat: number, realm: number): Uint8Array        
 simStart(state: Uint8Array, seed: Uint8Array, now: bigint): Uint8Array   // runs map generation to the end
 simApply(state: Uint8Array, seat: number, orderJson: string, now: bigint): Uint8Array   // throws the rule sentence
 simAdvance(state: Uint8Array, now: bigint): Uint8Array
+// Replay log (§10):
+eventSeq(state: Uint8Array): number                    // header.event_seq; 0 on undecodable bytes
+memoEncode(stepsJson: string): string                  // {"nonce": n, "steps": [Step]} -> "oath1:…"; throws on a bad step
+memoDecode(memo: string): string                       // "oath1:…" -> {"nonce": n, "steps": [Step]} or {"error": "…"}
+replayStep(state: Uint8Array, memo: string, index: number, now: bigint, seed: Uint8Array): ReplayStep
+   // applies step `index` of the memo; `state` is empty before the match exists, `seed` empty or 32 bytes;
+   // returns {state: Uint8Array, seq: number} (seq: the event the program published, 0 for lifecycle steps;
+   // call .free()); throws the rule sentence
+replayApply(state: Uint8Array, memo: string, now: bigint, seed: Uint8Array): Uint8Array    // every step, all or none
 ```
+
+`Step` JSON (one key each): `{"create":{"cfg":<ConfigArgs, snake_case as in the IDL>,"creator":"<hex32>"}}`,
+`{"join":{"authority":"<hex32>","callsign":"…"}}`, `{"pick":{"seat":0,"realm":3}}`, `{"start":{}}`,
+`{"generate":{"maxSteps":32,"seed":"<hex32>"}}`,
+`{"order":{"seat":2,"steward":true,"order":<OrderArgs>,"why":"…"|null,"whyDropped":false}}`, `{"advance":{}}`.
+A replayed step does what the program instruction does around the engine: the same phase, lobby and seat checks,
+the `generate_map` step loop, the callsign check, and the finish timestamp (`record_finished_at`).
 
 `OrderArgs` JSON uses Anchor's camelCase enum form and field names from §3 (`realmSeat`, `to`, `half`, …). Display
 names (realms, epithets, colours, city names, unit and tech names) live in one strings table in `crates/wasm`.
@@ -270,3 +287,39 @@ names (realms, epithets, colours, city names, unit and tech names) live in one s
   recent, uncached addresses from transaction history. An RPC refusal yields an empty list.
 - The relay adds its dependencies to `app/package.json` and its function settings to `app/vercel.json` (shared files;
   keep the existing rewrite and header rules).
+
+## 10. Replay log (Fri Nov 27, evening)
+
+The match account is overwritten in place, so a finished match is replayed from its transactions.
+
+- **Memo.** Every relay transaction that changes a match carries exactly one SPL Memo **v1** instruction
+  (`Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo`, about 400 CU at any length; Memo v2 costs about 355 CU per byte)
+  describing its program instructions in order: `oath1:` + unpadded base64url of `nonce: u32 LE` then operations.
+  Tags: `0` create (mode, team_size, seats_total, agents_required, bots_fill, map_size, rounds_total, creator 32),
+  `1` join (authority 32, length, callsign), `2` pick (seat, realm), `3` start, `4` generate (max_steps, seed 32),
+  `5` order (seat, flags, order, then length and `why` when flag 2 is set; flags 1 steward, 2 why, 4 why dropped),
+  `6` advance, `7` stewarded orders (seat, count, orders). An order is its `OrderArgs` Borsh encoding (variant index,
+  then the fields little-endian). The nonce keeps otherwise identical transactions apart under a cached blockhash
+  (generation cursor, round, move counter, or slot), which the old `purpose:revision` memo did.
+- **What carries it.** `seats` (create + join, or join), `demo` (create), the crank (`start`, each `generate_map`
+  with the seed read from the account after `start`, each `advance_round`, each bot turn), and agent `pick_realm` and
+  orders. An agent order whose full memo would push the transaction past 1,232 bytes is sent with a memo without the
+  reason (flag 4) instead; the worst case measured is 830 bytes. If encoding ever fails, the transaction goes out with
+  the old revision memo and the replay later reports a gap.
+- **Order.** `getSignaturesForAddress(matchPda)` lists newest first with `transactionIndex`; the log is sorted by
+  `(slot, transactionIndex)`. Failed transactions are skipped. A successful transaction without an `oath1:` memo is
+  counted as `unlogged`. The RPC joins several memos as `[length] text; [length] text` (length in UTF-8 bytes).
+- **Clock.** A transaction reads the `Clock` as it was when its block began: on devnet that is the block time of the
+  **parent** block, not the transaction's own `blockTime` (18 of 18 stored timestamps; 23 of 75 entries in one match
+  differ). The relay finds each entry's parent with `getBlocks` and reads the parent block times with one JSON-RPC
+  batch of `getBlockTime`, and sends that value as the entry's `time`.
+- **Route.** `GET /api/replay/<matchId>` returns
+  `{ matchId, programId, finished, account: "open"|"closed", stateHash, seed, entries: [{signature, slot, time,
+  blockTime, memo}], unlogged, failed }`. `finished` is true when the account is finished or closed. `stateHash` is the
+  hex SHA-256 of the account's 7,120 state bytes (after the discriminator), null when closed. `seed` comes from the
+  first `generate` memo, else the account. Responses can exceed the usual 64 KB (cap 3 MB). Cache: a finished match
+  whose log the relay itself replays to `stateHash` is `public, max-age=31536000, immutable`; a closed account or a
+  match with no log, one hour (one day at the CDN); a finished match that does not yet reproduce, 5 s; a live match,
+  2 s. Uncached loads are limited per warm instance (20 a minute per IP, 120 overall).
+- **Site.** `/replay/<matchId>` replays the log in a worker with the web build, keeps a snapshot at the lobby and each
+  round start, and shows "Verified against on-chain state" only when the replayed final state hashes to `stateHash`.
