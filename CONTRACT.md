@@ -195,3 +195,45 @@ pointy-top with odd rows shifted right by half a hex.
 
 Every request also cranks the match: starts it if `can_start`, continues map generation, plays pending bot turns,
 advances a ready round.
+
+## 7. WebAssembly API (`crates/wasm`, wasm-bindgen)
+
+Built twice with `wasm-bindgen`: `--target nodejs` into `app/wasm/node/` (relay) and `--target web` into
+`app/wasm/web/` (browser). Both outputs are committed, because the host has no Rust toolchain. Every function takes
+the raw match state bytes (account data without the 8-byte discriminator) and copies them into an aligned box.
+
+```ts
+agentView(state: Uint8Array, seat: number, now: bigint, matchId: string): string      // JSON, docs/AGENT.md §3
+worldView(state: Uint8Array, now: bigint, matchId: string, programId: string): string // JSON, §5 above
+parseAction(state: Uint8Array, seat: number, action: string, paramsJson: string): string
+   // {"order": <OrderArgs in Anchor enum JSON, e.g. {"move":{"army":1,"to":97,"half":false}}>} or {"error":"…"}
+   // `pick_realm` returns {"pickRealm": <0-7>}; `wait` returns {"wait": true}
+checkOrder(state: Uint8Array, seat: number, orderJson: string, now: bigint): string   // "" if legal, else the sentence
+botTurn(state: Uint8Array, seat: number, now: bigint): string                          // JSON array of OrderArgs, ends with endTurn
+pendingBots(state: Uint8Array): Uint8Array        // bot or abdicated seats that are alive and have not ended this round
+seatOf(state: Uint8Array, authority: Uint8Array): number                               // -1 if none
+phase(state: Uint8Array): number
+canStart(state: Uint8Array, now: bigint): boolean
+roundReady(state: Uint8Array, now: bigint): boolean
+moveCounter(state: Uint8Array, seat: number): number
+// Off-chain simulation, for tests and mocks only:
+simNew(configJson: string, creator: Uint8Array, now: bigint): Uint8Array
+simJoin(state: Uint8Array, authority: Uint8Array, callsign: string, now: bigint): Uint8Array
+simStart(state: Uint8Array, seed: Uint8Array, now: bigint): Uint8Array   // runs map generation to the end
+simApply(state: Uint8Array, seat: number, orderJson: string, now: bigint): Uint8Array   // throws the rule sentence
+simAdvance(state: Uint8Array, now: bigint): Uint8Array
+```
+
+`OrderArgs` JSON uses Anchor's camelCase enum form and field names from §3 (`realmSeat`, `to`, `half`, …). Display
+names (realms, epithets, colours, city names, unit and tech names) live in one strings table in `crates/wasm`.
+`research` takes a `track`; the agent-facing action is `research(track)`.
+
+## 8. Program details
+
+- Account: one PDA `["match", match_id]`, 8-byte discriminator + `size_of::<MatchState>()` (5,968) bytes, owned by
+  the program, created by `create_match` with the transaction fee payer as rent payer and `creator`.
+- A seat instruction needs the seat authority as a signer; the fee payer may be a different key.
+- `order` fails with `StaleMove` if `expected_move` is given and differs from the realm's `move_counter`.
+- `generate_map` loops `generate_map_step` while enough compute remains, so most maps finish in one or two calls.
+- `close_match`: the creator may close a finished match after 24 hours, or a lobby that has been idle for 1 hour.
+- The IDL is copied to `app/idl/realms.json` after each build.

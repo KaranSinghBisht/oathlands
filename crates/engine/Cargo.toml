@@ -1,0 +1,13 @@
+[package]
+name = "engine"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+
+[features]
+default = []
+alloc = ["bytemuck/extern_crate_alloc"]
+std = ["alloc"]
+
+[dependencies]
+bytemuck = { version = "1.24", features = ["derive", "min_const_generics"] }
