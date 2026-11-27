@@ -94,6 +94,18 @@ pub(crate) fn active_seat(state: &MatchState, seat: u8) -> Result<usize, RuleErr
     Ok(i)
 }
 
+/// The seat a key may sign for directly: its own agent seat. After abdication the seat is the creator's to steward,
+/// so the former agent's key no longer controls it.
+pub fn signer_seat(state: &MatchState, authority: &[u8; 32]) -> Option<u8> {
+    if *authority == [0; 32] {
+        return None;
+    }
+    state.seats[..state.seat_count()]
+        .iter()
+        .position(|s| s.kind == AGENT && s.status != ABDICATED && s.authority == *authority)
+        .map(|i| i as u8)
+}
+
 fn plan(state: &MatchState, seat: u8, order: &Order, now: i64) -> Result<Plan, RuleError> {
     if state.header.phase != PLAYING {
         return Err(RuleError::NotPlaying);
@@ -106,7 +118,7 @@ fn plan(state: &MatchState, seat: u8, order: &Order, now: i64) -> Result<Plan, R
     if now.saturating_sub(state.header.round_started_at) >= crate::data::TIMEOUT
         && !matches!(order, Order::EndTurn | Order::Abdicate)
     {
-        return Err(RuleError::TurnEnded);
+        return Err(RuleError::RoundOver);
     }
     match *order {
         Order::Move { army, to, half } => {

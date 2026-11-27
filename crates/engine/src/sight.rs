@@ -5,6 +5,7 @@ use crate::orders::{lookup_army, realm_id, stance, unit_count};
 use crate::*;
 
 mod memory;
+pub(crate) use memory::remember_ruin;
 pub use memory::{last_seen_city, last_seen_feature, last_seen_improvement, CitySighting};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

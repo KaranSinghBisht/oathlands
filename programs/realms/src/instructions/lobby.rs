@@ -18,7 +18,7 @@ pub fn create(ctx: Context<CreateMatch>, match_id: [u8; 16], cfg: ConfigArgs) ->
 
 pub fn join(ctx: Context<SeatMatch>, match_id: [u8; 16], callsign: String) -> Result<()> {
     let callsign = callsign.as_bytes();
-    if !(1..=24).contains(&callsign.len()) || !callsign.iter().all(|b| (b' '..=b'~').contains(b)) {
+    if !engine::valid_callsign(callsign) {
         return rule(Err(engine::RuleError::InvalidCallsign));
     }
     let now = Clock::get()?.unix_timestamp;

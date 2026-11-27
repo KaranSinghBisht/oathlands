@@ -187,6 +187,9 @@ fn classify(
     if let Some(field) = target_field(state, seat, from, to, target, army)? {
         return Ok((MoveKind::Attack, None, Some(field)));
     }
+    if target.city != NONE && lookup_city(state, target.city)?.owner != seat {
+        return Err(RuleError::GuestInCity);
+    }
     let kind = if tiers::PILLAGE
         && target.improvement != 0
         && target.improvement != WONDER

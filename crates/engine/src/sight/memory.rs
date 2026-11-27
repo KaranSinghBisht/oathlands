@@ -52,6 +52,19 @@ pub(super) fn remember_sites(state: &mut MatchState, seat: u8, visible: &TileSet
     }
 }
 
+/// Called just before a ruin is taken. A realm that knew of it only through Cartography keeps it on its map, as a
+/// realm that saw it does, until the realm sees that it is gone.
+pub(crate) fn remember_ruin(state: &mut MatchState, tile: u16) {
+    let Some(i) = state.header.ruin_tiles.iter().position(|&pos| pos == tile) else {
+        return;
+    };
+    for seat in 0..state.seat_count() as u8 {
+        if super::feature_known(state, seat, tile) {
+            state.header.ruin_seen_by[i] |= 1 << seat;
+        }
+    }
+}
+
 pub fn last_seen_city(state: &MatchState, seat: u8, city: u8) -> Option<CitySighting> {
     let record = *state
         .cities

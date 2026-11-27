@@ -17,6 +17,7 @@ pub enum RuleError {
     NotPlaying,
     SeatEliminated,
     TurnEnded,
+    RoundOver,
     RoundNotReady,
     NoOrders,
     NoCouncil,
@@ -35,6 +36,7 @@ pub enum RuleError {
     ClosedBorder(u8),
     CannotAttack(u8),
     Occupied,
+    GuestInCity,
     CannotSplit,
     ArmyCap(u8),
     ArmySize(u8),
@@ -57,6 +59,7 @@ pub enum RuleError {
     Unmet(u8),
     InvalidTreaty,
     NoOffer,
+    OfferPending,
     AlreadyAtWar,
     AllianceTooNew(u8),
     TeamDiplomacy,
@@ -99,6 +102,11 @@ impl fmt::Display for RuleError {
             NeedsAge(n) => write!(f, "requires Age {n}"),
             NeedsTechCount(n) => write!(f, "requires {n} total tech levels"),
             Unmet(i) => write!(f, "this realm has yet to meet seat {i}"),
+            RoundOver => write!(
+                f,
+                "this round's {} seconds are up; end_turn or wait for the next round",
+                crate::data::TIMEOUT
+            ),
             AllianceTooNew(n) => {
                 write!(f, "an alliance must be at least {n} rounds old to renounce")
             }
@@ -131,7 +139,7 @@ impl RuleError {
             BadConfig => "invalid match configuration",
             NotLobby => "the match is outside the lobby",
             LobbyFull => "all agent seats are taken",
-            InvalidCallsign => "a callsign must contain 1 to 24 UTF-8 bytes without NUL",
+            InvalidCallsign => "a callsign must contain 1 to 24 UTF-8 bytes without control characters",
             InvalidAuthority => "the authority must be nonzero",
             LobbyNotReady => "the lobby is still waiting for seats or realm picks",
             NotGenerating => "the map is outside the generation phase",
@@ -149,6 +157,7 @@ impl RuleError {
             Impassable => "the destination terrain is impassable to this army",
             NoPath => "the army cannot reach the destination this Order",
             Occupied => "the destination already has an army",
+            GuestInCity => "an army may not stop in another realm's city unless it is attacking it",
             CannotSplit => "an army needs at least 2 units to split",
             Capacity => "there are no free slots",
             WrongTerrain => "the terrain does not support this improvement",
@@ -159,6 +168,9 @@ impl RuleError {
             MaxCity => "this city is already level 3",
             InvalidTreaty => "this treaty is invalid for the current stance or duration",
             NoOffer => "there is no live treaty offer from that seat",
+            OfferPending => {
+                "this realm already has an open offer to that realm; wait for an answer or for it to lapse"
+            }
             AlreadyAtWar => "the realms are already at war",
             TeamDiplomacy => "treaties and war declarations are fixed in Banners mode",
             Disabled => "this rule is disabled",

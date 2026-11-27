@@ -15,6 +15,7 @@ pub(crate) fn reset_budget(realm: &mut RealmState) {
     realm.council_used = 0;
     realm.diplomacy_left = DIPLOMACY_ACTIONS;
     realm.traded_in = 0;
+    realm.tribute_bonus_used = 0;
     realm.ended = 0;
 }
 

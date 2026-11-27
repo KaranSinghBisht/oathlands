@@ -43,7 +43,7 @@ pub const SALT: u8 = 5;
 pub const AMBER: u8 = 6;
 pub const RUNES: u8 = 7;
 
-pub const TIMEOUT: i64 = 120;
+pub const TIMEOUT: i64 = 300;
 pub const LOBBY_TIMEOUT: i64 = 20;
 pub const LENGTHS: [u8; 3] = [12, 18, 24];
 pub const MAP_DIMENSIONS: [(u8, u8); 3] = [(11, 9), (15, 11), (19, 15)];

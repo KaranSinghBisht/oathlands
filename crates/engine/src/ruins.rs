@@ -40,6 +40,7 @@ pub(crate) fn arrive(
 }
 
 pub(crate) fn consume(state: &mut MatchState, seat: u8, tile: u16, reward: RuinReward) {
+    crate::sight::remember_ruin(state, tile);
     state.tiles[usize::from(tile)].feature = 0;
     let realm = &mut state.realms[usize::from(seat)];
     if let Some(stock) = realm.stock.get_mut(usize::from(reward.kind)) {

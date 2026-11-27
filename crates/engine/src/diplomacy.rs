@@ -117,6 +117,9 @@ pub(crate) fn validate(
                 && TRUCE_LENGTHS.contains(&rounds))
                 || (kind == ALLIANCE && matches!(before, PEACE | TRUCE) && rounds == 0) =>
         {
+            if offer_open(state, seat, other) {
+                return Err(RuleError::OfferPending);
+            }
             Ok(Diplomatic::Offer {
                 other,
                 kind,
@@ -149,6 +152,12 @@ pub(crate) fn validate(
         }
         _ => Err(RuleError::InvalidTreaty),
     }
+}
+
+/// An offer can't be revised while it stands, so an answer always signs the terms the answering realm read.
+fn offer_open(state: &MatchState, seat: u8, other: u8) -> bool {
+    let entry = &state.stances[usize::from(seat)][usize::from(other)];
+    matches!(entry.offer_kind, TRUCE | ALLIANCE) && entry.offer_expires_round > state.header.round
 }
 
 fn counterparty(order: &Order) -> Result<u8, RuleError> {
@@ -341,9 +350,21 @@ fn exchange(
     event::append(state, seat, event::TRADED, get as u8, NO_TILE, received)
 }
 
+/// Aurevane's bonus applies to one inbound tribute a round, and never to tribute from a teammate or a sworn ally,
+/// so resources passed back and forth inside a team cannot grow.
+fn tribute_bonus(state: &MatchState, seat: u8, other: u8) -> bool {
+    let teammates = state.header.mode == BANNERS && state.seats[usize::from(seat)].team == state.seats[usize::from(other)].team;
+    realm_id(state, other) == REALM_0
+        && state.realms[usize::from(other)].tribute_bonus_used == 0
+        && stance(state, seat, other) != ALLIANCE
+        && !teammates
+}
+
 fn tribute(state: &mut MatchState, seat: u8, other: u8, resource: usize, amount: u16) -> Event {
-    let recipient = if realm_id(state, other) == REALM_0 {
-        u32::from(amount) * REALM_0_TRIBUTE_PERCENT / 100
+    let boosted = u32::from(amount) * REALM_0_TRIBUTE_PERCENT / 100;
+    let recipient = if boosted > u32::from(amount) && tribute_bonus(state, seat, other) {
+        state.realms[usize::from(other)].tribute_bonus_used = 1;
+        boosted
     } else {
         u32::from(amount)
     };

@@ -94,7 +94,9 @@ pub struct RealmState {
     pub traded_in: u8,
     pub node_mask: u8,
     pub wonder_mask: u8,
-    pub _pad: [u8; 3],
+    /// 1 once this round's inbound tribute has carried Aurevane's bonus.
+    pub tribute_bonus_used: u8,
+    pub _pad: [u8; 2],
     pub battles_won: u16,
     pub _pad_end: [u8; 2],
 }

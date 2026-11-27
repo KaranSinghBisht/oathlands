@@ -6,7 +6,7 @@ pub enum RealmsError {
     BadConfig,
     NotLobby,
     LobbyFull,
-    #[msg("A callsign must contain 1 to 24 printable ASCII bytes")]
+    #[msg("A callsign must contain 1 to 24 UTF-8 bytes without control characters")]
     InvalidCallsign,
     InvalidAuthority,
     InvalidSeat,
@@ -74,7 +74,7 @@ pub enum RealmsError {
     StaleMove,
     #[msg("Why must be at most 140 bytes")]
     WhyTooLong,
-    #[msg("Only the creator can close this match")]
+    #[msg("Only the match creator may sign this instruction")]
     CreatorRequired,
     #[msg("The match is not ready to close")]
     CloseNotReady,
@@ -100,7 +100,7 @@ pub fn rule<T>(result: core::result::Result<T, RuleError>) -> Result<T> {
             RuleError::BadMap => RealmsError::BadMap,
             RuleError::NotPlaying => RealmsError::NotPlaying,
             RuleError::SeatEliminated => RealmsError::SeatEliminated,
-            RuleError::TurnEnded => RealmsError::TurnEnded,
+            RuleError::TurnEnded | RuleError::RoundOver => RealmsError::TurnEnded,
             RuleError::RoundNotReady => RealmsError::RoundNotReady,
             RuleError::NoOrders => RealmsError::NoOrders,
             RuleError::NoCouncil => RealmsError::NoCouncil,
@@ -118,7 +118,7 @@ pub fn rule<T>(result: core::result::Result<T, RuleError>) -> Result<T> {
             RuleError::NoPath => RealmsError::NoPath,
             RuleError::ClosedBorder(..) => RealmsError::ClosedBorder,
             RuleError::CannotAttack(..) => RealmsError::CannotAttack,
-            RuleError::Occupied => RealmsError::Occupied,
+            RuleError::Occupied | RuleError::GuestInCity => RealmsError::Occupied,
             RuleError::CannotSplit => RealmsError::CannotSplit,
             RuleError::ArmyCap(..) => RealmsError::ArmyCap,
             RuleError::ArmySize(..) => RealmsError::ArmySize,
@@ -136,7 +136,7 @@ pub fn rule<T>(result: core::result::Result<T, RuleError>) -> Result<T> {
             RuleError::MaxAge => RealmsError::MaxAge,
             RuleError::MaxCity => RealmsError::MaxCity,
             RuleError::Unmet(..) => RealmsError::Unmet,
-            RuleError::InvalidTreaty => RealmsError::InvalidTreaty,
+            RuleError::InvalidTreaty | RuleError::OfferPending => RealmsError::InvalidTreaty,
             RuleError::NoOffer => RealmsError::NoOffer,
             RuleError::AlreadyAtWar => RealmsError::AlreadyAtWar,
             RuleError::AllianceTooNew(..) => RealmsError::AllianceTooNew,

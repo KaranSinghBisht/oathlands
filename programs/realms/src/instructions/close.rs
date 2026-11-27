@@ -17,7 +17,8 @@ pub fn close(ctx: Context<CloseMatch>, match_id: [u8; 16]) -> Result<()> {
             engine::FINISHED => now.saturating_sub(header.round_started_at) >= 86_400,
             // An abandoned match: no round has turned for two hours.
             engine::PLAYING => now.saturating_sub(header.round_started_at) >= 7_200,
-            engine::GENERATING => now.saturating_sub(header.last_join_at) >= 7_200,
+            // Start and every generation step refresh round_started_at.
+            engine::GENERATING => now.saturating_sub(header.round_started_at) >= 7_200,
             _ => false,
         };
         require!(ready, RealmsError::CloseNotReady);

@@ -94,6 +94,12 @@ pub fn init(
     Ok(())
 }
 
+/// 1 to 24 bytes of UTF-8 with no control characters.
+pub fn valid_callsign(callsign: &[u8]) -> bool {
+    (1..=24).contains(&callsign.len())
+        && core::str::from_utf8(callsign).is_ok_and(|text| !text.chars().any(char::is_control))
+}
+
 pub fn join(
     state: &mut MatchState,
     authority: [u8; 32],
@@ -116,11 +122,7 @@ pub fn join(
     {
         return Ok(i as u8);
     }
-    if callsign.is_empty()
-        || callsign.len() > 24
-        || callsign.contains(&0)
-        || core::str::from_utf8(callsign).is_err()
-    {
+    if !valid_callsign(callsign) {
         return Err(RuleError::InvalidCallsign);
     }
     let i = seats
@@ -210,5 +212,7 @@ pub fn start(state: &mut MatchState, seed: [u8; 32], now: i64) -> Result<(), Rul
     }
     state.header.seed = seed;
     state.header.phase = GENERATING;
+    // While the map is generated, this field records the last generation progress (the close delay counts from it).
+    state.header.round_started_at = now;
     Ok(())
 }

@@ -1,5 +1,5 @@
 use anchor_lang::prelude::*;
-use engine::{MatchState, ABDICATED, BOT, EMPTY, FINISHED, MATCH_STATE_SIZE};
+use engine::{MatchState, ABDICATED, BOT, FINISHED, MATCH_STATE_SIZE};
 
 use crate::RealmsError;
 
@@ -28,14 +28,9 @@ pub fn edit<T>(
     run(state)
 }
 
+/// The agent seat the signer controls. An abdicated seat belongs to the creator's steward path only.
 pub fn seat_for(state: &MatchState, signer: Pubkey) -> Result<u8> {
-    let authority = signer.to_bytes();
-    require!(authority != [0; 32], RealmsError::SeatSignerRequired);
-    let seat = state.seats[..state.seat_count()]
-        .iter()
-        .position(|seat| seat.kind != EMPTY && seat.authority == authority)
-        .ok_or_else(|| error!(RealmsError::SeatSignerRequired))?;
-    Ok(seat as u8)
+    engine::signer_seat(state, &signer.to_bytes()).ok_or_else(|| error!(RealmsError::SeatSignerRequired))
 }
 
 /// House bots have no key of their own. The match creator may act for a seat

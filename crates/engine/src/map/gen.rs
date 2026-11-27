@@ -74,6 +74,7 @@ pub fn generate_map_step(state: &mut MatchState, now: i64) -> Result<bool, RuleE
         _ => return Err(RuleError::BadMap),
     }
     state.header.gen_cursor += 1;
+    state.header.round_started_at = now.max(state.header.round_started_at);
     Ok(false)
 }
 
