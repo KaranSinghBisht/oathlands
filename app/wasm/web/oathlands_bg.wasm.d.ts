@@ -1,14 +1,22 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const __wbg_replaystep_free: (a: number, b: number) => void;
 export const agentView: (a: number, b: number, c: number, d: bigint, e: number, f: number) => [number, number];
 export const botTurn: (a: number, b: number, c: number, d: bigint) => [number, number];
 export const canStart: (a: number, b: number, c: bigint) => number;
 export const checkOrder: (a: number, b: number, c: number, d: number, e: number, f: bigint) => [number, number];
+export const eventSeq: (a: number, b: number) => number;
+export const memoDecode: (a: number, b: number) => [number, number];
+export const memoEncode: (a: number, b: number) => [number, number, number, number];
 export const moveCounter: (a: number, b: number, c: number) => number;
 export const parseAction: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
 export const pendingBots: (a: number, b: number) => [number, number];
 export const phase: (a: number, b: number) => number;
+export const replayApply: (a: number, b: number, c: number, d: number, e: bigint, f: number, g: number) => [number, number, number, number];
+export const replayStep: (a: number, b: number, c: number, d: number, e: number, f: bigint, g: number, h: number) => [number, number, number];
+export const replaystep_seq: (a: number) => number;
+export const replaystep_state: (a: number) => [number, number];
 export const roundReady: (a: number, b: number, c: bigint) => number;
 export const seatOf: (a: number, b: number, c: number, d: number) => number;
 export const simAdvance: (a: number, b: number, c: bigint) => [number, number, number, number];

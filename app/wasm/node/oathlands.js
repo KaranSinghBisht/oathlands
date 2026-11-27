@@ -1,6 +1,46 @@
 /* @ts-self-types="./oathlands.d.ts" */
 
 /**
+ * The state after one replayed step, and the sequence number of the event the program published for it.
+ */
+class ReplayStep {
+    static __wrap(ptr) {
+        const obj = Object.create(ReplayStep.prototype);
+        obj.__wbg_ptr = ptr;
+        ReplayStepFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        ReplayStepFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_replaystep_free(ptr, 0);
+    }
+    /**
+     * @returns {number}
+     */
+    get seq() {
+        const ret = wasm.replaystep_seq(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {Uint8Array}
+     */
+    get state() {
+        const ret = wasm.replaystep_state(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+}
+if (Symbol.dispose) ReplayStep.prototype[Symbol.dispose] = ReplayStep.prototype.free;
+exports.ReplayStep = ReplayStep;
+
+/**
  * @param {Uint8Array | number[]} state
  * @param {number} seat
  * @param {bigint} now
@@ -108,6 +148,66 @@ exports.checkOrder = checkOrder;
 
 /**
  * @param {Uint8Array | number[]} state
+ * @returns {number}
+ */
+function eventSeq(state) {
+    const ptr0 = passArray8ToWasm0(state, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.eventSeq(ptr0, len0);
+    return ret >>> 0;
+}
+exports.eventSeq = eventSeq;
+
+/**
+ * An `oath1:` memo to `{"nonce": n, "steps": [...]}`, or `{"error": "…"}`.
+ * @param {string} memo
+ * @returns {string}
+ */
+function memoDecode(memo) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(memo, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.memoDecode(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+exports.memoDecode = memoDecode;
+
+/**
+ * `{"nonce": n, "steps": [...]}` to an `oath1:` memo; throws on a step the log cannot describe.
+ * @param {string} steps_json
+ * @returns {string}
+ */
+function memoEncode(steps_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(steps_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.memoEncode(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+exports.memoEncode = memoEncode;
+
+/**
+ * @param {Uint8Array | number[]} state
  * @param {number} seat
  * @returns {number}
  */
@@ -181,6 +281,74 @@ function phase(state) {
     return ret;
 }
 exports.phase = phase;
+
+/**
+ * Applies every step of a memo, all or none, as the transaction did.
+ * @param {Uint8Array | number[]} state
+ * @param {string} memo
+ * @param {bigint} now
+ * @param {Uint8Array | number[]} seed
+ * @returns {Uint8Array}
+ */
+function replayApply(state, memo, now, seed) {
+    const val4 = BigInt.asIntN(64, now);
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArray8ToWasm0(state, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(memo, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArray8ToWasm0(seed, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.replayApply(ptr0, len0, ptr1, len1, val4, ptr2, len2);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v5 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v5;
+}
+exports.replayApply = replayApply;
+
+/**
+ * Applies step `index` of a memo. `state` is empty before the match exists; `seed` is empty or 32 bytes.
+ * @param {Uint8Array | number[]} state
+ * @param {string} memo
+ * @param {number} index
+ * @param {bigint} now
+ * @param {Uint8Array | number[]} seed
+ * @returns {ReplayStep}
+ */
+function replayStep(state, memo, index, now, seed) {
+    const val4 = +index;
+    const val5 = BigInt.asIntN(64, now);
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArray8ToWasm0(state, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(memo, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArray8ToWasm0(seed, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.replayStep(ptr0, len0, ptr1, len1, val4, val5, ptr2, len2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ReplayStep.__wrap(ret[0]);
+}
+exports.replayStep = replayStep;
 
 /**
  * @param {Uint8Array | number[]} state
@@ -422,6 +590,9 @@ function __wbg_get_imports() {
             const ret = Error(getStringFromWasm0(arg0, arg1));
             return ret;
         },
+        __wbg___wbindgen_throw_4c88d8bf264fd984: function(arg0, arg1) {
+            throw new Error(getStringFromWasm0(arg0, arg1));
+        },
         __wbindgen_init_externref_table: function() {
             const table = wasm.__wbindgen_externrefs;
             table.set(0, undefined);
@@ -436,6 +607,10 @@ function __wbg_get_imports() {
         "./oathlands_bg.js": import0,
     };
 }
+
+const ReplayStepFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_replaystep_free(ptr, 1));
 
 function getArrayU8FromWasm0(ptr, len) {
     ptr = ptr >>> 0;

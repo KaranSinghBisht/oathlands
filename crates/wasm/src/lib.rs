@@ -7,7 +7,9 @@ use wasm_bindgen::prelude::*;
 pub mod actions;
 pub mod agent;
 pub mod events;
+pub mod memo;
 pub mod orders;
+pub mod replay;
 pub mod sim;
 pub mod text;
 pub mod world;
@@ -124,4 +126,55 @@ pub fn sim_apply(state: &[u8], seat: u8, order_json: &str, now: i64) -> Result<V
 #[wasm_bindgen(js_name = simAdvance)]
 pub fn sim_advance(state: &[u8], now: i64) -> Result<Vec<u8>, JsError> {
     throw(sim::sim_advance(state, now))
+}
+
+#[wasm_bindgen(js_name = eventSeq)]
+pub fn event_seq(state: &[u8]) -> u32 {
+    decode(state).map_or(0, |s| s.header.event_seq)
+}
+
+/// `{"nonce": n, "steps": [...]}` to an `oath1:` memo; throws on a step the log cannot describe.
+#[wasm_bindgen(js_name = memoEncode)]
+pub fn memo_encode(steps_json: &str) -> Result<String, JsError> {
+    memo::encode_json(steps_json).map_err(|message| JsError::new(&message))
+}
+
+/// An `oath1:` memo to `{"nonce": n, "steps": [...]}`, or `{"error": "…"}`.
+#[wasm_bindgen(js_name = memoDecode)]
+pub fn memo_decode(memo: &str) -> String {
+    memo::decode_json(memo)
+}
+
+/// The state after one replayed step, and the sequence number of the event the program published for it.
+#[wasm_bindgen]
+pub struct ReplayStep {
+    state: Vec<u8>,
+    seq: u32,
+}
+
+#[wasm_bindgen]
+impl ReplayStep {
+    #[wasm_bindgen(getter)]
+    pub fn state(&self) -> Vec<u8> {
+        self.state.clone()
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn seq(&self) -> u32 {
+        self.seq
+    }
+}
+
+/// Applies step `index` of a memo. `state` is empty before the match exists; `seed` is empty or 32 bytes.
+#[wasm_bindgen(js_name = replayStep)]
+pub fn replay_step(state: &[u8], memo: &str, index: u32, now: i64, seed: &[u8]) -> Result<ReplayStep, JsError> {
+    replay::replay_step(state, memo, index as usize, now, seed)
+        .map(|(state, seq)| ReplayStep { state, seq })
+        .map_err(|message| JsError::new(&message))
+}
+
+/// Applies every step of a memo, all or none, as the transaction did.
+#[wasm_bindgen(js_name = replayApply)]
+pub fn replay_apply(state: &[u8], memo: &str, now: i64, seed: &[u8]) -> Result<Vec<u8>, JsError> {
+    throw(replay::replay_apply(state, memo, now, seed))
 }

@@ -94,7 +94,7 @@ pub fn parse(text: &str) -> Result<Order, String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     pub fn every_order() -> Vec<Order> {
