@@ -25,7 +25,8 @@ async function runCrank(match: Match, initial: Snapshot, deadline: number): Prom
   let current = initial;
   try {
     const { state } = current;
-    if (wasm.phase(state) === Phase.Lobby && wasm.canStart(state, secondsNow())) {
+    // Waits for every agent's realm pick, or 90 s after the last join, though the program would start sooner.
+    if (wasm.phase(state) === Phase.Lobby && wasm.lobbyReady(state, secondsNow())) {
       const receipt = await send([ix.start(match), logMemo("start", 0, [step.start()])], 35_000, deadline);
       current = await readMatch(match, deadline, receipt.slot) ?? current;
     }

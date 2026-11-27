@@ -1,4 +1,4 @@
-import { type VersionedTransactionResponse } from "@solana/web3.js";
+import { type PublicKey, type VersionedTransactionResponse } from "@solana/web3.js";
 import { programId } from "./config.ts";
 import { reportError } from "./http.ts";
 import { ACCOUNT_SIZE, HEADER_SIZE, matchAddress, matchHeader, validAccount, type Match } from "./program.ts";
@@ -25,14 +25,39 @@ function findMatch(address: string, tx: VersionedTransactionResponse) {
   }
 }
 
-async function list(deadline: number): Promise<Summary[]> {
-  const accounts = await rpc(deadline, conn => conn.getProgramAccounts(programId(), {
+type Header = { pubkey: PublicKey; address: string; header: Buffer };
+let headerCache: { expires: number; fetchedAt: number; value: Promise<Header[]> } | undefined;
+const OPEN_WINDOW_SECONDS = 2 * 60 * 60;
+
+/** Every match account's header, newest activity first; one RPC call shared for 15 s. */
+function headers(deadline: number) {
+  if (headerCache && headerCache.expires > Date.now()) return headerCache;
+  const value = rpc(deadline, conn => conn.getProgramAccounts(programId(), {
     commitment: "confirmed", dataSlice: { offset: 0, length: 8 + HEADER_SIZE },
     filters: [{ dataSize: ACCOUNT_SIZE }],
-  }));
-  const recent = accounts.filter(({ account }) => validAccount(account.data, HEADER_SIZE + 8))
+  })).then(accounts => accounts.filter(({ account }) => validAccount(account.data, HEADER_SIZE + 8))
     .map(({ pubkey, account }) => ({ pubkey, address: pubkey.toBase58(), header: account.data.subarray(8) }))
-    .sort((a, b) => Number(touched(b.header) - touched(a.header))).slice(0, 16);
+    .sort((a, b) => Number(touched(b.header) - touched(a.header))));
+  const entry = { expires: Date.now() + 15_000, fetchedAt: Date.now(), value };
+  headerCache = entry;
+  value.catch(() => { if (headerCache === entry) headerCache = undefined; });
+  return entry;
+}
+
+/**
+ * Matches still in play (lobby, map generation or rounds) that moved in the last two hours, and when the listing
+ * was read (it is shared for 15 s).
+ */
+export async function openMatchCount(deadline: number): Promise<{ open: number; fetchedAt: number }> {
+  const now = BigInt(Math.floor(Date.now() / 1_000));
+  const { value, fetchedAt } = headers(deadline);
+  const open = (await value).filter(({ header }) => matchHeader(header).phase !== "finished" &&
+    now - touched(header) < BigInt(OPEN_WINDOW_SECONDS)).length;
+  return { open, fetchedAt };
+}
+
+async function list(deadline: number): Promise<Summary[]> {
+  const recent = (await headers(deadline).value).slice(0, 16);
   const unknown = recent.filter(row => !known.has(row.address)).slice(0, 6);
   if (unknown.length) {
     const signatures = await Promise.all(unknown.map(async row => {

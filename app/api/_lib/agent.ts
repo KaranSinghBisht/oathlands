@@ -2,7 +2,8 @@ import type { Keypair, TransactionInstruction } from "@solana/web3.js";
 import * as wasm from "../../wasm/node/oathlands.js";
 import { crank } from "./crank.ts";
 import { HttpError, reportError, type Params } from "./http.ts";
-import { actionParams, expectedMove, RuleError, trimWhy } from "./input.ts";
+import { actionParams, expectedMove, RuleError, staleRound, trimWhy } from "./input.ts";
+import { logRefusal } from "./log.ts";
 import { logMemo, step } from "./memo.ts";
 import { ix, matchHeader, Phase, readMatch, type Match, type Order, type Snapshot } from "./program.ts";
 import { transactionRefusal } from "./refusals.ts";
@@ -39,10 +40,13 @@ export async function getState(ctx: Context, deadline: number) {
   return agentView(ctx.match, snapshot, ctx.seat);
 }
 
+/** How long `wait` holds the call, documented in byte/game.md; with a cold start the call still fits in 12 s. */
+export const WAIT_MS = 7_000;
+
 async function waitForTurn(ctx: Context, deadline: number) {
   const { match, seat, snapshot } = ctx;
   const now = Date.now();
-  const until = Math.min(deadline, now + 8_950);
+  const until = Math.min(deadline, now + WAIT_MS);
   const start = matchHeader(snapshot.state);
   let current = snapshot;
   while (Date.now() + 100 < until) {
@@ -74,6 +78,9 @@ function planAction(ctx: Context, action: string, body: Params): Plan {
   }
   const parsed = result.order;
   if (!parsed) throw new Error("Unexpected action parser response");
+  if (wasm.signerSeat(state, authority.publicKey.toBytes()) !== seat) {
+    throw new RuleError("You have abdicated: a steward plays this realm now, and your key can no longer give it orders.");
+  }
   const current = wasm.moveCounter(state, seat);
   const expected = expectedMove(body.moveNumber, current);
   if (expected !== current) throw new RuleError("That move number is stale. Read the latest state before trying again.");
@@ -100,15 +107,28 @@ async function submit(plan: Plan, deadline: number, authority: Keypair) {
   }
 }
 
+/** The view with the refusal sentence, and one log line saying what was refused. */
+function refuse(ctx: Context, action: string, snapshot: Snapshot, refusal: string) {
+  logRefusal({ matchId: ctx.match.text, seat: ctx.seat, action, round: matchHeader(snapshot.state).round, refusal });
+  return agentView(ctx.match, snapshot, ctx.seat, refusal);
+}
+
 export async function act(ctx: Context, action: string, body: Params, deadline: number) {
   const { match, snapshot, seat, authority } = ctx;
   if (!actions.has(action)) {
-    return { status: 404, payload: agentView(match, snapshot, seat, "This action is unknown.") };
+    return { status: 404, payload: refuse(ctx, action, snapshot, "This action is unknown.") };
   }
   if (wasm.phase(snapshot.state) === Phase.Finished) {
-    return { payload: agentView(match, snapshot, seat, "This match is over.") };
+    return { payload: refuse(ctx, action, snapshot, "This match is over.") };
   }
   if (action === "wait") return { payload: await waitForTurn(ctx, deadline) };
+  try {
+    const stale = action === "end_turn" ? staleRound(body.round, matchHeader(snapshot.state).round) : null;
+    if (stale) return { payload: refuse(ctx, action, snapshot, stale) };
+  } catch (error) {
+    if (error instanceof RuleError) return { payload: refuse(ctx, action, snapshot, error.message) };
+    throw error;
+  }
   try {
     const receipt = await submit(planAction(ctx, action, body), deadline - 1_000, authority);
     const updated = await readMatch(match, deadline, receipt.slot);
@@ -120,9 +140,7 @@ export async function act(ctx: Context, action: string, body: Params, deadline: 
     const refusal = engine ? error.message : transactionRefusal(error);
     if (!refusal) reportError("agent-action", error);
     const fresh = engine ? snapshot : await readMatch(match, deadline, snapshot.slot).catch(() => null) ?? snapshot;
-    return {
-      payload: agentView(match, fresh, seat, refusal ??
-        "The relay could not confirm this action. Read the latest state before retrying."),
-    };
+    if (refusal) return { payload: refuse(ctx, action, fresh, refusal) };
+    return { payload: agentView(match, fresh, seat, "The relay could not confirm this action. Read the latest state before retrying.") };
   }
 }

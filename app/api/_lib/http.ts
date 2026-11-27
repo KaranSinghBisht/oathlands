@@ -8,6 +8,7 @@ export type Request = IncomingMessage & {
 
 const BODY_CAP = 16 * 1024;
 const RESPONSE_CAP = 64_000;
+export const DEADLINE_MS = 9_000;
 
 export class HttpError extends Error {
   readonly status: number;
@@ -58,7 +59,8 @@ export function handler(method: "GET" | "POST", route: Route, publicRead = false
     }
     if (publicRead) res.setHeader("Access-Control-Allow-Origin", "*");
     try {
-      const result = await route(req, Date.now() + 10_500);
+      // Byte gives a call 12 s; this leaves room for a cold start before the handler runs.
+      const result = await route(req, Date.now() + DEADLINE_MS);
       const status = result.status ?? 200;
       respond(res, status, result.payload, { cache: status === 200 ? result.cache : undefined, cap: result.cap });
     } catch (error) {
@@ -113,16 +115,26 @@ export async function body(req: Request): Promise<Params> {
     req.resume();
     throw new HttpError(413, "The JSON request body exceeds 16 KB.");
   }
-  const raw = await readRawBody(req);
-  if (!raw.length) return {};
-  if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") {
-    throw new HttpError(415, "Send a JSON request body.");
-  }
+  return parseBody(await readRawBody(req));
+}
+
+/** Any non-empty body is read as JSON whatever its Content-Type, since not every agent runner sets one. */
+export function parseBody(raw: Buffer): Params {
+  let text: string;
   try {
-    const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw));
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
-    return parsed as Params;
+    text = new TextDecoder("utf-8", { fatal: true }).decode(raw).trim();
   } catch {
-    throw new HttpError(400, "The request body must be a valid JSON object.");
+    throw new HttpError(400, "The request body must be UTF-8 text holding a JSON object.");
   }
+  if (!text || text === "null") return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new HttpError(400, "The request body is not valid JSON; send a JSON object such as {\"army\": \"0\"}.");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new HttpError(400, "The request body must be a JSON object, not a list or a single value.");
+  }
+  return parsed as Params;
 }

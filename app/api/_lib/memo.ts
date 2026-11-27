@@ -9,7 +9,7 @@ const memoV1 = new PublicKey("Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo");
 
 type Empty = Record<string, never>;
 export type LogStep =
-  | { create: { cfg: Lobby; creator: string } }
+  | { create: { cfg: Lobby; creator: string; rulesVersion: number } }
   | { join: { authority: string; callsign: string } }
   | { pick: { seat: number; realm: number } }
   | { start: Empty }
@@ -20,7 +20,9 @@ export type LogStep =
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
 
 export const step = {
-  create: (cfg: Lobby, creator: PublicKey): LogStep => ({ create: { cfg, creator: hex(creator.toBytes()) } }),
+  /** Records the rules this relay's engine plays, so a replay under later rules can say it cannot rebuild the match. */
+  create: (cfg: Lobby, creator: PublicKey): LogStep =>
+    ({ create: { cfg, creator: hex(creator.toBytes()), rulesVersion: wasm.rulesVersion() } }),
   join: (authority: PublicKey, callsign: string): LogStep => ({ join: { authority: hex(authority.toBytes()), callsign } }),
   pick: (seat: number, realm: number): LogStep => ({ pick: { seat, realm } }),
   start: (): LogStep => ({ start: {} }),

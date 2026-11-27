@@ -29,6 +29,13 @@ export type ReplayLog = {
   /** Successful transactions without a log memo: older relay versions, or someone else's instruction. */
   unlogged: number;
   failed: number;
+  /** The rules version the match was created under (1 for logs from before versions were recorded); null when the
+   * log does not start with the match's creation. */
+  rulesVersion: number | null;
+  /** The rules version this relay replays with. */
+  engineRulesVersion: number;
+  /** A plain sentence when the log cannot be replayed with these rules; null otherwise. */
+  notice: string | null;
 };
 type Row = ConfirmedSignatureInfo & { transactionIndex?: number };
 type Cached = { expires: number; value: Promise<{ log: ReplayLog; cache: string }> };
@@ -104,6 +111,13 @@ function accountSeed(snapshot: Snapshot | null): string | null {
   return seed && seed.some(byte => byte !== 0) ? seed.toString("hex") : null;
 }
 
+/** The log's rules version and, when this engine cannot replay it, the sentence that says so. */
+export function rulesOf(entries: LogEntry[]): { rulesVersion: number | null; notice: string | null } {
+  const version = entries.length ? wasm.memoRulesVersion(entries[0].memo) : 0;
+  if (!version) return { rulesVersion: null, notice: null };
+  return { rulesVersion: version, notice: version === wasm.rulesVersion() ? null : wasm.outdatedRules(version) };
+}
+
 export function stateHash(state: Uint8Array) {
   return createHash("sha256").update(state).digest("hex");
 }
@@ -136,9 +150,10 @@ async function load(match: Match, deadline: number) {
   const log: ReplayLog = {
     matchId: match.text, programId: programId().toBase58(), finished, account: snapshot ? "open" : "closed",
     stateHash: snapshot ? stateHash(snapshot.state) : null, seed, entries, unlogged, failed,
+    ...rulesOf(entries), engineRulesVersion: wasm.rulesVersion(),
   };
   if (!finished) return { log, cache: LIVE };
-  if (!snapshot || !entries.length) return { log, cache: "public, max-age=3600, s-maxage=86400" };
+  if (!snapshot || !entries.length || log.notice) return { log, cache: "public, max-age=3600, s-maxage=86400" };
   // A finished account whose log does not reproduce it may be ahead of the signature index; retry soon.
   const replayed = replayEntries(entries, seed);
   const verified = replayed !== null && stateHash(replayed) === log.stateHash;

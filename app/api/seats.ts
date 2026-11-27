@@ -4,6 +4,7 @@ import { feePayer, relaySecret } from "./_lib/config.ts";
 import { body, handler } from "./_lib/http.ts";
 import { cleanCallsign, lobbyOptions, RuleError } from "./_lib/input.ts";
 import { decodeMatchId, issueKey, newMatchId } from "./_lib/keys.ts";
+import { checkCreateLimits, noteCreated } from "./_lib/limits.ts";
 import { rememberMatch } from "./_lib/matches.ts";
 import { logMemo, step } from "./_lib/memo.ts";
 import { ix, matchAddress, readMatch } from "./_lib/program.ts";
@@ -25,6 +26,7 @@ export default handler("POST", async (req, deadline) => {
     let instructions = [join, logMemo("seat", 0, [joined])];
     if (creating) {
       const cfg = lobbyOptions(params);
+      await checkCreateLimits(req, "seats", deadline);
       instructions = [ix.create(match, cfg), join, logMemo("seat", 0, [step.create(cfg, feePayer().publicKey), joined])];
     }
     if (!creating && !await readMatch(match, deadline)) {
@@ -32,6 +34,7 @@ export default handler("POST", async (req, deadline) => {
     }
     let slot: number | undefined;
     try {
+      if (creating) noteCreated();
       slot = (await send(instructions, creating ? 70_000 : 30_000, deadline - 1_500, authority)).slot;
     } catch (error) {
       const refusal = transactionRefusal(error);

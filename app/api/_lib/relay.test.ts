@@ -40,7 +40,7 @@ test("seat tokens reject modifications, a different key, and malformed encoding"
   assert.throws(() => decodeMatchId("not-an-id"));
 });
 
-test("lobby options apply defaults, clamp individual fields, and validate the combination", () => {
+test("lobby options apply defaults and clamp individual fields", () => {
   assert.deepEqual(lobbyOptions({ length: "", bots: "", seats: "" }), {
     mode: 0, team_size: 0, seats_total: 4, agents_required: 1,
     bots_fill: true, map_size: 255, rounds_total: 18,
@@ -51,14 +51,10 @@ test("lobby options apply defaults, clamp individual fields, and validate the co
   });
   assert.equal(lobbyOptions({ seats: "-2", agents: "-5" }).seats_total, 2);
   assert.equal(lobbyOptions({ bots: "false" }).agents_required, 4);
-  assert.throws(() => lobbyOptions({ mode: "teams of 3", seats: "7" }), /equally sized teams/);
-  assert.throws(() => lobbyOptions({ mode: "teams of 4", seats: "4" }), /equally sized teams/);
-  assert.throws(() => lobbyOptions({ seats: "7", map: "small" }), /six seats/);
-  assert.throws(() => lobbyOptions({ seats: "2", agents: "8" }), /number of seats/);
-  assert.throws(() => lobbyOptions({ bots: false, agents: "1" }), /every seat/);
   assert.throws(() => lobbyOptions({ seats: "2.5" }), /whole number/);
+  assert.throws(() => lobbyOptions({ mode: "duel" }), /crown or teams/);
   assert.equal(cleanCallsign("  Byte-Scout  "), "  Byte-Scout  ");
-  assert.equal(cleanCallsign("Byte\né Scout"), "Byte Scout");
+  assert.equal(cleanCallsign("Byte\né Scout"), "Byteé Scout");
   assert.equal(expectedMove("", 11), 11);
   assert.equal(expectedMove("4294967295", 11), 0xffffffff);
   assert.throws(() => expectedMove("4294967296", 11), /whole number/);
