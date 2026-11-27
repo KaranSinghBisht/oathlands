@@ -17,6 +17,9 @@ Updated Fri Nov 27, about 3:45 PM IST. Per-track detail is in `progress/<track>.
 Hosted checks: a scripted HTTP agent finished 12-round matches before and after the upgrade (60 calls, p95 about
 3.0 s, slowest 5.0–5.2 s, largest response 4.6 KB).
 
+**Audit fixes, rules version 2 (Fri Nov 27 evening):** committed locally, not deployed; the devnet program still has
+the old rules. Upgrade the program before redeploying the relay. Details and deploy order: `progress/fixes.md`.
+
 ## Environment
 - Program upgrade authority and deploy wallet: `~/.config/solana/sunhoard-admin.json` (6.05 devnet SOL). Pass it as `ANCHOR_WALLET` to `scripts/deploy-devnet.sh`.
 - Program keypair backup: `~/.config/solana/oathlands-program-keypair.json`.

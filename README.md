@@ -361,17 +361,17 @@ settings and allows framing by `app.bytearena.fun`.
 
 ## 8. Tests and verification
 
-Last recorded results, from the progress files (Fri Nov 27, 2026).
+Last recorded results (Fri Nov 27, 2026, after the audit fixes in `progress/fixes.md`).
 
 | What | Command | Result |
 |---|---|---|
-| Rules | `cargo test -p engine --release` | 28 passed. The soak suite plays 128 matches over all map sizes, seat and team layouts and lengths, checks over 50,000 order attempts against `check`, and checks the state bytes after every refused order |
+| Rules | `cargo test -p engine --release` | 38 passed (10 regression tests for the audit fixes). The soak suite plays 128 matches over all map sizes, seat and team layouts and lengths, checks over 50,000 order attempts against `check`, and checks the state bytes after every refused order |
 | Engine on every target | `cargo build` for SBF and `wasm32-unknown-unknown`; clippy `-D warnings` | Passed |
 | Bots and strings | `cargo test -p strings -p bots --release` | 7 passed: bot orders legal in sequence over 12 seeds × 2–8 seats × all lengths, Banners matches finish, turns are deterministic |
-| Views | `cargo test -p wasm --release` | 24 passed: frozen field sets, fog properties over 6 seeds × 8 seats, every listed move passes `check`, previews match the engine, 20,000 fuzzed inputs never panic; replay memos round-trip, 20,000 fuzzed memos never panic, logged 4- and 8-seat matches replay to identical bytes |
-| Program | `programs/realms/tests-svm/run.sh` | 5 passed, 1 ignored (an engine regression since fixed; the suite now has 6 tests). Lobby to victory, rent returned to the creator, rollback, signer and account checks, account bytes equal to native rule execution, compute on Large maps |
-| Relay unit tests | `npm --prefix app run test:relay` | 12 passed, including memo parsing, block order, worst-case transaction sizes with the memo |
-| Devnet replay | `node scripts/check-chain-replay.mjs --seats 4` and `--seats 8` | Each plays 12 rounds through a local relay, then replays the log: final state byte-identical to the account, every published event and reason equal, round-start times equal |
+| Views | `cargo test -p wasm --release` | 33 passed: frozen field sets, fog properties over 6 seeds × 8 seats, every listed move passes `check`, previews match the engine, 20,000 fuzzed inputs never panic; replay memos round-trip, 20,000 fuzzed memos never panic, logged 4- and 8-seat matches replay to identical bytes, a log under earlier rules is refused plainly |
+| Program | `programs/realms/tests-svm/run.sh` | 8 passed. Lobby to victory with a creator-signed bot turn every round, rent returned to the creator, rollback, signer and account checks, steward roles (live agent seat and non-creator refused, abdicated seat stewarded and its old key refused), the generation close delay, account bytes equal to native rule execution, compute on Large maps |
+| Relay unit tests | `npm --prefix app test` | 22 passed, including memo parsing, block order, worst-case transaction sizes with the memo, lobby clamping, tolerant parameters and bodies, the stale `end_turn` guard, the 90 s lobby wait, the fee-payer limits, refusal logging and rules versions |
+| Devnet replay | `node scripts/check-chain-replay.mjs --seats 4` and `--seats 8` | Each plays 12 rounds through a local relay, then replays the log: final state byte-identical to the account, every published event and reason equal, round-start times equal. Run before the rules-version-2 fixes; to be re-run after the program upgrade |
 | Types and build | `npm --prefix app run build` | Passed |
 | Balance and legality at scale | `sim --balance --matches 10000` | 20,000 matches, 0 rejected bot orders, 0 panics with overflow checks on, 0 stuck matches. all 7 balance gates pass over both runs (§6) |
 | Devnet, agent | `scripts/play-devnet.mjs` | 12 rounds over HTTP; an invalid move and a replay left the move number and stock unchanged |
