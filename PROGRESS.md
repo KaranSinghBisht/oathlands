@@ -34,7 +34,7 @@ the old rules. Upgrade the program before redeploying the relay. Details and dep
   pass except the known 24-byte callsign cut.
 - **Byte:** runs 3 and 4 ended after 3–4 calls with Byte's own "LLM error: 402 Upstream provider error (OpenRouter)
   in_flight_budget_exhausted"; in run 4 the silent seat went to a steward and the match finished. No Byte run has yet
-  used the advisers' plan. Public listing requested 10:30 PM (review pending); the note reports the 402.
+  used the advisers' plan. Public listing requested 10:15 PM (review pending); the note reports the 402.
 - **Hackathon timing:** kickoff was Fri 8:30 PM; the first commit is 12:09 PM. The form answer is "built before and
   added features". Added after kickoff: advisers' plan, lobby fill, `seating`, silent-seat steward, join errors.
 
