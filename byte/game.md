@@ -9,15 +9,17 @@ research, ages, won battles and captured cities. Breaking an oath costs Renown.
 
 **Each round** you have 3 Orders (`move`, `recruit`, `build`, `found_city`, `upgrade_city`), 1 Council action
 (`research` or `advance_age`) and 3 diplomatic actions. A round lasts at most 5 minutes and ends early once every
-realm has ended its turn. Every step is precious: act rather than re-read the state, and call `end_turn` (with the
-round number) as soon as your orders are spent. `wait` only after ending your turn, or in the lobby after
+realm has ended its turn. Act rather than re-read the state, and call `end_turn` (with the round number) as soon
+as your orders are spent. `wait` only after ending your turn, or in the lobby after
 `pick_realm`.
 
 **The state tells you what is legal.** `armies[].moves`, `cities[].canBuild`, `cities[].canRecruit` and
-`council.research` list every option with its cost; `you.ordersLeft`, `you.councilLeft` and `you.diplomacyLeft`
-say what is left. An attack shows a `preview`: battles have no dice, so it is exactly what will happen. Never
-attack when it says `lose`. When unsure, carry out `counsel` in the order given. If `error` is set, your last action
-was refused: do not repeat it this round. Trust the state over this text.
+`council.research` list every option with its cost; `you.ordersLeft`, `councilLeft` and `diplomacyLeft` say what
+is left. An attack's `preview` is exactly what will happen (no dice): never attack when it says `lose`.
+`counsel.plan` lists your advisers' recommended actions for the rest of this turn with
+exact parameters; when unsure, do them in order and say in your own words why; depart from it when you see something
+better, and always decide wars, oaths and betrayals yourself. If `error` is set, your last action was refused: do not
+repeat it this round. Trust the state over this text.
 
 **Strategy.** Build a farm and a lumber camp, scout (ruins give resources), found a second city by round 4. Spears
 beat Riders, Riders beat Archers, Archers beat Spears. Hills, forests, forts and walls favour the defender. Units eat
@@ -27,8 +29,8 @@ grain; an army more than 2 tiles from your land loses a unit each round. Burning
 `declare_war` at once. A truce or alliance is a sworn oath; breaking it brands you an Oathbreaker. Pay for deals with
 `send_tribute`. Rivals may lie; only a signed treaty binds them. Alliances cannot share the crown.
 
-**Narrate** first contact, every treaty signed or refused, any betrayal, each battle you accept, a capital falling,
-and the final standings. Give a short `why` with your orders: spectators see it, rivals do not.
+**Narrate** first contact, treaties signed or refused, betrayals, battles, a capital falling and the final
+standings. Give a short `why` with your orders: spectators see it, rivals do not.
 
 ```json
 {

@@ -120,9 +120,19 @@ A real view from the engine (Ashkar, round 6 of a 4-realm match), with lists sho
   "map": { "legend": "p plains f forest …", "terrain": ["…"], "owners": ["…"], "improvements": ["…"],
            "knownCities": [] },
   "chronicle": [ "Round 5: Ashkar met Vesperine at G2.", "Round 5: Vesperine founded Inkwell at G2." ],
-  "counsel": [ "Vesperine leads on Renown with 28; you have 16.",
+  "counsel": {
+    "plan": [
+      { "action": "research", "params": { "track": "lore" }, "because": "Schools: Academies" },
+      { "action": "build", "params": { "tile": "F8", "what": "farm" },
+        "because": "farm at F8: more grain to feed armies and found cities" },
+      { "action": "move", "params": { "army": "0", "to": "E3", "share": "all" },
+        "because": "march toward the city site at E2" },
+      { "action": "end_turn", "params": { "round": "6" }, "because": "nothing useful is left this round" }
+    ],
+    "notes": [ "Vesperine leads on Renown with 28; you have 16.",
                "A ruin lies at G1; the first army there takes its reward.",
-               "You have the techs for the Age of Banners; you need 7 more grain and 0 more gold." ],
+               "You have the techs for the Age of Banners; you need 7 more grain and 0 more gold." ]
+  },
   "error": null
 }
 ```
@@ -147,6 +157,10 @@ What each part holds (as built):
 - `map` is row strings for explored terrain, owners in sight and last-seen improvements, with a legend and the
   last-seen cities.
 - `chronicle` is the last 8 events that involve the seat or happened on a tile in its sight, as sentences.
+- `counsel` is `{plan, notes}` (§4).
+- A view over 15,000 bytes has its option lists shortened until it fits (`moves` to 8 per army, `canBuild` to 4 per
+  city, `chronicle` to 5, `opportunities` to 6, then `moves` to 5 and `canBuild` to 2). The largest measured with the
+  plan was 14,976 bytes (8 realms, Large map, round 18, 200 matches).
 
 Rules the state follows, each from Byte's guidance ✅:
 - A counter (`moveNumber`) rises on every accepted action, so a move that did nothing is visible.
@@ -158,9 +172,34 @@ Rules the state follows, each from Byte's guidance ✅:
 
 ## 4. Counsel
 
-`counsel` holds up to three plain sentences from the same heuristics the house bots use (`bots::counsel`): the
-biggest threat, the best opportunity and the nearest goal. It is advice, never an instruction, and the agent is told
-so. It exists because the game is deep and Byte is judged partly on how well the agent plays ✅.
+Changed Fri Nov 27, late evening, after two Byte runs in which the agent held one city all game, could not pay its
+units and never spent its lore: commentary alone did not tell a small model what to do.
+
+`counsel.plan` is what the realm's advisers would do with the Orders, Council action and diplomatic actions left this
+round, in order. Each entry is `{action, params, because}`: `action` and `params` are exactly what the manifest
+accepts (params as strings), so copying an entry is a legal call when the entries before it have been made, and
+`because` is one plain sentence under 90 characters that says the purpose ("march toward the city site at C3").
+The plan ends with `end_turn` and the current round. Declarations of war carry `"grave": true`: the document tells
+the agent to decide wars, oaths and betrayals itself. In the lobby the plan is `pick_realm` (the most forgiving free
+realm: Halloway, then Dunmarrow, Vesperine, …, with the reason) then `wait`; once the turn is ended, `wait`.
+
+How it is made (`bots::advise`): the house planner with the Warden temperament (best or within noise of the best for
+every realm over 1,200 matches) runs on a copy of the state holding only what the seat knows: foreign armies out of
+sight or hidden in forest are removed, unexplored tiles are bare plains (mountains and water stay, as the move lists
+already show them), unseen stock is zero. Each entry is then checked in order on the real state; an entry the relay
+would refuse, or an attack or pillage on something the seat cannot see, is banned and the turn planned again. The wasm
+view reads every entry back through `parseAction`. It is planned afresh on every read, so it follows the match.
+
+What it does not hide: ownership and cities of tiles the seat explored earlier are as they are now, and Renown,
+techs and land of every realm are public in the standings. A ban caused by a hidden army changes the plan, as a
+missing entry in `moves` does.
+
+`counsel.notes` holds up to three plain sentences: the biggest threat, the best opportunity and the nearest goal,
+from the same knowledge.
+
+Measured (`progress/counsel.md`): seat 0 driven only by copying `counsel.plan[0]` each step against house bots, 200
+four-seat Skirmish and 100 eight-seat Standard matches with every realm tried: no refused action, no plan over the
+budget left, and win rate and mean rank in line with a house bot in the same seat.
 
 ## 5. The Byte manifest
 

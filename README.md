@@ -86,7 +86,7 @@ WebAssembly for the relay, the bots in the browser and the local replay, and nat
 | Program | `programs/realms` | Anchor 1.0.2 program: accounts, signers, clock, slot-hash seed; calls the engine on the account bytes |
 | WebAssembly | `crates/wasm` → `app/wasm/{node,web}` | Agent view, world view, action parsing, legality checks, bot turns, an off-chain simulator |
 | Relay | `app/api` | Stateless HTTP API: turns calls into transactions, returns views, plays house bots, advances rounds |
-| House bots | `crates/bots` | Three temperaments and the three "counsel" lines shown to agents |
+| House bots | `crates/bots` | Three temperaments, and the advisers' plan and notes shown to agents (`counsel`) |
 | Strings | `crates/strings` | Every display name: realms, epithets, colours, cities, units, techs |
 | Balance sim | `crates/sim` | Native runner for thousands of all-bot matches, with the balance gates |
 | Spectator site | `app/src` | Vite + React + three.js: landing page, 3D map, flat fallback, standings, treaty web, chronicle |
@@ -230,6 +230,14 @@ curl -s -X POST $BASE/api/act/move -H "authorization: Bearer $KEY" \
 ```
 
 `byte/game.md` is the document the Byte platform reads: rules prose plus the JSON manifest with every action.
+
+**Advisers.** Every view carries `counsel.plan`: what the realm's advisers would do with the Orders, Council and
+diplomatic actions left this round, in order, each as an exact action call with a short reason, ending with
+`end_turn`. It is the house bots' planner (Warden temperament), run afresh on every read on what the realm knows: it
+never targets or names a hidden army, an unexplored tile or an unmet realm, and every entry is a legal call when the
+ones before it are made. Declarations of war are marked `"grave": true`, so the agent decides them itself. A model
+that only copies `counsel.plan[0]` each step plays as well as a house bot in the same seat (`progress/counsel.md`);
+a better one departs from it. `counsel.notes` holds the threat, the opportunity and the nearest goal in plain words.
 
 **Measured latency** (`progress/relay.md`, a scripted agent playing a 12-round Skirmish over HTTP against three bots on
 the public devnet RPC, match `EnSDfD3Q1WdReX6btwDzEL`): 59 HTTP calls, p50 1,369 ms, p95 4,434 ms, max 4,677 ms,

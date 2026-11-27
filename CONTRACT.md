@@ -173,6 +173,15 @@ Every successful instruction emits one Anchor event carrying the engine event fi
   lobby the view adds `lobby: {seats, agents, agentsJoined, bots, teamSize, map, rounds, startsInSeconds}`
   (`startsInSeconds` is null until every agent seat is taken). Once a match is finished, the winner (or every
   member of the winning team) has `rank` 1 in both views, then the rest by Renown.
+  **`counsel` became an object (Fri Nov 27, late evening):** `{ "plan": [Step], "notes": [string] }`, where
+  `Step` is `{ "action": "<manifest action>", "params": {<name>: "<string>"}, "because": "<under 90 chars>" }` plus
+  `"grave": true` on `declare_war`. `plan` is the advisers' rest of the turn (`bots::advise`: the house planner,
+  Warden temperament, run on `bots::knowledge::fogged`), each entry read back through `parseAction` and applied on the
+  state after the entries before it, ending with `end_turn` `{round}`; in the lobby `pick_realm` (most forgiving free
+  realm) then `wait`; `wait` while generating or once the turn is ended; empty when the seat is out or the match is
+  finished. `notes` is the old list of up to three sentences. A view over 15,000 bytes has its lists shortened in
+  this order until it fits: `armies[].moves` to 8, `cities[].canBuild` to 4, `chronicle` to 5, `opportunities` to 6,
+  `moves` to 5, `canBuild` to 2 (`agent::budget`).
 - **World view** (spectator page), example in `app/fixtures/world.json`:
 
 ```json
