@@ -23,6 +23,14 @@ const REALM_TRACKS: [[i32; 4]; 8] = [
     [0, 1, 0, 1],
 ];
 
+/// The temperament an agent's advisers plan with, by realm. Over 800 four-seat and 400 eight-seat matches the
+/// Warden's plan did best, or within noise of the best, for every realm (`progress/counsel.md`).
+const ADVISER_TEMPERS: [u8; 8] = [WARDEN; 8];
+
+pub fn adviser_temper(realm: u8) -> u8 {
+    ADVISER_TEMPERS.get(usize::from(realm)).copied().unwrap_or(WARDEN)
+}
+
 pub fn track_weight(ctx: &Ctx, track: usize) -> i32 {
     let realm = REALM_TRACKS.get(usize::from(ctx.realm)).map_or(0, |r| r[track]);
     TRACK_WEIGHTS[usize::from(ctx.temper)][track] + realm

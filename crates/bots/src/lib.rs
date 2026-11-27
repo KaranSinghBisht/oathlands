@@ -16,6 +16,7 @@ mod diplomacy;
 mod economy;
 mod fields;
 mod goals;
+pub mod knowledge;
 mod military;
 pub mod names;
 mod oath;
@@ -26,9 +27,19 @@ mod trade;
 pub mod value;
 
 #[cfg(feature = "std")]
+mod advice;
+#[cfg(feature = "std")]
 mod counsel;
 #[cfg(feature = "std")]
+mod reasons;
+#[cfg(feature = "std")]
+mod reasons_diplomacy;
+#[cfg(feature = "std")]
+pub use advice::{advise, Advice};
+#[cfg(feature = "std")]
 pub use counsel::counsel;
+#[cfg(feature = "std")]
+pub use reasons::MAX_REASON;
 
 pub use ctx::{army_power, Ctx};
 pub use diplomacy::leaders;
@@ -68,18 +79,34 @@ pub fn plan_turn(state: &MatchState, seat: u8, now: i64, out: &mut [Order; MAX_O
     planner.finish(out)
 }
 
+/// Plans the seat's turn while refusing the `banned` orders, ending with `Order::EndTurn`.
+#[cfg(feature = "std")]
+pub(crate) fn plan_without(state: &MatchState, seat: u8, now: i64, banned: &[Order]) -> Vec<Order> {
+    let mut planner = Planner::new(state, seat, now);
+    planner.banned.extend_from_slice(banned);
+    if planner.active() {
+        planner.play();
+    }
+    let mut orders = planner.orders;
+    orders.truncate(MAX_ORDERS - 1);
+    orders.push(Order::EndTurn);
+    orders
+}
+
 pub(crate) struct Planner {
     pub sim: Box<MatchState>,
     pub seat: u8,
     pub now: i64,
     pub orders: Vec<Order>,
+    /// Orders the planner must not choose (empty for house bots).
+    pub banned: Vec<Order>,
 }
 
 impl Planner {
     pub fn new(state: &MatchState, seat: u8, now: i64) -> Self {
         let mut sim = engine::boxed_zeroed();
         *sim = *state;
-        Self { sim, seat, now, orders: Vec::with_capacity(MAX_ORDERS) }
+        Self { sim, seat, now, orders: Vec::with_capacity(MAX_ORDERS), banned: Vec::new() }
     }
 
     fn active(&self) -> bool {
@@ -95,7 +122,7 @@ impl Planner {
 
     /// Applies the order to the private copy and keeps it if the engine accepts it.
     pub fn push(&mut self, order: Order) -> bool {
-        if !self.room() || engine::apply(&mut self.sim, self.seat, order, self.now).is_err() {
+        if !self.room() || self.banned.contains(&order) || engine::apply(&mut self.sim, self.seat, order, self.now).is_err() {
             return false;
         }
         self.orders.push(order);
@@ -140,7 +167,7 @@ impl Planner {
             if left == 0 || !self.room() {
                 return;
             }
-            let Some(order) = best_order(&self.sim, self.seat, self.now) else {
+            let Some(order) = best_order(&self.sim, self.seat, self.now, &self.banned) else {
                 return;
             };
             if !self.push(order) {
@@ -172,10 +199,10 @@ pub fn ranked_candidates(state: &MatchState, seat: u8, now: i64) -> Vec<Cand> {
     list
 }
 
-fn best_order(state: &MatchState, seat: u8, now: i64) -> Option<Order> {
+fn best_order(state: &MatchState, seat: u8, now: i64, banned: &[Order]) -> Option<Order> {
     ranked_candidates(state, seat, now)
         .into_iter()
-        .filter(|c| c.score > 0)
+        .filter(|c| c.score > 0 && !banned.contains(&c.order))
         .find(|c| c.checked || check(state, seat, &c.order, now).is_ok())
         .map(|c| c.order)
 }

@@ -1,4 +1,5 @@
-//! Counsel: up to three plain sentences for an agent: the biggest threat, the best opportunity, the nearest goal.
+//! Counsel notes: up to three plain sentences for an agent: the biggest threat, the best opportunity, the
+//! nearest goal. Written from the seat's knowledge only (`knowledge::fogged`).
 use std::string::String;
 use std::vec::Vec;
 
@@ -16,6 +17,8 @@ pub fn counsel(state: &MatchState, seat: u8, out: &mut Vec<String>) {
     if state.header.phase != PLAYING || !state.is_living(seat) {
         return;
     }
+    let fog = crate::knowledge::fogged(state, seat);
+    let state = &*fog;
     let ctx = Ctx::new(state, seat);
     let goals = Goals::new(state, &ctx);
     out.extend(threat(state, &ctx));
@@ -56,17 +59,21 @@ fn threat(state: &MatchState, ctx: &Ctx) -> Option<String> {
             realm_of(state, enemy)
         ));
     }
-    let ranks = crate::leaders(state);
-    let leader = *ranks.first()?;
-    if leader == ctx.seat {
+    standing(state, ctx.seat)
+}
+
+/// Where the seat stands on Renown. It leads only when strictly ahead of every other living realm.
+fn standing(state: &MatchState, seat: u8) -> Option<String> {
+    let mine = engine::renown(state, seat);
+    let rival = crate::leaders(state).into_iter().find(|&s| s != seat)?;
+    let best = engine::renown(state, rival);
+    if mine > best {
         return Some("You lead on Renown; expect rivals to turn on you.".into());
     }
-    Some(format!(
-        "{} leads on Renown with {}; you have {}.",
-        realm_of(state, leader),
-        engine::renown(state, leader),
-        engine::renown(state, ctx.seat)
-    ))
+    if mine == best {
+        return Some(format!("You are level with {} on Renown at {mine}.", realm_of(state, rival)));
+    }
+    Some(format!("{} leads on Renown with {best}; you have {mine}.", realm_of(state, rival)))
 }
 
 fn opportunity(state: &MatchState, ctx: &Ctx, goals: &Goals) -> Option<String> {
@@ -74,7 +81,7 @@ fn opportunity(state: &MatchState, ctx: &Ctx, goals: &Goals) -> Option<String> {
     let mut pillage = None;
     for &army in &ctx.armies {
         let from = state.armies[usize::from(army)].tile;
-        for to in crate::fields::neighbours(state, from) {
+        for to in crate::fields::neighbours(state, from).filter(|&t| ctx.sight.contains(t)) {
             match engine::move_kind(state, army, to) {
                 Ok(MoveKind::Attack) => {
                     let Some(p) = engine::battle_preview(state, army, to) else {
