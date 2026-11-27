@@ -19,6 +19,7 @@ mod goals;
 mod military;
 pub mod names;
 mod oath;
+mod rivals;
 pub mod profile;
 mod sites;
 mod trade;
@@ -31,6 +32,11 @@ pub use counsel::counsel;
 
 pub use ctx::{army_power, Ctx};
 pub use diplomacy::leaders;
+
+/// The seat's view of the realms it has met, for traces.
+pub fn assess(state: &MatchState, seat: u8) -> alloc::string::String {
+    rivals::assess(state, &Ctx::new(state, seat))
+}
 
 /// Room in the order buffer. The last slot is always `EndTurn`.
 pub const MAX_ORDERS: usize = 12;
@@ -191,11 +197,11 @@ pub fn explain(state: &MatchState, seat: u8, now: i64) -> alloc::string::String 
     let ctx = Ctx::new(state, seat);
     let goals = goals::Goals::new(state, &ctx);
     let mut out = alloc::string::String::new();
-    let _ = write!(out, "site {:?} settler {:?} wanted {:?} |", goals.site, goals.settler, goals.wanted);
+    let _ = write!(out, "site {:?} settler {:?} wanted {:?} main {:?} need {} muster {:?} |", goals.site, goals.settler, goals.wanted, goals.main, goals.need, goals.muster);
     for &a in &ctx.armies {
         let army = &state.armies[usize::from(a)];
         let goal = military::goal_name(state, &ctx, &goals, a, army);
-        let _ = write!(out, " a{a}@{} {:?} e{} d{}", army.tile, goal, goals.enemy.from(state, army.tile), goals.defend.from(state, army.tile));
+        let _ = write!(out, " a{a}@{} {:?} {:?} fp{} e{} d{}", army.tile, army.units, goal, goals.field_power(state, &ctx, a), goals.enemy.from(state, army.tile), goals.defend.from(state, army.tile));
     }
     let _ = write!(out, " |");
     for c in ranked_candidates(state, seat, now).iter().take(5) {

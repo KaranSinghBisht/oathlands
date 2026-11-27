@@ -1,0 +1,565 @@
+{
+  "eight": {
+    "conquest": 0.0,
+    "decided_early": 0.0005,
+    "dominion": 0.001,
+    "dominion_reach": [
+      [
+        25,
+        0.0215
+      ],
+      [
+        30,
+        0.0005
+      ],
+      [
+        35,
+        0.0
+      ],
+      [
+        40,
+        0.0
+      ],
+      [
+        45,
+        0.0
+      ]
+    ],
+    "early_elimination": 0.0075,
+    "matches": 2000,
+    "mean_battles": 9.045,
+    "mean_captures": 0.881,
+    "mean_wars": 6.6705,
+    "median_age2": 5.0,
+    "median_age3": 13.0,
+    "median_first_battle": 7.0,
+    "median_first_contact": 2.0,
+    "median_lead_changes": 5.0,
+    "median_second_city": 3.0,
+    "mode": "crown",
+    "panics": 0,
+    "positions": [
+      {
+        "label": "seat 0",
+        "matches": 2000,
+        "mean_age": 2.849,
+        "mean_cities": 2.9535,
+        "mean_renown": 69.103,
+        "mean_techs": 13.496,
+        "mean_tiles": 28.7915,
+        "rate": 0.13,
+        "wins": 260
+      },
+      {
+        "label": "seat 1",
+        "matches": 2000,
+        "mean_age": 2.8475,
+        "mean_cities": 2.953,
+        "mean_renown": 69.1705,
+        "mean_techs": 13.582,
+        "mean_tiles": 28.647,
+        "rate": 0.1245,
+        "wins": 249
+      },
+      {
+        "label": "seat 2",
+        "matches": 2000,
+        "mean_age": 2.878,
+        "mean_cities": 2.9775,
+        "mean_renown": 70.0165,
+        "mean_techs": 13.569,
+        "mean_tiles": 28.89,
+        "rate": 0.1315,
+        "wins": 263
+      },
+      {
+        "label": "seat 3",
+        "matches": 2000,
+        "mean_age": 2.9175,
+        "mean_cities": 3.017,
+        "mean_renown": 71.282,
+        "mean_techs": 13.5785,
+        "mean_tiles": 29.562,
+        "rate": 0.1405,
+        "wins": 281
+      },
+      {
+        "label": "seat 4",
+        "matches": 2000,
+        "mean_age": 2.8675,
+        "mean_cities": 2.989,
+        "mean_renown": 69.558,
+        "mean_techs": 13.567,
+        "mean_tiles": 28.916,
+        "rate": 0.1195,
+        "wins": 239
+      },
+      {
+        "label": "seat 5",
+        "matches": 2000,
+        "mean_age": 2.8555,
+        "mean_cities": 2.963,
+        "mean_renown": 69.483,
+        "mean_techs": 13.508,
+        "mean_tiles": 28.616,
+        "rate": 0.1205,
+        "wins": 241
+      },
+      {
+        "label": "seat 6",
+        "matches": 2000,
+        "mean_age": 2.832,
+        "mean_cities": 2.9625,
+        "mean_renown": 69.0865,
+        "mean_techs": 13.5885,
+        "mean_tiles": 28.6285,
+        "rate": 0.121,
+        "wins": 242
+      },
+      {
+        "label": "seat 7",
+        "matches": 2000,
+        "mean_age": 2.838,
+        "mean_cities": 2.939,
+        "mean_renown": 68.8125,
+        "mean_techs": 13.527,
+        "mean_tiles": 28.338,
+        "rate": 0.1125,
+        "wins": 225
+      }
+    ],
+    "realms": [
+      {
+        "label": "Aurevane",
+        "matches": 2000,
+        "mean_age": 3.2485,
+        "mean_cities": 2.932,
+        "mean_renown": 71.5015,
+        "mean_techs": 13.099,
+        "mean_tiles": 28.279,
+        "rate": 0.164,
+        "wins": 328
+      },
+      {
+        "label": "Dunmarrow",
+        "matches": 2000,
+        "mean_age": 2.7055,
+        "mean_cities": 2.872,
+        "mean_renown": 68.969,
+        "mean_techs": 13.1255,
+        "mean_tiles": 27.7155,
+        "rate": 0.1505,
+        "wins": 301
+      },
+      {
+        "label": "Thistlemere",
+        "matches": 2000,
+        "mean_age": 2.926,
+        "mean_cities": 2.8145,
+        "mean_renown": 70.313,
+        "mean_techs": 13.241,
+        "mean_tiles": 25.797,
+        "rate": 0.13,
+        "wins": 260
+      },
+      {
+        "label": "Ashkar",
+        "matches": 2000,
+        "mean_age": 2.5975,
+        "mean_cities": 3.1625,
+        "mean_renown": 66.7225,
+        "mean_techs": 13.428,
+        "mean_tiles": 28.036,
+        "rate": 0.0945,
+        "wins": 189
+      },
+      {
+        "label": "Vesperine",
+        "matches": 2000,
+        "mean_age": 2.749,
+        "mean_cities": 3.053,
+        "mean_renown": 73.561,
+        "mean_techs": 15.4095,
+        "mean_tiles": 31.7545,
+        "rate": 0.1775,
+        "wins": 355
+      },
+      {
+        "label": "Saltreach",
+        "matches": 2000,
+        "mean_age": 2.709,
+        "mean_cities": 2.936,
+        "mean_renown": 66.744,
+        "mean_techs": 13.46,
+        "mean_tiles": 26.835,
+        "rate": 0.0705,
+        "wins": 141
+      },
+      {
+        "label": "Halloway",
+        "matches": 2000,
+        "mean_age": 3.387,
+        "mean_cities": 2.783,
+        "mean_renown": 71.8055,
+        "mean_techs": 12.9705,
+        "mean_tiles": 30.977,
+        "rate": 0.1205,
+        "wins": 241
+      },
+      {
+        "label": "Morrowveil",
+        "matches": 2000,
+        "mean_age": 2.5625,
+        "mean_cities": 3.2015,
+        "mean_renown": 66.8955,
+        "mean_techs": 13.6825,
+        "mean_tiles": 30.995,
+        "rate": 0.0925,
+        "wins": 185
+      }
+    ],
+    "rejected_orders": 0,
+    "renown": 0.999,
+    "rounds": 18,
+    "seats": 8,
+    "temperaments": [
+      {
+        "label": "warden",
+        "matches": 5336,
+        "mean_age": 3.0890179910044977,
+        "mean_cities": 3.113193403298351,
+        "mean_renown": 74.42035232383807,
+        "mean_techs": 13.659857571214392,
+        "mean_tiles": 31.90592203898051,
+        "rate": 0.1613568215892054,
+        "wins": 861
+      },
+      {
+        "label": "reaver",
+        "matches": 5240,
+        "mean_age": 2.419465648854962,
+        "mean_cities": 2.8776717557251907,
+        "mean_renown": 60.35534351145038,
+        "mean_techs": 13.260114503816794,
+        "mean_tiles": 24.915458015267177,
+        "rate": 0.06603053435114503,
+        "wins": 346
+      },
+      {
+        "label": "chancellor",
+        "matches": 5424,
+        "mean_age": 3.0621312684365782,
+        "mean_cities": 2.9162979351032448,
+        "mean_renown": 73.68270648967551,
+        "mean_techs": 13.72787610619469,
+        "mean_tiles": 29.493178466076696,
+        "rate": 0.14620206489675516,
+        "wins": 793
+      }
+    ],
+    "unfinished": 0,
+    "violations": 0,
+    "watch": {
+      "betrayal_chances": 0.3245,
+      "betrayals_when_chance": 0.029275808936825885,
+      "betrayer_won": 0.11764705882352941,
+      "mean_alliances": 0.09569710269729714,
+      "mean_eliminations": 0.0565,
+      "mean_pillages": 13.6685,
+      "mean_treaties": 5.9765,
+      "mean_wars": 6.6705,
+      "median_alliances": 0.0,
+      "median_battles": 9.0,
+      "median_first_capture": 12.0,
+      "median_first_war": 5.0,
+      "median_length": 18.0,
+      "median_most_alliances": 0.0,
+      "median_truces": 1.0,
+      "median_war_pairs": 2.0,
+      "rival_share": 0.6624819534241416,
+      "rival_share_contenders": 0.6337595542538753,
+      "with_capital_fall": 0.2235,
+      "with_capture": 0.5635,
+      "with_elimination": 0.056,
+      "with_oath_broken": 0.543
+    }
+  },
+  "four": {
+    "conquest": 0.0,
+    "decided_early": 0.4345,
+    "dominion": 0.51,
+    "dominion_reach": [
+      [
+        25,
+        0.829
+      ],
+      [
+        30,
+        0.4345
+      ],
+      [
+        35,
+        0.0665
+      ],
+      [
+        40,
+        0.0105
+      ],
+      [
+        45,
+        0.0005
+      ]
+    ],
+    "early_elimination": 0.002,
+    "matches": 2000,
+    "mean_battles": 3.284,
+    "mean_captures": 0.3315,
+    "mean_wars": 2.6305,
+    "median_age2": 5.0,
+    "median_age3": 12.0,
+    "median_first_battle": 9.0,
+    "median_first_contact": 2.0,
+    "median_lead_changes": 4.0,
+    "median_second_city": 3.0,
+    "mode": "crown",
+    "panics": 0,
+    "positions": [
+      {
+        "label": "seat 0",
+        "matches": 2000,
+        "mean_age": 2.7635,
+        "mean_cities": 3.259,
+        "mean_renown": 67.3005,
+        "mean_techs": 12.5545,
+        "mean_tiles": 31.039,
+        "rate": 0.2905,
+        "wins": 581
+      },
+      {
+        "label": "seat 1",
+        "matches": 2000,
+        "mean_age": 2.8165,
+        "mean_cities": 3.1615,
+        "mean_renown": 67.325,
+        "mean_techs": 12.598,
+        "mean_tiles": 29.9215,
+        "rate": 0.2755,
+        "wins": 551
+      },
+      {
+        "label": "seat 2",
+        "matches": 2000,
+        "mean_age": 2.754,
+        "mean_cities": 3.1605,
+        "mean_renown": 66.4675,
+        "mean_techs": 12.565,
+        "mean_tiles": 29.464,
+        "rate": 0.234,
+        "wins": 468
+      },
+      {
+        "label": "seat 3",
+        "matches": 2000,
+        "mean_age": 2.7095,
+        "mean_cities": 3.0245,
+        "mean_renown": 64.5075,
+        "mean_techs": 12.5195,
+        "mean_tiles": 28.0235,
+        "rate": 0.2,
+        "wins": 400
+      }
+    ],
+    "realms": [
+      {
+        "label": "Aurevane",
+        "matches": 975,
+        "mean_age": 3.091282051282051,
+        "mean_cities": 3.0707692307692307,
+        "mean_renown": 68.59282051282051,
+        "mean_techs": 12.293333333333333,
+        "mean_tiles": 28.535384615384615,
+        "rate": 0.24307692307692308,
+        "wins": 237
+      },
+      {
+        "label": "Dunmarrow",
+        "matches": 1025,
+        "mean_age": 2.598048780487805,
+        "mean_cities": 3.0878048780487806,
+        "mean_renown": 64.85853658536585,
+        "mean_techs": 12.041951219512194,
+        "mean_tiles": 28.901463414634147,
+        "rate": 0.25365853658536586,
+        "wins": 260
+      },
+      {
+        "label": "Thistlemere",
+        "matches": 981,
+        "mean_age": 2.8460754332313964,
+        "mean_cities": 2.9714576962283386,
+        "mean_renown": 66.9704383282365,
+        "mean_techs": 12.283384301732925,
+        "mean_tiles": 26.687054026503567,
+        "rate": 0.22018348623853212,
+        "wins": 216
+      },
+      {
+        "label": "Ashkar",
+        "matches": 1010,
+        "mean_age": 2.602970297029703,
+        "mean_cities": 3.372277227722772,
+        "mean_renown": 65.09603960396039,
+        "mean_techs": 12.542574257425743,
+        "mean_tiles": 28.68910891089109,
+        "rate": 0.21386138613861386,
+        "wins": 216
+      },
+      {
+        "label": "Vesperine",
+        "matches": 1025,
+        "mean_age": 2.6253658536585367,
+        "mean_cities": 3.2653658536585364,
+        "mean_renown": 70.3170731707317,
+        "mean_techs": 14.343414634146342,
+        "mean_tiles": 33.625365853658536,
+        "rate": 0.35317073170731705,
+        "wins": 362
+      },
+      {
+        "label": "Saltreach",
+        "matches": 1031,
+        "mean_age": 2.6391852570320076,
+        "mean_cities": 3.0737148399612026,
+        "mean_renown": 63.87487875848691,
+        "mean_techs": 12.555771096023278,
+        "mean_tiles": 26.468477206595537,
+        "rate": 0.1697381183317168,
+        "wins": 175
+      },
+      {
+        "label": "Halloway",
+        "matches": 995,
+        "mean_age": 3.2110552763819094,
+        "mean_cities": 2.95678391959799,
+        "mean_renown": 68.25628140703517,
+        "mean_techs": 11.872361809045227,
+        "mean_tiles": 31.970854271356785,
+        "rate": 0.2733668341708543,
+        "wins": 272
+      },
+      {
+        "label": "Morrowveil",
+        "matches": 958,
+        "mean_age": 2.4864300626304803,
+        "mean_cities": 3.416492693110647,
+        "mean_renown": 63.207724425887264,
+        "mean_techs": 12.491649269311065,
+        "mean_tiles": 32.07515657620042,
+        "rate": 0.27348643006263046,
+        "wins": 262
+      }
+    ],
+    "rejected_orders": 0,
+    "renown": 0.49,
+    "rounds": 18,
+    "seats": 4,
+    "temperaments": [
+      {
+        "label": "warden",
+        "matches": 2698,
+        "mean_age": 2.8943661971830985,
+        "mean_cities": 3.299851742031134,
+        "mean_renown": 69.13454410674574,
+        "mean_techs": 12.407338769458859,
+        "mean_tiles": 32.50963676797628,
+        "rate": 0.3146775389177168,
+        "wins": 849
+      },
+      {
+        "label": "reaver",
+        "matches": 2577,
+        "mean_age": 2.438882421420256,
+        "mean_cities": 3.1191307722157546,
+        "mean_renown": 59.74388824214203,
+        "mean_techs": 12.521536670547148,
+        "mean_tiles": 26.465657741559955,
+        "rate": 0.17539774932091579,
+        "wins": 452
+      },
+      {
+        "label": "chancellor",
+        "matches": 2725,
+        "mean_age": 2.933211009174312,
+        "mean_cities": 3.0348623853211008,
+        "mean_renown": 69.98752293577982,
+        "mean_techs": 12.745321100917431,
+        "mean_tiles": 29.718532110091743,
+        "rate": 0.2565137614678899,
+        "wins": 699
+      }
+    ],
+    "unfinished": 0,
+    "violations": 0,
+    "watch": {
+      "betrayal_chances": 0.1605,
+      "betrayals_when_chance": 0.028037383177570093,
+      "betrayer_won": 0.35714285714285715,
+      "mean_alliances": 0.043400892749426954,
+      "mean_eliminations": 0.0175,
+      "mean_pillages": 5.01,
+      "mean_treaties": 2.185,
+      "mean_wars": 2.6305,
+      "median_alliances": 0.0,
+      "median_battles": 3.0,
+      "median_first_capture": 12.0,
+      "median_first_war": 7.0,
+      "median_length": 18.0,
+      "median_most_alliances": 0.0,
+      "median_truces": 0.0,
+      "median_war_pairs": 1.0,
+      "rival_share": 0.6027603513174404,
+      "rival_share_contenders": 0.5481666666666667,
+      "with_capital_fall": 0.088,
+      "with_capture": 0.258,
+      "with_elimination": 0.0175,
+      "with_oath_broken": 0.268
+    }
+  },
+  "gates": [
+    {
+      "detail": "8 realms: band 8%–17%; outside: Vesperine 17.8%, Saltreach 7.0%; 4 realms: band 18%–32%; outside: Vesperine 35.3%, Saltreach 17.0%",
+      "name": "Each realm's win rate",
+      "pass": false
+    },
+    {
+      "detail": "8 realms: outside: none; 4 realms: outside: seat 0 29.0%, seat 3 20.0%",
+      "name": "Each seat position within 4 points of even",
+      "pass": false
+    },
+    {
+      "detail": "21.8% over both (8 realms 0.1%, 4 realms 43.5%)",
+      "name": "Decided before the final round 15%–45%",
+      "pass": true
+    },
+    {
+      "detail": "8.0 over both (8 realms 7.0, 4 realms 9.0)",
+      "name": "Median first battle round 5–8",
+      "pass": true
+    },
+    {
+      "detail": "5.0 over both (8 realms 5.0, 4 realms 4.0)",
+      "name": "Median lead changes at least 2",
+      "pass": true
+    },
+    {
+      "detail": "0.47% over both (8 realms 0.75%, 4 realms 0.20%)",
+      "name": "Elimination before round 6 under 5%",
+      "pass": true
+    },
+    {
+      "detail": "0 over both (8 realms 0, 4 realms 0)",
+      "name": "No rule violation, panic or stuck match",
+      "pass": true
+    }
+  ]
+}

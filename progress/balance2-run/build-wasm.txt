@@ -1,0 +1,6 @@
+   Compiling wasm v0.1.0 (/Users/kryptos/Desktop/Projects/hackathons/dev3pack/game/crates/wasm)
+    Finished `release` profile [optimized] target(s) in 1.28s
+built with wasm-bindgen 0.2.130:
+  target/wasm32-unknown-unknown/release/wasm.wasm    694277 bytes
+  app/wasm/node/oathlands_bg.wasm                    634018 bytes
+  app/wasm/web/oathlands_bg.wasm                     634018 bytes

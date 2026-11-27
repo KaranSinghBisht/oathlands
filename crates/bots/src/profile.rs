@@ -29,13 +29,15 @@ pub fn track_weight(ctx: &Ctx, track: usize) -> i32 {
 }
 
 /// Units the realm wants outside its garrisons, ready to strike.
-pub fn field_target(state: &MatchState, ctx: &Ctx) -> u16 {
+/// At war the target grows with `need`, the power the strike needs for the softest enemy city.
+pub fn field_target(state: &MatchState, ctx: &Ctx, need: u32) -> u16 {
     let war = ctx.at_war_with_anyone(state);
     let round = u16::from(ctx.round);
     let base = match ctx.temper {
         REAVER if round >= 3 => 2 * round,
         WARDEN | CHANCELLOR if war => 8,
         WARDEN if round >= 8 => 4,
+        CHANCELLOR if ctx.round + 5 >= ctx.last_round => 10,
         CHANCELLOR if round >= 6 => 4,
         _ => 0,
     };
@@ -44,7 +46,9 @@ pub fn field_target(state: &MatchState, ctx: &Ctx) -> u16 {
         REALM_7 if round >= 5 => 2,
         _ => 0,
     };
-    (base + realm).min(u16::from(ctx.size_cap) * 2)
+    let per_unit = crate::ctx::army_power(state, ctx.seat, [0, 1, 0]).max(1);
+    let siege = if war { (need / per_unit) as u16 + 1 } else { 0 };
+    (base.max(siege) + realm).min(u16::from(ctx.size_cap) * 2)
 }
 
 /// How much the bot values closing on enemy land while at war.

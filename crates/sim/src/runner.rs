@@ -1,10 +1,10 @@
 //! Plays one bot-only match and records what the balance report needs.
-use engine::event::{BATTLE_LOST, BATTLE_WON, CITY_CAPTURED, FIRST_CONTACT, OATH_BROKEN, REALM_ELIMINATED, WAR_DECLARED};
 use engine::victory::RENOWN;
 use engine::*;
 use serde::Serialize;
 
 use crate::cli::Options;
+use crate::tracker::Tracker;
 
 const NOW: i64 = 1_000_000;
 
@@ -23,6 +23,8 @@ pub struct SeatResult {
     pub age2: Option<u8>,
     pub age3: Option<u8>,
     pub eliminated: Option<u8>,
+    /// Rounds of the mid-game (`tracker::MID_GAME`) this realm ended alive and at war with someone.
+    pub war_rounds: u8,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -34,10 +36,28 @@ pub struct MatchResult {
     pub rounds_total: u8,
     pub first_battle: Option<u8>,
     pub first_contact: Option<u8>,
+    pub first_war: Option<u8>,
+    pub first_capture: Option<u8>,
     pub lead_changes: u32,
     pub battles: u32,
     pub captures: u32,
     pub wars: u32,
+    pub pillages: u32,
+    pub eliminations: u32,
+    pub capital_falls: u32,
+    pub oaths_broken: u32,
+    pub treaties: u32,
+    /// Chancellor oath breaks in the last three rounds, and who broke one.
+    pub betrayals: u32,
+    pub betrayer: Option<u8>,
+    /// A Chancellor entered the last three rounds within a capital's Renown of the lead with a sworn partner.
+    pub betrayal_chance: bool,
+    /// Alliances, truces and warring pairs alive at the end of each round.
+    pub alliances: Vec<u8>,
+    pub truces: Vec<u8>,
+    pub war_pairs: Vec<u8>,
+    /// The most alliances one realm held at once.
+    pub most_alliances: u8,
     /// The largest share of land any realm held at the end of each round, in percent.
     pub land_peaks: Vec<u8>,
     pub rejected: u32,
@@ -105,13 +125,20 @@ pub fn run(options: &Options, index: u32) -> MatchResult {
             ..Default::default()
         })
         .collect();
-    let mut tracker = Tracker::default();
+    let telling = options.story == Some(index);
+    let mut tracker = Tracker::telling(telling);
+    if telling {
+        println!("{}", crate::story::opening(&state));
+    }
     for _ in 0..usize::from(state.header.rounds_total) + 2 {
         if state.header.phase != PLAYING {
             break;
         }
         result.rejected += play_round(&mut state, &mut tracker, &mut result, options.trace == Some(index));
         tracker.round_end(&state, &mut result);
+        for line in tracker.story.iter_mut().flat_map(std::mem::take) {
+            println!("{line}");
+        }
         if options.trace == Some(index) {
             crate::trace::round(&state);
             crate::trace::attacks(&state);
@@ -119,76 +146,6 @@ pub fn run(options: &Options, index: u32) -> MatchResult {
     }
     finish(&state, &mut result, tracker.lead_changes);
     result
-}
-
-#[derive(Default)]
-struct Tracker {
-    seq: u32,
-    leader: Option<u8>,
-    lead_changes: u32,
-}
-
-impl Tracker {
-    fn scan(&mut self, state: &MatchState, result: &mut MatchResult) {
-        let latest = state.header.event_seq;
-        let oldest = latest.saturating_sub(CHRONICLE_LEN as u32).max(self.seq);
-        for seq in oldest + 1..=latest {
-            let event = state.chronicle[(seq as usize - 1) % CHRONICLE_LEN];
-            let round = event.round;
-            match event.kind {
-                BATTLE_WON | BATTLE_LOST => {
-                    result.first_battle.get_or_insert(round);
-                    result.battles += 1;
-                }
-                CITY_CAPTURED => result.captures += 1,
-                WAR_DECLARED | OATH_BROKEN => result.wars += 1,
-                FIRST_CONTACT => {
-                    result.first_contact.get_or_insert(round);
-                }
-                REALM_ELIMINATED => {
-                    if let Some(s) = result.seats.get_mut(usize::from(event.seat)) {
-                        s.eliminated.get_or_insert(round);
-                    }
-                }
-                _ => {}
-            }
-        }
-        self.seq = latest;
-    }
-
-    fn round_end(&mut self, state: &MatchState, result: &mut MatchResult) {
-        let round = if state.header.phase == FINISHED {
-            state.header.round
-        } else {
-            state.header.round.saturating_sub(1)
-        };
-        for s in &mut result.seats {
-            let i = usize::from(s.seat);
-            let cities = state.cities.iter().filter(|c| c.owner == s.seat).count();
-            if cities >= 2 {
-                s.second_city.get_or_insert(round);
-            }
-            if state.realms[i].age >= 2 {
-                s.age2.get_or_insert(round);
-            }
-            if state.realms[i].age >= 3 {
-                s.age3.get_or_insert(round);
-            }
-        }
-        let land = u32::from(state.header.land_tiles.max(1));
-        let peak = (0..state.seat_count() as u8)
-            .map(|s| state.tiles[..state.tile_count()].iter().filter(|t| t.owner == s && t.terrain <= 3).count() as u32)
-            .max()
-            .unwrap_or(0);
-        result.land_peaks.push((peak * 100 / land) as u8);
-        let leader = (0..state.seat_count() as u8)
-            .filter(|&s| state.is_living(s))
-            .max_by_key(|&s| (renown(state, s), std::cmp::Reverse(s)));
-        if self.leader.is_some() && leader != self.leader {
-            self.lead_changes += 1;
-        }
-        self.leader = leader;
-    }
 }
 
 fn play_round(state: &mut MatchState, tracker: &mut Tracker, result: &mut MatchResult, trace: bool) -> u32 {

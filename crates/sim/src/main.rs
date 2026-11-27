@@ -8,7 +8,10 @@ mod cli;
 mod gates;
 mod report;
 mod runner;
+mod story;
 mod trace;
+mod tracker;
+mod watch;
 
 #[derive(Serialize)]
 struct Output<'a> {
@@ -46,6 +49,10 @@ fn main() -> ExitCode {
     if let Some(index) = options.trace {
         let result = runner::run(&options, index);
         println!("{}", serde_json::to_string(&result).unwrap_or_default());
+        return ExitCode::SUCCESS;
+    }
+    if let Some(index) = options.story {
+        runner::run(&options, index);
         return ExitCode::SUCCESS;
     }
     if options.balance {

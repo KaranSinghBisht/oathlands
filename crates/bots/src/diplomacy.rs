@@ -1,77 +1,87 @@
-//! Treaties, war and tribute, per temperament.
+//! Treaties, war and tribute, per temperament. Alliances are scarce and need a common cause; truces keep the
+//! peace only with realms the bot has no wish to fight; wars start for reasons (`rivals::motive`).
 use alloc::vec::Vec;
 
 use engine::data::*;
 use engine::event::TRIBUTE_SENT;
-use engine::sight::{last_seen_city, terrain_known};
 use engine::*;
 
-use crate::ctx::{army_power, stance_of, Ctx};
+use crate::ctx::{stance_of, Ctx};
 use crate::profile::{CHANCELLOR, REAVER, WARDEN};
+use crate::rivals::{self, others};
 
-/// Up to three diplomatic orders for this turn. Banners mode has fixed stances.
+pub use crate::rivals::leaders;
+
+/// Diplomatic orders for this turn, most important first. Banners mode has fixed stances.
 pub fn choose(state: &MatchState, ctx: &Ctx) -> Vec<Order> {
     let mut orders = Vec::new();
     if state.header.mode == BANNERS {
         return orders;
     }
-    answers(state, ctx, &mut orders);
-    if let Some(order) = declaration(state, ctx) {
-        orders.push(order);
+    let target = declaration(state, ctx);
+    if let Some(realm_seat) = target {
+        orders.push(Order::DeclareWar { realm_seat });
     }
-    proposals(state, ctx, &mut orders);
-    orders.truncate(3);
+    answers(state, ctx, target, &mut orders);
+    renounce(state, ctx, target, &mut orders);
+    proposals(state, ctx, target, &mut orders);
+    orders.truncate(4);
     orders
 }
 
-fn others<'a>(state: &'a MatchState, ctx: &Ctx) -> impl Iterator<Item = u8> + 'a {
-    let seat = ctx.seat;
-    let count = state.seat_count() as u8;
-    (0..count).filter(move |&o| o != seat && state.is_living(o))
-}
-
-/// Seats ordered by Renown, highest first.
-pub fn leaders(state: &MatchState) -> Vec<u8> {
-    let mut seats: Vec<u8> = (0..state.seat_count() as u8).filter(|&s| state.is_living(s)).collect();
-    seats.sort_by_key(|&s| (-engine::renown(state, s), s));
-    seats
-}
-
-fn answers(state: &MatchState, ctx: &Ctx, orders: &mut Vec<Order>) {
-    for other in others(state, ctx) {
+fn answers(state: &MatchState, ctx: &Ctx, target: Option<u8>, orders: &mut Vec<Order>) {
+    for other in others(state, ctx.seat) {
         let offer = state.stances[usize::from(other)][usize::from(ctx.seat)];
         if !matches!(offer.offer_kind, TRUCE | ALLIANCE) || offer.offer_expires_round <= ctx.round {
             continue;
         }
-        let accept = accepts(state, ctx, other, offer.offer_kind);
+        let accept = target != Some(other) && accepts(state, ctx, other, offer.offer_kind);
         orders.push(Order::AnswerTreaty { realm_seat: other, accept });
     }
 }
 
 fn accepts(state: &MatchState, ctx: &Ctx, other: u8, kind: u8) -> bool {
-    let leader = leaders(state).first().copied().unwrap_or(NONE);
-    let stronger = engine::renown(state, other) > engine::renown(state, ctx.seat);
-    let war = stance_of(state, ctx.seat, other) == AT_WAR;
-    match (ctx.temper, kind) {
-        (WARDEN, TRUCE) => true,
-        (WARDEN, _) => other != leader || !stronger,
-        (REAVER, TRUCE) if war => losing_to(state, ctx, other) || paid_by(state, ctx, other),
-        (REAVER, TRUCE) => stronger,
-        (REAVER, _) => stronger,
-        (CHANCELLOR, TRUCE) => other != leader || losing_to(state, ctx, other),
-        _ => other != leader,
+    if kind == ALLIANCE {
+        return accepts_alliance(state, ctx, other);
+    }
+    if stance_of(state, ctx.seat, other) == AT_WAR {
+        return accepts_peace(state, ctx, other);
+    }
+    let (bar, _) = rivals::war_bar(ctx);
+    let wary = if ctx.temper == CHANCELLOR { bar } else { bar - 2 };
+    if rivals::motive(state, ctx, other) >= wary {
+        return false;
+    }
+    match ctx.temper {
+        REAVER => rivals::their_force(state, ctx, other) > rivals::my_force(state, ctx),
+        CHANCELLOR => rivals::runaway(state) != Some(other),
+        _ => true,
     }
 }
 
-/// Whether the other realm's visible armies outmatch this realm's whole force.
-fn losing_to(state: &MatchState, ctx: &Ctx, other: u8) -> bool {
-    let theirs: u32 = ctx.foes.iter().filter(|f| f.owner == other).map(|f| f.power).sum();
-    let ours: u32 = ctx
-        .armies
-        .iter()
-        .map(|&a| army_power(state, ctx.seat, state.armies[usize::from(a)].units))
-        .sum();
-    theirs > ours * 6 / 5
+/// Whether to end a war with a truce the other side offers.
+fn accepts_peace(state: &MatchState, ctx: &Ctx, other: u8) -> bool {
+    let age = rivals::stance_age(state, ctx.seat, other);
+    let winning = rivals::winning(state, ctx, other);
+    let losing = rivals::losing_to(state, ctx, other);
+    match ctx.temper {
+        REAVER => losing || paid_by(state, ctx, other) || (age >= 8 && !winning),
+        CHANCELLOR => losing || (!winning && rivals::runaway(state) != Some(other)),
+        _ => losing || !winning || age >= 6,
+    }
+}
+
+fn accepts_alliance(state: &MatchState, ctx: &Ctx, other: u8) -> bool {
+    if rivals::alliances_of(state, ctx.seat) >= rivals::alliance_cap(state) {
+        return false;
+    }
+    let (bar, _) = rivals::war_bar(ctx);
+    let Some(cause) = rivals::common_cause(state, ctx, other) else {
+        return false;
+    };
+    let fighting = stance_of(state, ctx.seat, cause) == AT_WAR;
+    let willing = ctx.temper != REAVER || fighting;
+    willing && rivals::motive(state, ctx, other) < bar && rivals::runaway(state) != Some(other)
 }
 
 fn paid_by(state: &MatchState, ctx: &Ctx, other: u8) -> bool {
@@ -80,88 +90,107 @@ fn paid_by(state: &MatchState, ctx: &Ctx, other: u8) -> bool {
     })
 }
 
-/// A met realm whose cities, land or armies lie within reach of this realm's cities.
-fn neighbour(state: &MatchState, ctx: &Ctx, other: u8) -> bool {
-    let near = |tile: u16| {
-        ctx.cities
-            .iter()
-            .any(|&mine| ctx.dist(state.cities[usize::from(mine)].tile, tile) <= 7)
-    };
-    let city = (0..MAX_CITIES as u8).any(|c| {
-        last_seen_city(state, ctx.seat, c).is_some_and(|seen| seen.owner == other)
-            && near(state.cities[usize::from(c)].tile)
-    });
-    let land = (0..state.tile_count() as u16).any(|t| {
-        state.tiles[usize::from(t)].owner == other && terrain_known(state, ctx.seat, t) && near(t)
-    });
-    city || land || ctx.strangers.iter().any(|f| f.owner == other && near(f.tile))
+/// The realm this seat goes to war with this turn, if any.
+fn declaration(state: &MatchState, ctx: &Ctx) -> Option<u8> {
+    if rivals::wars_of(state, ctx.seat) >= 1 {
+        return None;
+    }
+    if let Some(duty) = alliance_duty(state, ctx) {
+        return Some(duty);
+    }
+    if let Some(victim) = treachery(state, ctx) {
+        return Some(victim);
+    }
+    let (bar, from) = rivals::war_bar(ctx);
+    let dominant = dominant(state, ctx);
+    if ctx.round < from && !dominant {
+        return None;
+    }
+    let bar = if dominant { bar - 2 } else { bar };
+    others(state, ctx.seat)
+        .filter(|&o| stance_of(state, ctx.seat, o) == PEACE)
+        .map(|o| (rivals::motive(state, ctx, o) + prey_bonus(state, ctx, o), o))
+        .filter(|&(m, o)| m >= bar && ready(state, ctx, o))
+        .max_by_key(|&(m, o)| (m, core::cmp::Reverse(rivals::border_gap(state, ctx, o)), core::cmp::Reverse(o)))
+        .map(|(_, o)| o)
 }
 
-fn declaration(state: &MatchState, ctx: &Ctx) -> Option<Order> {
+/// A Reaver, or Morrowveil (whose oaths cost little), breaks a truce once a match for a target too good
+/// to wait for: a strong motive and an army ready to use it.
+fn treachery(state: &MatchState, ctx: &Ctx) -> Option<u8> {
+    let broken = state.realms[usize::from(ctx.seat)].oaths_broken;
+    let (bar, from) = rivals::war_bar(ctx);
+    let margin = match () {
+        _ if broken > 0 => return None,
+        _ if ctx.realm == REALM_7 => 4,
+        _ if ctx.temper == REAVER => 5,
+        _ => return None,
+    };
+    if ctx.round < from + 1 {
+        return None;
+    }
+    others(state, ctx.seat)
+        .filter(|&o| stance_of(state, ctx.seat, o) == TRUCE)
+        .map(|o| (rivals::motive(state, ctx, o), o))
+        .filter(|&(m, o)| m >= bar + margin && ready(state, ctx, o))
+        .max_by_key(|&(m, o)| (m, core::cmp::Reverse(o)))
+        .map(|(_, o)| o)
+}
+
+/// Far ahead on Renown with a real army: pick a fight to press the lead.
+fn dominant(state: &MatchState, ctx: &Ctx) -> bool {
     let ranks = leaders(state);
-    let wars = others(state, ctx).filter(|&o| stance_of(state, ctx.seat, o) == AT_WAR).count();
-    let units = ctx.total_units(state);
     let mine = engine::renown(state, ctx.seat);
     let next = ranks.iter().find(|&&s| s != ctx.seat).map_or(0, |&s| engine::renown(state, s));
-    let dominant = ctx.round >= 6 && mine * 2 >= next * 3 && units >= 10;
-    let target = match ctx.temper {
-        REAVER if ctx.round >= 3 && wars < 2 && units >= 5 => weakest_neighbour(state, ctx),
-        WARDEN if ctx.round >= 8 && wars == 0 && mine * 5 >= next * 7 && units >= 10 => {
-            weakest_neighbour(state, ctx)
-        }
-        CHANCELLOR => chancellor_target(state, ctx, &ranks, units),
-        _ => None,
-    };
-    let target = target
-        .or_else(|| if ctx.temper == REAVER && wars < 2 { easy_prey(state, ctx) } else { None })
-        .or_else(|| if dominant && wars == 0 { weakest_neighbour(state, ctx) } else { None })?;
-    Some(Order::DeclareWar { realm_seat: target })
+    ctx.round >= 6 && mine * 2 >= next * 3 && ctx.total_units(state) >= 10
 }
 
-/// A realm at unsworn peace with an army in reach that one of ours clearly outmatches.
-fn easy_prey(state: &MatchState, ctx: &Ctx) -> Option<u8> {
-    if ctx.round < 3 {
+/// An ally at war with a realm this seat borders: join the war.
+fn alliance_duty(state: &MatchState, ctx: &Ctx) -> Option<u8> {
+    if ctx.temper == WARDEN && rivals::my_force(state, ctx) < 20 {
         return None;
     }
-    ctx.strangers
-        .iter()
-        .filter(|f| {
-            ctx.armies.iter().any(|&a| {
-                let mine = &state.armies[usize::from(a)];
-                let power = army_power(state, ctx.seat, mine.units);
-                ctx.dist(mine.tile, f.tile) <= 4 && power * 10 >= f.power * 13 && power >= 7
-            })
+    others(state, ctx.seat)
+        .filter(|&ally| stance_of(state, ctx.seat, ally) == ALLIANCE)
+        .flat_map(|ally| others(state, ctx.seat).filter(move |&x| x != ally && stance_of(state, ally, x) == AT_WAR))
+        .filter(|&x| stance_of(state, ctx.seat, x) == PEACE && rivals::border_gap(state, ctx, x) <= 5)
+        .find(|&x| !rivals::losing_to(state, ctx, x))
+}
+
+/// A Reaver smells blood: a visible army of the realm in reach that one of ours clearly outmatches.
+fn prey_bonus(state: &MatchState, ctx: &Ctx, other: u8) -> i32 {
+    if ctx.temper != REAVER {
+        return 0;
+    }
+    let prey = ctx.strangers.iter().filter(|f| f.owner == other).any(|f| {
+        ctx.armies.iter().any(|&a| {
+            let mine = &state.armies[usize::from(a)];
+            let power = crate::ctx::army_power(state, ctx.seat, mine.units);
+            ctx.dist(mine.tile, f.tile) <= 4 && power * 10 >= f.power * 13 && power >= 7
         })
-        .min_by_key(|f| (f.power, f.owner))
-        .map(|f| f.owner)
-}
-
-fn weakest_neighbour(state: &MatchState, ctx: &Ctx) -> Option<u8> {
-    others(state, ctx)
-        .filter(|&o| stance_of(state, ctx.seat, o) == PEACE)
-        .min_by_key(|&o| (!neighbour(state, ctx, o), reach_to(state, ctx, o) / 3, engine::renown(state, o), o))
-}
-
-/// Distance from this realm's cities to the nearest land of the other realm that it has explored.
-fn reach_to(state: &MatchState, ctx: &Ctx, other: u8) -> u8 {
-    (0..state.tile_count() as u16)
-        .filter(|&t| state.tiles[usize::from(t)].owner == other && terrain_known(state, ctx.seat, t))
-        .flat_map(|t| ctx.cities.iter().map(move |&c| (t, c)))
-        .map(|(t, c)| ctx.dist(state.cities[usize::from(c)].tile, t))
-        .min()
-        .unwrap_or(u8::MAX)
-}
-
-fn chancellor_target(state: &MatchState, ctx: &Ctx, ranks: &[u8], units: u16) -> Option<u8> {
-    let leader = *ranks.first()?;
-    if leader == ctx.seat || stance_of(state, ctx.seat, leader) != PEACE {
-        return None;
-    }
-    let allied_war = others(state, ctx).any(|o| {
-        stance_of(state, ctx.seat, o) == ALLIANCE && stance_of(state, o, leader) == AT_WAR
     });
-    let late = ctx.round + 4 >= ctx.last_round && units >= 10;
-    (neighbour(state, ctx, leader) && (allied_war || late)).then_some(leader)
+    2 * i32::from(prey)
+}
+
+/// Whether the seat has the army to start this war: a strike that can take a city, or a raiding party.
+fn ready(state: &MatchState, ctx: &Ctx, other: u8) -> bool {
+    let strike = rivals::strike_power(state, ctx);
+    let city = rivals::softest_city(state, ctx, other).is_some_and(|(_, d)| strike * 10 >= d * 9);
+    let raid = ctx.temper == REAVER && ctx.total_units(state) >= 5 && strike >= 12;
+    city || raid
+}
+
+fn renounce(state: &MatchState, ctx: &Ctx, target: Option<u8>, orders: &mut Vec<Order>) {
+    let (bar, _) = rivals::war_bar(ctx);
+    let done = others(state, ctx.seat).find(|&o| {
+        let old = rivals::stance_age(state, ctx.seat, o) >= ALLIANCE_MIN_AGE;
+        let pointless = rivals::common_cause(state, ctx, o).is_none();
+        let tempted = ctx.temper == REAVER && rivals::motive(state, ctx, o) >= bar;
+        stance_of(state, ctx.seat, o) == ALLIANCE && old && target != Some(o) && (pointless || tempted)
+    });
+    if let Some(realm_seat) = done {
+        orders.push(Order::RenounceAlliance { realm_seat });
+    }
 }
 
 fn outgoing(state: &MatchState, ctx: &Ctx, other: u8) -> bool {
@@ -169,52 +198,80 @@ fn outgoing(state: &MatchState, ctx: &Ctx, other: u8) -> bool {
     entry.offer_kind != 0 && entry.offer_expires_round > ctx.round
 }
 
-fn proposals(state: &MatchState, ctx: &Ctx, orders: &mut Vec<Order>) {
-    let ranks = leaders(state);
-    let leader = ranks.first().copied().unwrap_or(NONE);
-    for other in others(state, ctx) {
-        if orders.len() >= 3 || outgoing(state, ctx, other) || answered(orders, other) {
+fn proposals(state: &MatchState, ctx: &Ctx, target: Option<u8>, orders: &mut Vec<Order>) {
+    if let Some(order) = alliance_offer(state, ctx, target, orders) {
+        orders.push(order);
+    }
+    for other in others(state, ctx.seat) {
+        if orders.len() >= 4 || outgoing(state, ctx, other) || mentioned(orders, other) || target == Some(other) {
             continue;
         }
         let stance = stance_of(state, ctx.seat, other);
-        if let Some(order) = proposal(state, ctx, other, stance, leader, &ranks) {
-            if stance == AT_WAR && losing_to(state, ctx, other) && ctx.round % 3 == 0 {
-                if let Some(gift) = tribute(ctx, other) {
-                    orders.push(gift);
-                }
+        let Some(order) = truce_offer(state, ctx, other, stance) else {
+            continue;
+        };
+        if stance == AT_WAR && rivals::losing_to(state, ctx, other) && ctx.round % 3 == 0 {
+            if let Some(gift) = tribute(ctx, other) {
+                orders.push(gift);
             }
-            orders.push(order);
         }
+        orders.push(order);
     }
 }
 
-fn answered(orders: &[Order], other: u8) -> bool {
+fn mentioned(orders: &[Order], other: u8) -> bool {
     orders.iter().any(|o| match *o {
-        Order::AnswerTreaty { realm_seat, .. } | Order::DeclareWar { realm_seat } => realm_seat == other,
+        Order::AnswerTreaty { realm_seat, .. }
+        | Order::DeclareWar { realm_seat }
+        | Order::RenounceAlliance { realm_seat }
+        | Order::ProposeTreaty { realm_seat, .. } => realm_seat == other,
         _ => false,
     })
 }
 
-fn proposal(state: &MatchState, ctx: &Ctx, other: u8, stance: u8, leader: u8, ranks: &[u8]) -> Option<Order> {
+fn truce_offer(state: &MatchState, ctx: &Ctx, other: u8, stance: u8) -> Option<Order> {
     let truce = |rounds| Order::ProposeTreaty { realm_seat: other, kind: TRUCE, rounds };
-    match (ctx.temper, stance) {
-        (WARDEN, AT_WAR) => Some(truce(5)),
-        (WARDEN, PEACE) if ctx.round % 3 == ctx.seat % 3 && neighbour(state, ctx, other) => {
-            Some(truce(8))
-        }
-        (REAVER, AT_WAR) if losing_to(state, ctx, other) => Some(truce(3)),
-        (CHANCELLOR, AT_WAR) if other != leader => Some(truce(5)),
-        (CHANCELLOR, PEACE | TRUCE) if second(ranks, ctx.seat) == Some(other) => {
-            Some(Order::ProposeTreaty { realm_seat: other, kind: ALLIANCE, rounds: 0 })
-        }
-        _ => None,
+    let age = rivals::stance_age(state, ctx.seat, other);
+    if stance == AT_WAR {
+        let losing = rivals::losing_to(state, ctx, other);
+        let winning = rivals::winning(state, ctx, other);
+        let tired = match ctx.temper {
+            REAVER => age >= 8 && !winning,
+            CHANCELLOR => age >= 3 && !winning && rivals::runaway(state) != Some(other),
+            _ => age >= 2 && !winning,
+        };
+        return (losing || tired).then(|| truce(if ctx.temper == REAVER { 3 } else { 5 }));
     }
+    if stance != PEACE || ctx.temper == REAVER || ctx.round % 3 != ctx.seat % 3 {
+        return None;
+    }
+    let (bar, _) = rivals::war_bar(ctx);
+    let close = rivals::border_gap(state, ctx, other) <= 3;
+    if ctx.temper == CHANCELLOR {
+        let flank = ctx.round >= 5 && rivals::runaway(state) != Some(other) && rivals::motive(state, ctx, other) < bar;
+        return (close && flank).then(|| truce(8));
+    }
+    let feared = rivals::their_force(state, ctx, other) > rivals::my_force(state, ctx);
+    let peaceful = rivals::motive(state, ctx, other) < bar - 2;
+    (feared && close && peaceful).then(|| truce(5))
 }
 
-/// The strongest realm other than the leader and this seat.
-fn second(ranks: &[u8], seat: u8) -> Option<u8> {
-    let leader = *ranks.first()?;
-    ranks.iter().copied().find(|&s| s != leader && s != seat)
+/// One alliance offer to the partner with the best common cause, within the cap.
+fn alliance_offer(state: &MatchState, ctx: &Ctx, target: Option<u8>, orders: &[Order]) -> Option<Order> {
+    if rivals::alliances_of(state, ctx.seat) >= rivals::alliance_cap(state) {
+        return None;
+    }
+    let (bar, _) = rivals::war_bar(ctx);
+    others(state, ctx.seat)
+        .filter(|&o| matches!(stance_of(state, ctx.seat, o), PEACE | TRUCE))
+        .filter(|&o| target != Some(o) && !outgoing(state, ctx, o) && !mentioned(orders, o))
+        .filter(|&o| rivals::motive(state, ctx, o) < bar && rivals::runaway(state) != Some(o))
+        .filter(|&o| match rivals::common_cause(state, ctx, o) {
+            Some(cause) => ctx.temper == CHANCELLOR || stance_of(state, ctx.seat, cause) == AT_WAR,
+            None => false,
+        })
+        .max_by_key(|&o| (engine::renown(state, o), core::cmp::Reverse(o)))
+        .map(|realm_seat| Order::ProposeTreaty { realm_seat, kind: ALLIANCE, rounds: 0 })
 }
 
 fn tribute(ctx: &Ctx, other: u8) -> Option<Order> {

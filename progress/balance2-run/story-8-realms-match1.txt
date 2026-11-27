@@ -1,0 +1,72 @@
+Story of a 8-realm 18-round match on a 19×15 map: Ashkar (warden), Dunmarrow (warden), Vesperine (warden), Thistlemere (reaver), Aurevane (warden), Saltreach (reaver), Halloway (chancellor), Morrowveil (reaver).
+  ---- after round 1: Vesperine 5, Aurevane 5, Ashkar 4, Dunmarrow 4, Thistlemere 4, Saltreach 4, Halloway 4, Morrowveil 4
+  ---- after round 2: Saltreach 9, Morrowveil 9, Vesperine 6, Aurevane 6, Ashkar 5, Dunmarrow 4, Thistlemere 4, Halloway 4
+  r 3  Vesperine enters the Age of Banners.
+  ---- after round 3: Vesperine 16, Dunmarrow 12, Aurevane 12, Ashkar 11, Saltreach 10, Morrowveil 10, Thistlemere 5, Halloway 5
+  r 4  Aurevane enters the Age of Banners.
+  ---- after round 4: Aurevane 18, Vesperine 17, Morrowveil 16, Dunmarrow 13, Ashkar 12, Thistlemere 11, Saltreach 11, Halloway 6
+  r 5  Saltreach enters the Age of Banners.
+  r 5  Halloway enters the Age of Banners.
+  r 5  Morrowveil enters the Age of Banners.
+  r 5  Ashkar enters the Age of Banners.
+  r 5  Dunmarrow enters the Age of Banners.
+  r 5  Thistlemere enters the Age of Banners.
+  ---- after round 5: Saltreach 21, Morrowveil 21, Aurevane 19, Dunmarrow 18, Vesperine 18, Ashkar 17, Thistlemere 16, Halloway 16
+  r 6  Morrowveil (reaver) declares war on Thistlemere (reaver).
+  r 6  Aurevane (warden) declares war on Saltreach (reaver).
+  r 6  Aurevane beats Saltreach at Brinehold (H3): loses 1, kills 0.
+  r 6  Aurevane CAPTURES Brinehold from Saltreach (+8 Renown).
+  r 6  Aurevane burns a holding of Saltreach (+2 gold).
+  ---- after round 6: Aurevane 36, Vesperine 24, Thistlemere 22, Morrowveil 22, Halloway 20, Dunmarrow 19, Ashkar 18, Saltreach 17 | at war: Thistlemere–Morrowveil, Aurevane–Saltreach
+  r 7  Thistlemere burns a holding of Morrowveil (+2 gold).
+  r 8  Dunmarrow (warden) declares war on Ashkar (warden).
+  r 8  Dunmarrow beats Ashkar at Greystone (G11): loses 2, kills 2.
+  r 8  Dunmarrow CAPTURES Greystone from Ashkar (+8 Renown).
+  r 8  Thistlemere burns a holding of Morrowveil (+2 gold).
+  r 9  Aurevane enters the Age of Crowns.
+  r 9  Morrowveil beats Thistlemere at S8: loses 2, kills 5.
+  r10  Halloway enters the Age of Crowns.
+  r11  Halloway (chancellor) declares war on Dunmarrow (warden).
+  r12  Aurevane and Saltreach swear a truce until round 15.
+  r12  Saltreach (reaver) declares war on Morrowveil (reaver).
+  r12  Vesperine enters the Age of Crowns.
+  r12  Thistlemere burns a holding of Morrowveil (+4 gold).
+  ---- after round 12: Aurevane 61, Dunmarrow 46, Vesperine 46, Halloway 41, Morrowveil 34, Thistlemere 28, Ashkar 27, Saltreach 26 | at war: Ashkar–Dunmarrow, Dunmarrow–Halloway, Thistlemere–Morrowveil, Saltreach–Morrowveil
+  r13  Thistlemere burns a holding of Morrowveil (+4 gold).
+  r14  Thistlemere burns a holding of Morrowveil (+4 gold).
+  r15  Aurevane (warden) declares war on Saltreach (reaver).
+  r15  Aurevane raises The Grand Granary.
+  r15  Halloway and Dunmarrow swear a truce until round 20.
+  r15  Dunmarrow burns 3 holdings of Halloway (+6 gold).
+  r15  Saltreach burns 2 holdings of Morrowveil (+4 gold).
+  r16  Ashkar enters the Age of Crowns.
+  r16  Halloway (chancellor) declares war on Ashkar (warden).
+  r16  Halloway beats Ashkar at C11: loses 1, kills 1.
+  r16  Morrowveil beats Saltreach at K6: loses 2, kills 2.
+  r16  Morrowveil beats Saltreach at K5: loses 1, kills 1.
+  r16  Morrowveil burns a holding of Saltreach (+2 gold).
+  r17  Aurevane enters the Age of Oaths.
+  r17  Saltreach beats Morrowveil at J6: loses 1, kills 1.
+  r17  Saltreach raises The Iron Bastion.
+  r17  Ashkar beats Halloway at A12: loses 3, kills 3.
+  r17  Thistlemere burns a holding of Morrowveil (+4 gold).
+  r17  Halloway burns 4 holdings of Ashkar (+13 gold).
+  r17  Morrowveil burns a holding of Thistlemere (+2 gold).
+  r18  Vesperine enters the Age of Oaths.
+  r18  Thistlemere beats Morrowveil at Q6: loses 1, kills 2.
+  r18  Thistlemere beats Morrowveil at Q7: loses 1, kills 1.
+  r18  Aurevane beats Saltreach at I6: loses 3, kills 5.
+  r18  Aurevane beats Saltreach at J6: loses 1, kills 2.
+  r18  Saltreach pays Aurevane 23 gold in tribute.
+  r18  Saltreach beats Aurevane at K5: loses 2, kills 2.
+  r18  Halloway and Ashkar swear a truce until round 23.
+  r18  Halloway enters the Age of Oaths.
+  r18  Morrowveil beats Thistlemere at R7: loses 1, kills 2.
+  r18  Ashkar raises The Lantern Library.
+  r18  Dunmarrow and Ashkar swear a truce until round 23.
+  r18  Dunmarrow raises The Golden Exchange.
+  r18  Thistlemere burns a holding of Morrowveil (+2 gold).
+  r18  Aurevane burns 2 holdings of Saltreach (+6 gold).
+  r18  Morrowveil burns 2 holdings of Thistlemere (+4 gold).
+  ---- after round 18: Aurevane 85, Dunmarrow 77, Vesperine 74, Halloway 55, Ashkar 50, Morrowveil 46, Saltreach 45, Thistlemere 38 | at war: Thistlemere–Morrowveil, Aurevane–Saltreach, Saltreach–Morrowveil
+  ==== Aurevane (warden) wins by renown in round 18.

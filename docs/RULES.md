@@ -249,14 +249,14 @@ its city transfers it.
 A match ends the moment one of these is true at the end of a round:
 
 1. **Conquest:** one realm (or one team) is left.
-2. **Dominion:** a realm owns 30% of all land tiles (a team: 60% together).
+2. **Dominion:** a realm owns 32% of all land tiles (a team: 60% together).
 3. **Renown:** the final round ends. Highest Renown wins; ties go to more tiles, then to the lower seat number.
 
 | Renown from | Points |
 |---|---|
 | Each city | 3 × its level |
 | Tiles owned | 1 per 4 |
-| Each tech level | 2 |
+| Each tech level | 1 |
 | Each age above I | 5 |
 | Each wonder held | 8 |
 | Capturing a city | 8 (15 for a capital), once per capture |
@@ -305,3 +305,9 @@ Renown, Dominion 45% → 30% of land, captures 5/10 → 8/15 Renown, battle Reno
 `REALMS.md`. Passing: seat positions, decided early (15.9% over both runs: 0.0% at 8 realms, 31.7% at 4), lead changes
 (median 4), early eliminations (0.8%), zero violations. Still failing: Morrowveil 7.9% at 8 realms (band floor 8%),
 Vesperine 34.2% at 4 realms (ceiling 32%), and the median first battle (round 9 over both: 8 at 8 realms, 10 at 4).
+
+**Second balance run, Fri Nov 27** (bot behaviour first, then numbers; details in `progress/balance2.md`). Changed:
+Renown per tech level 2 → 1, Dominion 30% → 32% of land, and Saltreach's start timber (`REALMS.md`). Every realm is
+inside its band at both seat counts, and so are first battle (8 at 8 realms; 9 at 4 realms; 8 over both), lead
+changes, early eliminations and violations. Still failing: seat 3 at 4 realms (19.6%; map generation seats it
+closest to its neighbours) and decided early (0.0% at 8 realms, 28.0% at 4, 14.0% over both).

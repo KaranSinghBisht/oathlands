@@ -1,0 +1,25 @@
+Story of a 4-realm 18-round match on a 15×11 map: Ashkar (warden), Dunmarrow (warden), Vesperine (warden), Thistlemere (reaver).
+  ---- after round 1: Vesperine 5, Ashkar 4, Dunmarrow 4, Thistlemere 4
+  r 3  Vesperine enters the Age of Banners.
+  r 5  Dunmarrow enters the Age of Banners.
+  r 5  Thistlemere enters the Age of Banners.
+  r 5  Ashkar enters the Age of Banners.
+  ---- after round 5: Ashkar 21, Dunmarrow 21, Vesperine 19, Thistlemere 17
+  ---- after round 6: Vesperine 24, Ashkar 22, Dunmarrow 22, Thistlemere 18
+  r 7  Thistlemere (reaver) declares war on Vesperine (warden).
+  r 8  Thistlemere burns a holding of Vesperine (+2 gold).
+  r 9  Dunmarrow and Vesperine swear a truce until round 14.
+  ---- after round 10: Dunmarrow 37, Vesperine 36, Ashkar 32, Thistlemere 25 | at war: Vesperine–Thistlemere
+  r11  Thistlemere burns a holding of Vesperine (+2 gold).
+  r12  Vesperine beats Thistlemere at K9: loses 3, kills 2.
+  r12  Vesperine burns a holding of Thistlemere (+2 gold).
+  ---- after round 12: Ashkar 44, Dunmarrow 44, Vesperine 40, Thistlemere 27 | at war: Vesperine–Thistlemere
+  r13  Vesperine burns 2 holdings of Thistlemere (+4 gold).
+  ---- after round 13: Dunmarrow 50, Ashkar 45, Vesperine 41, Thistlemere 28 | at war: Vesperine–Thistlemere
+  r14  Thistlemere beats Vesperine at M7: loses 1, kills 3.
+  r14  Thistlemere beats Vesperine at N7: loses 1, kills 2.
+  r14  Ashkar enters the Age of Crowns.
+  r14  Vesperine burns 2 holdings of Thistlemere (+4 gold).
+  r14  Thistlemere burns a holding of Vesperine (+2 gold).
+  ---- after round 15: Dunmarrow 63, Ashkar 55, Vesperine 43, Thistlemere 32 | at war: Vesperine–Thistlemere
+  ==== Dunmarrow (warden) wins by dominion in round 15.

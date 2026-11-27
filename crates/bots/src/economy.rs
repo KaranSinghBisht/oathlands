@@ -56,8 +56,20 @@ fn reserved(state: &MatchState, ctx: &Ctx, goals: &Goals) -> [u32; 5] {
     cost.map(u32::from)
 }
 
+/// Grain and gold held back for the next age once the realm has, or nearly has, the techs for it.
+fn age_reserve(state: &MatchState, ctx: &Ctx) -> [u32; 5] {
+    let Some((needed, cost)) = engine::research::next_age(state, ctx.seat) else {
+        return [0; 5];
+    };
+    let techs: u8 = state.realms[usize::from(ctx.seat)].techs.iter().sum();
+    if techs + 1 < needed {
+        return [0; 5];
+    }
+    [u32::from(cost[GRAIN]) + ctx.upkeep[GRAIN], 0, 0, u32::from(cost[GOLD]), 0]
+}
+
 fn eats_reserve(ctx: &Ctx, reserve: &[u32; 5], cost: Cost) -> bool {
-    (0..5).any(|r| reserve[r] > 0 && ctx.stock[r] < reserve[r] + u32::from(cost[r]))
+    (0..5).any(|r| reserve[r] > 0 && cost[r] > 0 && ctx.stock[r] < reserve[r] + u32::from(cost[r]))
 }
 
 fn builds(state: &MatchState, ctx: &Ctx, goals: &Goals, out: &mut Vec<Cand>) {
@@ -179,11 +191,11 @@ fn recruit(state: &MatchState, ctx: &Ctx, goals: &Goals, city: u8, now: i64, out
     let tile = state.cities[usize::from(city)].tile;
     let here = garrison_units(state, ctx.seat, tile);
     let deficit = goals.wanted_at(state, tile).saturating_sub(here);
-    let field_need = profile::field_target(state, ctx).saturating_sub(field_units(state, ctx));
+    let field_need = profile::field_target(state, ctx, goals.need).saturating_sub(field_units(state, ctx));
     let (score, want, garrison) = if deficit > 0 {
         let threat = if ctx.threat_to(tile) > 0 { 25 } else { 0 };
         (52 + 6 * i32::from(deficit.min(6)) + threat, deficit, true)
-    } else if field_need > 0 && is_muster(state, ctx, city) {
+    } else if field_need > 0 && goals.muster == Some(city) {
         let need = i32::from(field_need.min(8));
         let score = if ctx.temper == REAVER { 36 + 4 * need } else { 30 + 3 * need };
         (score, field_need, false)
@@ -192,6 +204,8 @@ fn recruit(state: &MatchState, ctx: &Ctx, goals: &Goals, city: u8, now: i64, out
     };
     let threatened = ctx.threat_to(tile) > 0;
     let reserve = reserved(state, ctx, goals);
+    let raiders = ctx.temper == REAVER && !garrison && ctx.round >= 2 && ctx.total_units(state) < 8;
+    let ages = if raiders { [0; 5] } else { age_reserve(state, ctx) };
     let limit = recruit_limit(state, city);
     let least = if threatened { 1 } else { 2 };
     for unit in profile::unit_order(state, ctx, garrison) {
@@ -200,7 +214,7 @@ fn recruit(state: &MatchState, ctx: &Ctx, goals: &Goals, city: u8, now: i64, out
             let order = Order::Recruit { city, unit: unit as u8, count };
             let cost = unit_cost(ctx, unit).map(|c| c * u16::from(count));
             let urgent = threatened || (!garrison && ctx.temper == REAVER && ctx.round >= 3);
-            if !urgent && eats_reserve(ctx, &reserve, cost) {
+            if (!urgent && eats_reserve(ctx, &reserve, cost)) || (!threatened && eats_reserve(ctx, &ages, cost)) {
                 continue;
             }
             if feedable(ctx, state, unit, count, threatened) && check(state, ctx.seat, &order, now).is_ok() {
@@ -209,10 +223,6 @@ fn recruit(state: &MatchState, ctx: &Ctx, goals: &Goals, city: u8, now: i64, out
             }
         }
     }
-}
-
-fn is_muster(state: &MatchState, ctx: &Ctx, city: u8) -> bool {
-    crate::goals::muster(state, ctx) == Some(city)
 }
 
 fn unit_cost(ctx: &Ctx, unit: usize) -> Cost {

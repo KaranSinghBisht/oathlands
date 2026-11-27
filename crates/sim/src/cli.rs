@@ -14,11 +14,12 @@ pub struct Options {
     pub json: Option<String>,
     pub gates: bool,
     pub trace: Option<u32>,
+    pub story: Option<u32>,
     pub balance: bool,
 }
 
 pub const USAGE: &str = "usage: sim [--matches N] [--seats S] [--mode crown|banners] [--team-size T] \
-[--length skirmish|standard|epic] [--map auto|small|standard|large] [--seed BASE] [--json out.json] [--gates] [--balance] [--trace INDEX]";
+[--length skirmish|standard|epic] [--map auto|small|standard|large] [--seed BASE] [--json out.json] [--gates] [--balance] [--trace INDEX] [--story INDEX]";
 
 impl Default for Options {
     fn default() -> Self {
@@ -33,6 +34,7 @@ impl Default for Options {
             json: None,
             gates: false,
             trace: None,
+            story: None,
             balance: false,
         }
     }
@@ -76,6 +78,7 @@ fn apply(options: &mut Options, flag: &str, value: &str) -> Result<(), String> {
         "--seed" => options.seed = number(flag, value)?,
         "--json" => options.json = Some(value.to_string()),
         "--trace" => options.trace = Some(number(flag, value)?),
+        "--story" => options.story = Some(number(flag, value)?),
         "--mode" => options.mode = choice(flag, value, &["crown", "banners"])?,
         "--length" => {
             let i = choice(flag, value, &["skirmish", "standard", "epic"])?;

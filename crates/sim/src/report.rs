@@ -5,6 +5,7 @@ use engine::victory::{CONQUEST, DOMINION, RENOWN};
 use serde::Serialize;
 
 use crate::runner::MatchResult;
+use crate::watch::Watch;
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Rate {
@@ -44,13 +45,14 @@ pub struct Report {
     pub mean_wars: f64,
     /// Share of matches whose land leader reached 25/30/35/40/45% before the final round.
     pub dominion_reach: Vec<(u8, f64)>,
+    pub watch: Watch,
     pub rejected_orders: u32,
     pub panics: u32,
     pub unfinished: u32,
     pub violations: u32,
 }
 
-fn median(mut values: Vec<f64>) -> Option<f64> {
+pub fn median(mut values: Vec<f64>) -> Option<f64> {
     if values.is_empty() {
         return None;
     }
@@ -63,7 +65,7 @@ fn mean(results: &[MatchResult], get: impl Fn(&MatchResult) -> u32) -> f64 {
     results.iter().map(|r| f64::from(get(r))).sum::<f64>() / results.len().max(1) as f64
 }
 
-fn share(results: &[MatchResult], test: impl Fn(&MatchResult) -> bool) -> f64 {
+pub fn share(results: &[MatchResult], test: impl Fn(&MatchResult) -> bool) -> f64 {
     let n = results.len().max(1) as f64;
     results.iter().filter(|r| test(r)).count() as f64 / n
 }
@@ -132,6 +134,7 @@ pub fn build(results: &[MatchResult], seats: u8, mode: &str, rounds: u8) -> Repo
         mean_battles: mean(results, |r| r.battles),
         mean_captures: mean(results, |r| r.captures),
         mean_wars: mean(results, |r| r.wars),
+        watch: crate::watch::build(results),
         dominion_reach: [25u8, 30, 35, 40, 45]
             .iter()
             .map(|&t| (t, share(results, |r| r.land_peaks.iter().take(usize::from(r.rounds_total.saturating_sub(1))).any(|&p| p >= t))))
@@ -143,7 +146,7 @@ pub fn build(results: &[MatchResult], seats: u8, mode: &str, rounds: u8) -> Repo
     }
 }
 
-fn pct(x: f64) -> String {
+pub fn pct(x: f64) -> String {
     format!("{:.1}%", x * 100.0)
 }
 
@@ -199,5 +202,6 @@ pub fn markdown(report: &Report) -> String {
     for (k, v) in rows {
         let _ = writeln!(out, "| {k} | {v} |");
     }
+    crate::watch::markdown(&mut out, &report.watch);
     out
 }

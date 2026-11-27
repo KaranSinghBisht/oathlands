@@ -101,6 +101,15 @@ impl Ctx {
         total
     }
 
+    /// Power of armies of realms at war with the seat that could strike the tile within a round.
+    pub fn war_threat_to(&self, tile: u16) -> u32 {
+        self.foes
+            .iter()
+            .filter(|f| self.dist(f.tile, tile) <= reach(f.units))
+            .map(|f| f.power)
+            .sum()
+    }
+
     pub fn is_city_tile(&self, state: &MatchState, tile: u16) -> bool {
         self.cities
             .iter()

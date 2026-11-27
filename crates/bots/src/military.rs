@@ -36,7 +36,13 @@ fn army_moves(state: &MatchState, ctx: &Ctx, goals: &Goals, army: u8, now: i64, 
     let total = units_of(a.units);
     let spare = goals.spare(state, ctx, army);
     let range = move_range(state, ctx, &a);
-    let leave_penalty = i32::from(total - spare) * 14 + i32::from(total > spare) * 20;
+    let goal = goal_name(state, ctx, goals, army, &a);
+    let marching = matches!(goal, Some("war")) && ctx.threat_to(a.tile) == 0;
+    let leave_penalty = if marching {
+        i32::from(total - spare) * 3
+    } else {
+        i32::from(total - spare) * 14 + i32::from(total > spare) * 20
+    };
     let half_ok = total >= 2 && spare >= total / 2 && spare < total;
     for to in 0..state.tile_count() as u16 {
         let d = ctx.dist(a.tile, to);
@@ -53,7 +59,13 @@ fn army_moves(state: &MatchState, ctx: &Ctx, goals: &Goals, army: u8, now: i64, 
             continue;
         };
         let order = Order::Move { army, to, half: false };
-        out.push(Cand::checked(score - leave_penalty, order));
+        let penalty = if kind == MoveKind::Attack { leave_penalty / 3 } else { leave_penalty };
+        out.push(Cand::checked(score - penalty, order));
+        if kind == MoveKind::Attack && total >= 4 && total > spare {
+            if let Some(score) = half_attack_score(state, army, to) {
+                out.push(Cand::new(score, Order::Move { army, to, half: true }));
+            }
+        }
         if half_ok && matches!(kind, MoveKind::Move | MoveKind::Explore) {
             let order = Order::Move { army, to, half: true };
             if check(state, ctx.seat, &order, now).is_ok() {
@@ -97,6 +109,16 @@ fn attack_score(state: &MatchState, army: u8, to: u16) -> Option<i32> {
     Some(score.max(20))
 }
 
+/// A garrison strikes out with half its units when half is enough to win.
+fn half_attack_score(state: &MatchState, army: u8, to: u16) -> Option<i32> {
+    let preview = engine::battle::battle_preview_half(state, army, to, true)?;
+    preview.attacker_wins.then(|| {
+        let tile = &state.tiles[usize::from(to)];
+        let city = if tile.city != NONE { 90 } else { 0 };
+        (56 + city + i32::from(preview.defender_losses) * 5 - i32::from(preview.attacker_losses) * 4).max(16)
+    })
+}
+
 fn pillage_score(ctx: &Ctx, a: &Army) -> i32 {
     let riders = a.units[FOOT] == 0 && a.units[BOW] == 0;
     let ashkar = if ctx.realm == REALM_3 { 18 } else { 0 };
@@ -119,6 +141,7 @@ pub(crate) fn army_goal<'g>(state: &MatchState, ctx: &Ctx, goals: &'g Goals, arm
         "war" => (&goals.enemy, profile::aggression(ctx)),
         "ruin" => (&goals.ruins, 22),
         "gather" => (&goals.gather, 20),
+        "join" => (&goals.join, 30),
         _ => (&goals.frontier, explore_value(ctx)),
     })
 }
@@ -139,23 +162,43 @@ fn massed(a: &Army) -> bool {
 
 pub(crate) fn goal_name(state: &MatchState, ctx: &Ctx, goals: &Goals, army: u8, a: &Army) -> Option<&'static str> {
     let defending = goals.defend.from(state, a.tile);
-    if defending != 0 && defending <= 6 {
+    let leads = goals.main == Some(army) && !goals.peril;
+    if defending != 0 && defending <= 6 && !leads {
         return Some("defend");
     }
     if goals.settler == Some(army) {
         return Some("settle");
     }
-    let war = ctx.at_war_with_anyone(state) && goals.enemy.from(state, a.tile) <= 14;
-    if war && massed(a) {
-        return Some("war");
+    if goals.staging && goals.spare(state, ctx, army) > 0 && goals.gather.from(state, a.tile) != FAR {
+        return (goals.gather.from(state, a.tile) > 0).then_some("gather");
     }
-    if war && goals.gather.from(state, a.tile) > 0 && goals.gather.from(state, a.tile) != FAR {
-        return Some("gather");
+    let war = ctx.at_war_with_anyone(state) && goals.enemy.from(state, a.tile) <= 16;
+    if war && goals.spare(state, ctx, army) > 0 {
+        return war_goal(state, ctx, goals, army, a);
     }
     if goals.ruins.from(state, a.tile) <= 6 {
         return Some("ruin");
     }
     (goals.frontier.from(state, a.tile) != FAR).then_some("explore")
+}
+
+/// A field army at war: the main army marches once it has the power the target needs, and otherwise waits at
+/// the camp; the other field armies join it.
+fn war_goal(state: &MatchState, _ctx: &Ctx, goals: &Goals, army: u8, a: &Army) -> Option<&'static str> {
+    let camped = goals.gather.from(state, a.tile);
+    let regroup = (camped > 0 && camped != FAR).then_some("gather");
+    if goals.main != Some(army) {
+        let main_tile = goals.main.map(|m| state.armies[usize::from(m)].tile);
+        if main_tile.is_some_and(|t| t != a.tile) && goals.join.from(state, a.tile) <= 5 {
+            return Some("join");
+        }
+        return if massed(a) { Some("war") } else { regroup };
+    }
+    if massed(a) {
+        Some("war")
+    } else {
+        regroup
+    }
 }
 
 fn travel_score(

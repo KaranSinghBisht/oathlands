@@ -23,8 +23,13 @@ pub fn site_value(state: &MatchState, ctx: &Ctx, tile: u16) -> Option<i32> {
         WASTES => -2,
         _ => 1,
     };
+    let mut coast = false;
     for n in neighbours(state, tile) {
         value += claim_value(state, ctx, n);
+        coast |= state.tiles[usize::from(n)].terrain == WATER && terrain_known(state, ctx.seat, n);
+    }
+    if coast && ctx.realm == REALM_5 {
+        value += 6;
     }
     Some(value)
 }
@@ -43,7 +48,7 @@ fn claim_value(state: &MatchState, ctx: &Ctx, tile: u16) -> i32 {
         FOREST => 4,
         HILLS => 3,
         WASTES => 1,
-        WATER if ctx.realm == REALM_5 => 2,
+        WATER if ctx.realm == REALM_5 => 0,
         WATER => 1,
         _ => 0,
     };

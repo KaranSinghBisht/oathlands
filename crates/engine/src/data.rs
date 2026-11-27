@@ -176,14 +176,14 @@ pub const WONDER_YIELD: [(usize, i32); WONDER_COUNT as usize] =
 
 pub const CITY_RENOWN: i32 = 3;
 pub const TILES_PER_RENOWN: i32 = 4;
-pub const TECH_RENOWN: i32 = 2;
+pub const TECH_RENOWN: i32 = 1;
 pub const AGE_RENOWN: i32 = 5;
 pub const WONDER_RENOWN: i32 = 8;
 pub const CAPTURE_RENOWN: u16 = 8;
 pub const CAPITAL_RENOWN: u16 = 15;
 pub const BATTLE_RENOWN_LIMIT: u16 = 16;
 pub const ILLUMINATION_RENOWN: i32 = 3;
-pub const DOMINION_CROWN: u32 = 30;
+pub const DOMINION_CROWN: u32 = 32;
 pub const DOMINION_BANNERS: u32 = 60;
 
 pub const REALM_0: u8 = 0;
@@ -254,7 +254,7 @@ pub const REALMS: [RealmData; 8] = [
     },
     RealmData {
         unique_cost: [3, 0, 0, 0, 0],
-        starting_stock: Some((TIMBER, 8)),
+        starting_stock: Some((TIMBER, 16)),
         starting_explore: 4,
         ..BASE_REALM
     },

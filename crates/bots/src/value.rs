@@ -18,6 +18,8 @@ pub fn resource_values(state: &MatchState, ctx: &Ctx) -> [i32; 5] {
     let mut timber = if early { 10 } else { 7 };
     if ctx.stock[TIMBER] > 40 {
         timber /= 2;
+    } else if ctx.stock[TIMBER] < 12 && ctx.net(TIMBER) <= 3 {
+        timber += 6;
     }
     let wants_iron = realm.techs[CROWN_TRACK] >= 1 || realm.age >= 2 || ctx.realm == REALM_1;
     let mut iron = if wants_iron { 7 } else { 3 };

@@ -21,6 +21,18 @@ pub struct Goals {
     pub gather: Field,
     /// Desired garrison units per own city slot.
     pub wanted: Vec<(u8, u16)>,
+    /// The city where new field units are raised and field armies gather.
+    pub muster: Option<u8>,
+    /// At war: the field army that leads the strike, the power it needs before it marches, and the field
+    /// other field armies follow to join it.
+    pub main: Option<u8>,
+    pub need: u32,
+    pub join: Field,
+    /// A Chancellor late in the match gathers its field army next to the sworn partner it may turn on.
+    pub staging: bool,
+    /// Whether a city's militia and garrison are outmatched by enemies in reach: then even the main army
+    /// comes home.
+    pub peril: bool,
 }
 
 impl Goals {
@@ -45,13 +57,49 @@ impl Goals {
             defend: Field::empty(),
             gather: Field::empty(),
             wanted,
+            muster: None,
+            main: None,
+            need: 0,
+            join: Field::empty(),
+            staging: false,
+            peril: false,
         };
         goals.defend = defend(state, ctx, &goals.wanted);
-        if let Some(city) = muster(state, ctx) {
-            goals.gather = fields::build(state, ctx.seat, &[state.cities[usize::from(city)].tile]);
+        goals.peril = ctx.cities.iter().any(|&c| outmatched(state, ctx, c));
+        let mark = betrayal_mark(state, ctx);
+        let toward = mark.map(|t| fields::build(state, ctx.seat, &[t]));
+        goals.staging = mark.is_some();
+        goals.muster = muster(state, ctx, toward.as_ref().unwrap_or(&goals.enemy), goals.staging);
+        if let Some(city) = goals.muster {
+            let active = goals.staging || ctx.at_war_with_anyone(state);
+            let camp = camp(state, ctx, toward.as_ref().unwrap_or(&goals.enemy), city, active);
+            goals.gather = fields::build(state, ctx.seat, &[camp]);
         }
         goals.settler = goals.pick_settler(state, ctx);
+        if ctx.at_war_with_anyone(state) {
+            goals.need = strike_need(state, ctx);
+            goals.main = goals.pick_main(state, ctx);
+            if let Some(main) = goals.main {
+                goals.join = fields::build(state, ctx.seat, &[state.armies[usize::from(main)].tile]);
+            }
+        }
         goals
+    }
+
+    /// Power of the units an army could take into the field without leaving its city short.
+    pub fn field_power(&self, state: &MatchState, ctx: &Ctx, army: u8) -> u32 {
+        let a = &state.armies[usize::from(army)];
+        let total = u32::from(crate::ctx::units_of(a.units).max(1));
+        army_power(state, ctx.seat, a.units) * u32::from(self.spare(state, ctx, army)) / total
+    }
+
+    fn pick_main(&self, state: &MatchState, ctx: &Ctx) -> Option<u8> {
+        ctx.armies
+            .iter()
+            .copied()
+            .filter(|&a| Some(a) != self.settler && self.spare(state, ctx, a) > 0)
+            .filter(|&a| self.enemy.from(state, state.armies[usize::from(a)].tile) <= 16)
+            .max_by_key(|&a| (self.field_power(state, ctx, a), core::cmp::Reverse(a)))
     }
 
     pub fn wanted_at(&self, state: &MatchState, tile: u16) -> u16 {
@@ -120,51 +168,63 @@ fn ruins(state: &MatchState, ctx: &Ctx) -> Field {
     fields::build(state, ctx.seat, &sources)
 }
 
-/// The strongest army the seat can field, as plain power.
-fn strike_power(state: &MatchState, ctx: &Ctx) -> u32 {
-    ctx.armies
-        .iter()
-        .map(|&a| army_power(state, ctx.seat, state.armies[usize::from(a)].units))
-        .max()
+/// Power the strike needs to take the softest known city of a realm at war with the seat, with a margin.
+fn strike_need(state: &MatchState, ctx: &Ctx) -> u32 {
+    crate::rivals::others(state, ctx.seat)
+        .filter(|&o| stance_of(state, ctx.seat, o) == AT_WAR)
+        .filter_map(|o| crate::rivals::softest_city(state, ctx, o))
+        .map(|(_, d)| d * 23 / 20)
+        .min()
         .unwrap_or(0)
 }
 
-/// Estimated defence of a known enemy city: militia, walls and any garrison in sight.
-fn city_defence(state: &MatchState, ctx: &Ctx, slot: u8) -> u32 {
-    let city = &state.cities[usize::from(slot)];
-    let garrison: u32 = if ctx.sight.contains(city.tile) {
-        state
-            .armies
-            .iter()
-            .filter(|a| a.tile == city.tile && a.owner == city.owner)
-            .map(|a| army_power(state, a.owner, a.units) * 3 / 2)
-            .sum()
-    } else {
-        12
-    };
-    militia_power(state, city) + garrison
+/// Where field armies wait: a tile of the seat's next to the muster city, toward the enemy; else the city.
+fn camp(state: &MatchState, ctx: &Ctx, enemy: &Field, city: u8, active: bool) -> u16 {
+    let tile = state.cities[usize::from(city)].tile;
+    if !active {
+        return tile;
+    }
+    fields::neighbours(state, tile)
+        .filter(|&t| {
+            let entry = &state.tiles[usize::from(t)];
+            entry.owner == ctx.seat && entry.city == NONE && entry.terrain <= WASTES
+        })
+        .min_by_key(|&t| (enemy.at(t), t))
+        .unwrap_or(tile)
 }
 
-/// Targets worth marching on: cities the strike force could take, holdings to burn, weaker armies.
+/// Holdings to burn and weaker armies to catch, when no city is within the strike's reach.
+fn raid_targets(state: &MatchState, ctx: &Ctx, strike: u32) -> Vec<u16> {
+    let mut out: Vec<u16> = ctx
+        .sight
+        .iter()
+        .filter(|&t| {
+            let tile = &state.tiles[usize::from(t)];
+            let improved = last_seen_improvement(state, ctx.seat, t).is_some_and(|i| i != 0 && i != WONDER);
+            improved && tile.owner != NONE && tile.city == NONE && stance_of(state, ctx.seat, tile.owner) == AT_WAR
+        })
+        .collect();
+    out.extend(ctx.foes.iter().filter(|f| f.power * 10 < strike * 9).map(|f| f.tile));
+    out
+}
+
+/// Targets worth marching on: cities the strike force could take first; otherwise holdings to burn and
+/// weaker armies; otherwise any known land of the enemy.
 fn enemy(state: &MatchState, ctx: &Ctx) -> Field {
-    let strike = strike_power(state, ctx);
+    let strike = crate::rivals::strike_power(state, ctx);
     let mut sources = Vec::new();
     for c in 0..MAX_CITIES as u8 {
         if let Some(seen) = last_seen_city(state, ctx.seat, c) {
             let hostile = stance_of(state, ctx.seat, seen.owner) == AT_WAR && state.is_living(seen.owner);
-            if hostile && city_defence(state, ctx, c) * 10 < strike * 11 {
+            if hostile && crate::rivals::city_defence(state, ctx, c) * 10 < strike * 11 {
                 sources.push(state.cities[usize::from(c)].tile);
             }
         }
     }
-    for t in ctx.sight.iter() {
-        let tile = &state.tiles[usize::from(t)];
-        let improved = last_seen_improvement(state, ctx.seat, t).is_some_and(|i| i != 0 && i != WONDER);
-        if improved && tile.owner != NONE && tile.city == NONE && stance_of(state, ctx.seat, tile.owner) == AT_WAR {
-            sources.push(t);
-        }
+    if !sources.is_empty() {
+        return fields::build(state, ctx.seat, &sources);
     }
-    sources.extend(ctx.foes.iter().filter(|f| f.power * 10 < strike * 9).map(|f| f.tile));
+    sources.extend(raid_targets(state, ctx, strike));
     if sources.is_empty() {
         sources.extend((0..state.tile_count() as u16).filter(|&t| {
             let owner = state.tiles[usize::from(t)].owner;
@@ -179,17 +239,49 @@ fn defend(state: &MatchState, ctx: &Ctx, wanted: &[(u8, u16)]) -> Field {
         .iter()
         .filter(|&&(c, w)| {
             let tile = state.cities[usize::from(c)].tile;
-            garrison_units(state, ctx.seat, tile) < w && ctx.threat_to(tile) > 0
+            garrison_units(state, ctx.seat, tile) < w && ctx.war_threat_to(tile) > 0
         })
         .map(|&(c, _)| state.cities[usize::from(c)].tile)
         .collect();
     fields::build(state, ctx.seat, &sources)
 }
 
-/// The city where field armies gather: the capital if held, else the oldest city.
-pub fn muster(state: &MatchState, ctx: &Ctx) -> Option<u8> {
-    ctx.cities
+/// The city where field armies gather: at war, the city closest to the enemy; otherwise the capital if held,
+/// else the oldest city.
+pub fn muster(state: &MatchState, ctx: &Ctx, enemy: &Field, staging: bool) -> Option<u8> {
+    let at_war = staging || ctx.at_war_with_anyone(state);
+    ctx.cities.iter().copied().min_by_key(|&c| {
+        let city = &state.cities[usize::from(c)];
+        let front = if at_war { enemy.from(state, city.tile) } else { 0 };
+        (front, u8::from(city.capital == 0), c)
+    })
+}
+
+/// The tile of the softest city of a sworn partner a Chancellor may betray in the closing rounds.
+fn betrayal_mark(state: &MatchState, ctx: &Ctx) -> Option<u16> {
+    let realm = &state.realms[usize::from(ctx.seat)];
+    let late = ctx.round + 5 >= ctx.last_round;
+    if ctx.temper != crate::profile::CHANCELLOR || state.header.mode == BANNERS || !late || realm.oaths_broken > 0 {
+        return None;
+    }
+    if ctx.at_war_with_anyone(state) || crate::rivals::leaders(state).first() == Some(&ctx.seat) {
+        return None;
+    }
+    crate::rivals::others(state, ctx.seat)
+        .filter(|&o| matches!(stance_of(state, ctx.seat, o), TRUCE | ALLIANCE))
+        .filter_map(|o| crate::rivals::softest_city(state, ctx, o))
+        .min_by_key(|&(c, d)| (d, c))
+        .map(|(c, _)| state.cities[usize::from(c)].tile)
+}
+
+/// Enemies at war in reach of the city outgun its militia, walls and garrison.
+fn outmatched(state: &MatchState, ctx: &Ctx, slot: u8) -> bool {
+    let city = &state.cities[usize::from(slot)];
+    let garrison: u32 = state
+        .armies
         .iter()
-        .copied()
-        .min_by_key(|&c| (u8::from(state.cities[usize::from(c)].capital == 0), c))
+        .filter(|a| a.tile == city.tile && a.owner == ctx.seat)
+        .map(|a| army_power(state, ctx.seat, a.units) * 3 / 2)
+        .sum();
+    ctx.war_threat_to(city.tile) > militia_power(state, city) + garrison
 }

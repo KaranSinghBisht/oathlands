@@ -48,6 +48,7 @@ fn track_score(state: &MatchState, ctx: &Ctx, track: u8, cost: u16) -> i32 {
         (COIN, 0) => 6,
         (WAR, 0) if ctx.temper == REAVER => 10,
         (WAR, 1) if ctx.at_war_with_anyone(state) => 10,
+        (WAR, 2) if ctx.at_war_with_anyone(state) => 8,
         _ => 0,
     };
     score

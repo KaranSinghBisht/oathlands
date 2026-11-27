@@ -58,7 +58,7 @@ Each realm has **traits** (always on), one **unique unit** that replaces a stand
   on water can't be attacked by other realms and can't stay there more than one round.
 - **Unique unit, Tidemen** (replaces Spears): cost 3 grain; no defender bonus for the enemy from terrain when Tidemen attack out
   of water.
-- **Start:** everything within 4 tiles of the capital is already explored; +8 timber.
+- **Start:** everything within 4 tiles of the capital is already explored; +16 timber.
 
 ### Halloway, the Hearth Crowns
 - **Traits:** farms give +1 grain. City upgrades cost 30% less. City cap +1.
@@ -90,9 +90,14 @@ Empty seats are played by bots. Each bot has a temperament; all three use the sa
 
 | Temperament | Display name | Behaviour |
 |---|---|---|
-| `warden` | The Warden | Builds economy and forts, accepts truces, fights only when attacked or far ahead |
-| `reaver` | The Reaver | Recruits early, raids improvements, attacks the weakest neighbour it has met |
-| `chancellor` | The Chancellor | Rushes Lore and Coin, allies with the second-strongest realm against the strongest, and may break one oath in the last three rounds if that wins it the crown |
+| `warden` | The Warden | Builds economy and forts, offers truces to stronger neighbours, fights when attacked or when a neighbour is clearly weaker, distracted or running away with the crown |
+| `reaver` | The Reaver | Recruits early, masses one army, raids improvements and besieges the softest city of a weak or distracted neighbour; may break one truce in a match for a target too good to wait for |
+| `chancellor` | The Chancellor | Rushes Lore and Coin, swears flank truces, allies only against a shared enemy or a runaway leader, and may break one oath in the last three rounds if that wins it the crown |
+
+Every bot holds at most one alliance (two in matches of seven or eight realms), needs a common cause to make one
+and renounces it when the cause is gone. Wars start for reasons the bot can see: a shared border, a rare node it
+covets, a weaker or distracted neighbour, an oathbreaker, the ally of its enemy or a runaway leader. A Morrowveil bot
+of any temperament may break one truce in a match, since its oaths cost it little.
 
 ## 4. Names and code IDs
 

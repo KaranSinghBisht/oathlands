@@ -39,6 +39,8 @@ pub fn round(state: &MatchState) {
 pub fn orders(state: &MatchState, seat: u8, orders: &[Order]) {
     let list: Vec<String> = orders.iter().map(|o| format!("{o:?}")).collect();
     println!("  r{} seat {seat}: {}", state.header.round, list.join(" | "));
+    println!("    rivals:{}", bots::assess(state, seat));
+    println!("    plan: {}", bots::explain(state, seat, state.header.round_started_at));
 }
 
 /// Every attack an army could make right now, with its preview.
