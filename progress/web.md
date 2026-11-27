@@ -196,3 +196,165 @@ The 10 PNGs total 11 MB. If that's too heavy for the repo, keep three or four, o
   1920×1080. Check it once in a normal browser and once embedded at `app.bytearena.fun`.
 - **Banners (team) mode** is not shown specially: `team` is parsed and ignored. Lobby and generating phases show a
   note on the map, but no seat count, because the world view has none.
+
+## Fri Nov 27, ~2:30 PM: real engine, local replay, territory, visuals, smoothness
+
+Scope as before: `app/src`, `app/public`, `app/fixtures`, `app/screens`, `app/scripts` (the requested check script
+and two helpers) and this file. I did not touch `app/api/`, `app/package.json`, `app/vercel.json` or
+`app/vite.config.ts`. Nothing committed, pushed or deployed.
+
+### What changed
+
+- **The page renders the real world view.** Fixtures from the Node build of the engine
+  (`node scripts/real-fixtures.mjs`) are in `app/fixtures/real-*.json`: a lobby, Standard 4 realms at rounds 1 and
+  9 and finished, Large 6 at round 10, and Large 8 at rounds 1, 9 and 15 and finished. `fixtures/world.json` (the
+  example CONTRACT §5 points at) is now a pretty-printed copy of the real Standard 4, round 9 view. Any fixture
+  opens with `?fixture=<name>` on any watch URL (for example `/watch/x?fixture=real-large8-r9`). Each is loaded as
+  its own lazy chunk, so none of them weighs on a normal page load.
+- **`app/scripts/check-world.mjs`** checks a world view against what the page expects. It takes files or URLs:
+  `node scripts/check-world.mjs fixtures/*.json` or `node scripts/check-world.mjs http://…/api/world/<id>`. It checks:
+  - every field, enum, range and null rule;
+  - row-major tile order, and tile IDs against col and row;
+  - that every owner, seat and city reference resolves;
+  - `realms[].cities` and `realms[].tiles` against the arrays;
+  - events: strictly increasing `seq`, at most 128 of them, and known kinds (an unknown kind is a warning, not an
+    error).
+  It exits 1 on any error. One live relay match (`C2HLWGbj8aAYQ6iYD6SVdF`) passed.
+- **Local replay with the real rules** (`src/replay/`). `/watch/local-<seed>?seats=4..8&map=standard|large&length=skirmish|standard`
+  (plus `skip=<rounds>` and `speed=1|2|4`). The pieces:
+  - A Web Worker loads `app/wasm/web` and drives `ReplayDriver` (`driver.ts`): `simNew` and `simStart`, then one
+    order at a time.
+  - Seats take turns one order each, and each bot re-plans with `botTurn` before every order, so realms act side by
+    side as they would on-chain.
+  - The worker posts a world view after every visible order: 250 ms of match time for map orders (move, found,
+    build, recruit, upgrade), 110 ms for paperwork (research, trade, diplomacy), 900 ms at a round boundary.
+  - The engine advances the round itself when the last realm ends its turn; the driver detects that and resets its
+    per-round order cap of 24.
+  - Pause, 1×, 2× and 4× sit at the bottom of the map for local replays only. The relay view has no controls.
+  - The header chip says "Local replay · real rules, no chain" ("Local replay" in the compact header) and the
+    countdown ring is hidden.
+  - Old `/watch/demo-<n>` links become a local replay with n seats.
+  - The landing page's background is a local replay (seed 2026, 8 realms, Large, starting at round 7, 2×). Its "Demo
+    replay" button and the error fallbacks go to a random local seed.
+  - The scripted mock now runs only with `?fixture=1`.
+- **Territory reads at a glance** (`map3d/tint.ts`, `borders.ts`, `capitals.ts`):
+  - Owned ground is blended toward the realm colour in the shader. The blend is strongest at ground level and fades
+    with height, so trees, hills and roofs keep their shapes. Very dark realm colours are lifted for the tint.
+  - Unowned explored land is slightly muted, so a green realm still stands out against grass.
+  - Every outer border gets a bold realm-colour line, a soft glow fading inward and a low curtain of light standing
+    on the edge.
+  - Where two realms touch: a dark seam between both colours and a taller curtain, which turns red and pulses when
+    they are at war.
+  - Each capital flies a tall standard with a large banner and a turning gold crown. Capital labels are gilded.
+  - The flat map and minimap get the same treatment: a 42% fill (62% on the minimap), a bold border with a dark
+    under-stroke, a seam where realms touch (red and dashed at war), a halo on capitals and a dashed ring for walls.
+  - All tinted materials share one shader program (`customProgramCacheKey`).
+- **Missing visuals finished:**
+  - Rare-node badges: six kinds, each a coloured disc with an icon. Warhorses use the knight, yew the bow,
+    starmetal a diamond, salt a flask, amber a pouch and runestones a rhombus. Four new Kenney icons were added to
+    `public/assets/icons/` and to CREDITS.md.
+  - Ruin badges: the Cartography ruins glyph on parchment.
+  - A map key lists the features present on explored tiles.
+  - Saltreach docks: `building-dock` on the first water tile beside each Saltreach city.
+  - Wonders: one of watermill, mansion, tower or smelter, gold, at 1.3×.
+  - Walls, forts and the three district buildings were already modelled and are confirmed with real data.
+  - City models are scaled by level, and labels name the level (Hamlet, Town, Citadel; Citadels gilded).
+  - Army size badges were already there.
+- **Smoothness:**
+  - `map3d/warmup.ts` compiles and renders once, at load, every shader the map can use: tile materials for each
+    realm in the match, banners, standards, badges, borders and every effect material. The effects now build their
+    materials through the same factories.
+  - The shadow map is redrawn only when tiles change or animate (`shadowMap.autoUpdate = false`); banners no longer
+    cast shadows.
+  - Tiles, parchment, borders and badges are rebuilt only when a signature of what they draw changes. Armies,
+    standards and labels update on every view.
+  - The device pixel ratio is capped at 2.
+  - three.js and the 3D map are a lazy chunk (`LazyMap3D.tsx`) behind an error boundary that falls back to the flat
+    map. The main chunk went from 925 KB to 230 KB.
+  - Relay polling still never pauses on focus or visibility, and the replay paces itself inside the worker.
+- **Lobby and waiting states.** For `lobby` and `generating`, a parchment card replaces the map: mode, map size and
+  length, "N seats taken · M realms picked", and each seat with its callsign, Agent or Bot tag, and realm or
+  "Choosing a realm…". A relay 404 shows "No such match" with links home and to a local replay; other errors show
+  the server's answer with the same links.
+
+### Real output versus the mock, and what I fixed
+
+| Real world view | Mock or page assumption before | Now |
+|---|---|---|
+| `seat` is `null` on `round_advanced` and on a match won with no sovereign | always a number (`-1` from the normaliser) | `GameEvent.seat: number \| null` through cues, banners, chronicle and colours; the mock emits `null` |
+| `realm`, `epithet`, `color`, `emblem` are `null` in the lobby until a seat picks; `age` is 0 | the normaliser assigned a realm by seat number | `Realm.picked`; unpicked seats show "Choosing a realm…" in grey |
+| `realms[].emblem` and `temperament` (temperament on every seat, agents too); top-level `winnerTeam`; `offers[].expiresRound` | absent | typed, normalised, emitted by the mock; emblems come from `emblem` |
+| `stances` lists only met pairs | the mock listed every pair, including unmet | the mock omits unmet pairs |
+| Event ring of 128; first contacts, battles and treaties can all land in one batch | 32 or 80 events | the mock window is 128; the chronicle keeps 240 lines; cues are spread over the real update interval (2 s for the relay, 110 to 900 ms for a replay) |
+| `battle_won`: "X defeated Y at H6, losing 3 and killing 2." `battle_lost`: "X was repulsed by Y at H6, …" | "36 vs 30" | callout "2 slain · 3 lost", or "Repulsed!" in the defender's colour |
+| `city_captured`: "… captured Deepforge (E13) from Dunmarrow (+8 Renown)." (+15 for a capital) | "the X capital, 20 vs 6" | a capital is detected by "+15" or the city's flag; the callout is "Capital taken" or "City taken" |
+| `oath_broken`: "… broke its oath to Y and declared war (-8 Renown)." (−4 for Morrowveil) | a fixed "−8 Renown, Shaken for 2 rounds" | the ribbon reads the number from the sentence |
+| `treaty_signed`: "swore a truce" or "swore an alliance" (no length) | "a 5-round truce" | "Sworn until round N" from the stance's `endsRound` |
+| `age_advanced`: "entered the Age of Banners." | the realm's current age | the age is read from the sentence |
+| `built` covers improvements, walls ("raised walls around …") and wonders ("raised The Lantern Library at …") | one effect | separate effects for walls and wonders (gold column, rings, sparks) |
+| `alliance_renounced`, `tribute_sent`, `abdicated`, `traded`, `treaty_refused`, `explored` | no treatment | every engine kind is in one table (`effects/kinds.ts`): effect, chronicle loudness, blood colour. Renounce and abdicate get ribbons, tribute plays gold at both capitals; an unknown kind is a plain chronicle line |
+| `feature` is `none`, `ruin`, `horses`, `yew`, `starmetal`, `salt`, `amber` or `runes` | free text | an enum, with badges |
+| `recruited`: "raised 3 Yew Wardens at Thornwood (F10)" | "raised 3 archers at X" | the mock uses the engine's phrasing for every kind (marched, met, took … from a ruin, burned Y's holding, learned Charter, grew X (B9) into a Town, won the crown by renown, has fallen) |
+
+### Commands run (in `app/`) and results
+
+| Command | Result |
+|---|---|
+| `node scripts/real-fixtures.mjs` | 9 fixtures plus `world.json`, 1 to 61 KB each, 392 KB in all; zero refused orders |
+| `node scripts/check-world.mjs fixtures/*.json` | all 11 ok (9 real, `world.json`, `mock-demo6.json`); exit 0 |
+| `node scripts/check-world.mjs http://localhost:5199/api/world/C2HLWGbj8aAYQ6iYD6SVdF` (relay dev server, read only) | ok, 41.9 KB. Two other relay matches answered 503 at the time |
+| `npx esbuild scripts/check-replay.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/check-replay.mjs && node node_modules/.cache/check-replay.mjs` | runs the browser's `ReplayDriver` on the Node build: 5 matches (4 to 8 seats, Standard and Large, Skirmish and Standard, one with `skip=5`) all finish, 0 refused orders, the largest view is 66 KB, and an 8-realm match is 850 visible orders (about 3 to 4 minutes at 1×) |
+| `npm run fixture` | the mock still plays every loud kind ("missing loud kinds: none" for demo-4, 6, 8 and x1); it now writes `fixtures/mock-demo6.json` instead of `world.json` |
+| `npm run typecheck` | passes (app, scripts, and the relay's `api/` project) |
+| `npm run build` | passes, with no chunk warning: `index` 230 KB (76 KB gzip), `Map3D` 696 KB (180 KB gzip), `replay.worker` 11 KB, `oathlands_bg.wasm` 611 KB (213 KB gzip), and the fixtures as separate lazy chunks |
+| `rg "console\.(log\|debug\|info)\|innerHTML\|dangerouslySetInnerHTML" src scripts` | nothing in my files |
+
+### Frame rate
+
+I measured in headless Chromium on this Mac's GPU (Playwright with `--use-angle=metal`; the renderer reported
+"ANGLE Metal Renderer: Apple M5 Max") at 1920×1080:
+- **Static Large 8-realm fixture, device pixel ratio 1:** 60.0 fps, 95th-percentile frame 16.7 ms.
+- **Local replay, 8 realms, Large map, 4×, device pixel ratio 2, 25 seconds from load (rounds 1 to 9):** 60.0 fps.
+  In the measured window (after load) the 99th-percentile and worst frames were 16.8 ms, and no frame took over
+  25 ms, through first contacts, battles, foundings and age-ups. The worst frame during load (warm-up compile
+  included) was 50 ms.
+- **SwiftShader (software WebGL):** about 10 fps at 1920×1080 on the Large map. It's only useful as a lower bound.
+
+I haven't measured on a weaker GPU or inside the Byte iframe.
+
+### Screenshots (`app/screens/v2-*`, 9.2 MB in all)
+
+| File | Shows |
+|---|---|
+| `v2-large8-midgame-3d-1920.png` | local replay seed 42, 8 realms, Large, round 9: territory, borders, standards, badges, map key, speed controls, a first-contact ribbon |
+| `v2-large8-midgame-flat-1920.png` | the same match on the flat map (`flat=1`) |
+| `v2-std4-3d-1920.png` | local replay seed 7, 4 realms, Standard, round 8 or 9 |
+| `v2-lobby-1920.png` | the waiting screen from `real-lobby` (2 seats taken, 1 realm picked) |
+| `v2-victory-1920.png` | the victory card from `real-large8-finished` (Vesperine by Renown) |
+| `v2-large8-3d-960.png` | 960×540 compact layout, same replay |
+| `v2-notfound-1920.png` | "No such match" for a relay 404 (taken on the dev server against the relay's real 404) |
+| `v2-landing-1920.png` | the landing page over the real-engine background match |
+| `v2-territory-closeup.png` | crop of `real-large8-r15`: tint, border lines, war and peace seams, ruin and rare badges |
+
+All except the not-found and close-up shots come from `vite preview` of the production build. Every run reported
+no page errors, apart from expected failures from the relay dev server (404, 502). I ran the Vite dev server and
+later `vite preview` on port 5199; both are stopped and the port is free. The old screenshots are untouched; delete
+any you don't want.
+
+### Still missing, or for the lead
+
+- **The world view has no seat total in the lobby.** The waiting screen can say "2 seats taken" but not "2 of 6".
+  If the lead wants that, `worldView` could add `seatsTotal` and `agentsRequired` (a CONTRACT §5 change).
+- **`generating` never appears in a local replay**, because `simStart` runs map generation to the end. The page
+  renders that phase with the waiting card; I checked the lobby card with real data but not `generating`.
+- **Four kinds never fired** in about 55 real bot matches: `battle_lost`, `realm_eliminated`, `alliance_renounced`
+  and `abdicated`. Alliances did form in local replays. Those kinds are handled, and the mock fires `battle_lost`,
+  `realm_eliminated` and `abdicated`, but I haven't seen them with real data.
+- **Which wonder stands on a tile isn't in the world view** (and `other` is null on `built`), so the model is picked
+  by tile hash, not by wonder. The same goes for pillage: the engine doesn't record which improvement burned.
+- **Banners (team) mode** still isn't shown specially (`team` and `winnerTeam` are parsed).
+- **Reading a relay world view also cranks the match** (CONTRACT §6). My few `GET /api/world` calls for the checker
+  and screenshots may have advanced the relay's devnet matches. I made no `POST` calls. The relay dev server
+  (port 8788) stopped answering around 2:19 PM.
+- **The repo got heavier.** Fixtures add 392 KB, `mock-demo6.json` 56 KB, and the screenshots 9.2 MB (on top of
+  the earlier 11 MB).

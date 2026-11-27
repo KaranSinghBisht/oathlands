@@ -1,7 +1,7 @@
 // Mock match state and the helpers every mock module shares (claiming land, exploring, emitting events).
 
 import { hexDistance, neighbours, tileId, type ColRow } from "../data/hex";
-import type { GameEvent, Improvement, StanceKind, Terrain, Units } from "../data/types";
+import type { Feature, GameEvent, Improvement, StanceKind, Terrain, Units } from "../data/types";
 import { REALMS, type RealmInfo } from "../strings";
 import { generateMap, passable } from "./mapgen";
 import { fakeSignature, hashString, mulberry32, shuffle, type Rng } from "./rng";
@@ -12,7 +12,7 @@ export interface MTile {
   col: number;
   row: number;
   terrain: Terrain;
-  feature: string;
+  feature: Feature;
   owner: number | null;
   city: number | null;
   claimedBy: number | null;
@@ -71,7 +71,8 @@ export interface MOffer {
   from: number;
   to: number;
   kind: "truce" | "alliance";
-  rounds: number | null;
+  rounds: number;
+  expiresRound: number;
 }
 
 export interface MState {
@@ -134,7 +135,7 @@ export function realmName(s: MState, seat: number): string {
 
 export function emit(
   s: MState,
-  e: { seat: number; kind: string; tile?: number | null; other?: number | null; text: string; why?: string | null },
+  e: { seat: number | null; kind: string; tile?: number | null; other?: number | null; text: string; why?: string | null },
 ): void {
   s.seq += 1;
   const signed = e.kind !== "explored";

@@ -13,3 +13,4 @@ assets-src/
 test-ledger/
 app/screens/*
 !app/screens/watch-1920-midgame.png
+!app/screens/v2-large8-midgame-3d-1920.png

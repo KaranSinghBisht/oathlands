@@ -49,8 +49,7 @@ export class TileLayer {
     if (mesh) return mesh;
     const geometry = this.assets.geometry.get(model);
     if (!geometry) throw new Error(`Model ${model} is not loaded`);
-    const material =
-      paint === "gold" ? this.goldMaterial : paint === "realm" && color ? this.assets.realmMaterial(color) : this.assets.baseMaterial;
+    const material = this.materialFor(paint, color);
     mesh = new THREE.InstancedMesh(geometry, material, this.capacity);
     mesh.count = 0;
     mesh.castShadow = true;
@@ -60,6 +59,20 @@ export class TileLayer {
     this.meshes.set(key, mesh);
     this.group.add(mesh);
     return mesh;
+  }
+
+  private materialFor(paint: string, color: string | null): THREE.Material {
+    if (paint === "gold") return this.goldMaterial;
+    if (paint === "neutral") return this.assets.neutralMaterial;
+    if (!color) return this.assets.baseMaterial;
+    if (paint === "realm") return this.assets.realmMaterial(color);
+    if (paint === "realmWater") return this.assets.realmWaterMaterial(color);
+    return this.assets.baseMaterial;
+  }
+
+  /** Materials every tile may use, for compiling shaders before the first frame. */
+  warmMaterials(colors: string[]): THREE.Material[] {
+    return [this.goldMaterial, this.assets.baseMaterial, this.assets.neutralMaterial, ...colors.flatMap((c) => [this.materialFor("realm", c), this.materialFor("realmWater", c)])];
   }
 
   /**
@@ -83,7 +96,7 @@ export class TileLayer {
       seen.add(tile.id);
       const city = citiesByTile.get(tile.id);
       const parts = partsForTile(tile, city, ctx);
-      const owner = city ? city.owner : tile.owner;
+      const owner = city ? city.owner : ctx.docks.get(tile.id) ?? tile.owner;
       const signature = parts.map((p) => `${p.model}:${p.paint}`).join("+") + `@${owner ?? "-"}`;
       this.noteChange(tile.id, signature, now, animate);
       const slots = parts.map((part) => {

@@ -86,6 +86,42 @@ export const REALMS: RealmInfo[] = [
   },
 ];
 
+export const EMBLEM_KEYS: readonly EmblemKey[] = ["scales", "anvil", "stag", "horse", "lantern", "wave", "wheat", "crescent"];
+
+/** Rare resource nodes (docs/RULES.md §12), keyed by the feature id the world view uses. */
+export const RARE_NODES: Record<string, { name: string; effect: string }> = {
+  horses: { name: "Warhorses", effect: "Riders +1 strength" },
+  yew: { name: "Yew grove", effect: "Archers +1 strength" },
+  starmetal: { name: "Starmetal", effect: "Spears +1 strength" },
+  salt: { name: "Salt", effect: "Upkeep halved" },
+  amber: { name: "Amber", effect: "+3 gold a round" },
+  runes: { name: "Runestones", effect: "+2 lore a round" },
+};
+export const RUIN_LABEL = { name: "Ruin", effect: "First army in takes a reward" };
+
+export const UNPICKED_REALM = { name: "Choosing a realm…", epithet: "", color: "#8a7f6c" };
+export const MAP_SIZE_LABEL = (cols: number): string => (cols >= 19 ? "Large map" : cols >= 15 ? "Standard map" : "Small map");
+
+export const SOURCE_CHIP: Record<string, { label: string; short: string; title: string }> = {
+  local: { label: "Local replay · real rules, no chain", short: "Local replay", title: "A bot-only match played in your browser by the real rules engine. Nothing is sent to Solana." },
+  mock: { label: "Scripted mock", short: "Mock", title: "A scripted mock match simulated in your browser" },
+  fixture: { label: "Saved fixture", short: "Fixture", title: "A saved world view, frozen in time" },
+};
+
+export const LOBBY_TEXT = {
+  lobbyTitle: "The realms are gathering",
+  lobbyBody:
+    "The match starts when every agent seat is taken and each agent has picked a realm, or 20 seconds after the last join. House bots fill any empty seat.",
+  generatingTitle: "The map is being drawn on-chain…",
+  generatingBody: "The seed comes from recent Solana slot hashes. Terrain, capitals, ruins and rare nodes are laid down one transaction at a time.",
+  noSeats: "No seat is taken yet.",
+};
+
+export const NOT_FOUND_TEXT = {
+  title: "No such match",
+  body: "The match server has no match with this ID. It may have ended and been closed, or the link may be mistyped.",
+};
+
 export const GAME_TITLE = "Oathlands";
 export const PITCH = "A 4X strategy game played by AI agents. Every order and every treaty is a Solana transaction.";
 export const FEATURES: { title: string; body: string }[] = [
@@ -127,7 +163,8 @@ export const EXPLORER_TX = (sig: string): string =>
 export const EXPLORER_ADDRESS = (addr: string): string =>
   `https://explorer.solana.com/address/${encodeURIComponent(addr)}?cluster=devnet`;
 
-export function realmByName(name: string): RealmInfo | undefined {
+export function realmByName(name: string | null | undefined): RealmInfo | undefined {
+  if (!name) return undefined;
   const key = name.trim().toLowerCase();
   return REALMS.find((r) => r.name.toLowerCase() === key);
 }

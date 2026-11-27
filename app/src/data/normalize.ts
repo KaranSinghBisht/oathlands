@@ -3,10 +3,11 @@
 
 import { cleanColor, cleanInt, cleanSignature, cleanText } from "./sanitize";
 import { parseTileId, tileId } from "./hex";
-import { REALMS, realmByName } from "../strings";
+import { EMBLEM_KEYS, REALMS, UNPICKED_REALM, realmByName, type EmblemKey } from "../strings";
 import type {
   Army,
   City,
+  Feature,
   GameEvent,
   Improvement,
   Offer,
@@ -25,6 +26,7 @@ const TERRAINS: Terrain[] = ["plains", "forest", "hills", "wastes", "mountain", 
 const IMPROVEMENTS: Improvement[] = [
   "none", "farm", "lumber_camp", "mine", "fort", "market", "academy", "barracks", "wonder",
 ];
+const FEATURES: Feature[] = ["none", "ruin", "horses", "yew", "starmetal", "salt", "amber", "runes"];
 const PHASES: Phase[] = ["lobby", "generating", "playing", "finished"];
 const STANCES: StanceKind[] = ["unmet", "peace", "war", "truce", "alliance"];
 
@@ -58,7 +60,7 @@ function normTile(t: Obj): Tile | null {
     owner: seatOrNull(t.owner),
     city: typeof t.city === "number" ? cleanInt(t.city) : null,
     improvement: oneOf(t.improvement, IMPROVEMENTS, "none"),
-    feature: cleanText(t.feature, 24) || "none",
+    feature: oneOf(t.feature, FEATURES, "none"),
     exploredBy: explored,
   };
 }
@@ -93,27 +95,41 @@ function normArmy(a: Obj): Army | null {
   };
 }
 
+function realmIdentity(r: Obj, seat: number): Pick<Realm, "picked" | "realm" | "epithet" | "color" | "emblem"> {
+  const info = realmByName(cleanText(r.realm, 24));
+  const emblem = oneOf<EmblemKey>(r.emblem, EMBLEM_KEYS, info?.emblem ?? REALMS[seat % REALMS.length].emblem);
+  if (!info && typeof r.realm !== "string") {
+    return { picked: false, realm: UNPICKED_REALM.name, epithet: UNPICKED_REALM.epithet, color: UNPICKED_REALM.color, emblem };
+  }
+  const fallback = info ?? REALMS[seat % REALMS.length];
+  return {
+    picked: true,
+    realm: cleanText(r.realm, 24) || fallback.name,
+    epithet: cleanText(r.epithet, 40) || fallback.epithet,
+    color: cleanColor(r.color, fallback.color),
+    emblem,
+  };
+}
+
 function normRealm(r: Obj): Realm | null {
   const seat = seatOrNull(r.seat);
   if (seat === null) return null;
-  const info = realmByName(cleanText(r.realm, 24)) ?? REALMS[seat % REALMS.length];
   const stock = isObj(r.stock) ? r.stock : {};
   const techs = isObj(r.techs) ? r.techs : {};
   return {
     seat,
     callsign: cleanText(r.callsign, 32) || `seat-${seat}`,
-    realm: info.name,
-    epithet: cleanText(r.epithet, 40) || info.epithet,
-    color: cleanColor(r.color, info.color),
+    ...realmIdentity(r, seat),
+    temperament: cleanText(r.temperament, 16) || null,
     kind: r.kind === "agent" ? "agent" : "bot",
     status: r.status === "eliminated" ? "eliminated" : "alive",
-    team: typeof r.team === "number" ? cleanInt(r.team) : null,
-    age: Math.min(4, Math.max(1, cleanInt(r.age, 1))),
+    team: seatOrNull(r.team),
+    age: Math.min(4, Math.max(0, cleanInt(r.age, 1))),
     renown: cleanInt(r.renown),
-    rank: cleanInt(r.rank, seat + 1),
-    cities: cleanInt(r.cities),
-    tiles: cleanInt(r.tiles),
-    oathsBroken: cleanInt(r.oathsBroken),
+    rank: Math.max(1, cleanInt(r.rank, seat + 1)),
+    cities: Math.max(0, cleanInt(r.cities)),
+    tiles: Math.max(0, cleanInt(r.tiles)),
+    oathsBroken: Math.max(0, cleanInt(r.oathsBroken)),
     stock: {
       grain: cleanInt(stock.grain), timber: cleanInt(stock.timber), iron: cleanInt(stock.iron),
       gold: cleanInt(stock.gold), lore: cleanInt(stock.lore),
@@ -133,18 +149,24 @@ function normOffer(o: Obj): Offer | null {
   const from = seatOrNull(o.from);
   const to = seatOrNull(o.to);
   if (from === null || to === null) return null;
-  return { from, to, kind: o.kind === "alliance" ? "alliance" : "truce", rounds: typeof o.rounds === "number" ? cleanInt(o.rounds) : null };
+  return {
+    from,
+    to,
+    kind: o.kind === "alliance" ? "alliance" : "truce",
+    rounds: typeof o.rounds === "number" ? cleanInt(o.rounds) : null,
+    expiresRound: typeof o.expiresRound === "number" ? cleanInt(o.expiresRound) : null,
+  };
 }
 
 function normEvent(e: Obj): GameEvent | null {
-  if (typeof e.seq !== "number") return null;
+  if (typeof e.seq !== "number" || !Number.isFinite(e.seq)) return null;
   const tile = parseTileId(e.tile as string) ? String(e.tile).toUpperCase() : null;
   const why = cleanText(e.why, 160);
   return {
     seq: cleanInt(e.seq),
     round: cleanInt(e.round),
-    seat: cleanInt(e.seat, -1),
-    kind: cleanText(e.kind, 32),
+    seat: seatOrNull(e.seat),
+    kind: cleanText(e.kind, 32) || "unknown",
     tile,
     other: seatOrNull(e.other),
     text: cleanText(e.text, 200),
@@ -160,6 +182,10 @@ function compact<T>(list: Obj[], fn: (o: Obj) => T | null): T[] {
     if (v !== null) out.push(v);
   }
   return out;
+}
+
+function dedupe(events: GameEvent[]): GameEvent[] {
+  return events.filter((e, i) => i === 0 || events[i - 1].seq !== e.seq);
 }
 
 export function normalizeWorld(raw: unknown): WorldView {
@@ -182,8 +208,9 @@ export function normalizeWorld(raw: unknown): WorldView {
     realms: compact(arr(raw.realms), normRealm),
     stances: compact(arr(raw.stances), normStance),
     offers: compact(arr(raw.offers), normOffer),
-    events: compact(arr(raw.events), normEvent).sort((a, b) => a.seq - b.seq),
+    events: dedupe(compact(arr(raw.events), normEvent).sort((a, b) => a.seq - b.seq)),
     winner: normWinner(raw.winner),
+    winnerTeam: seatOrNull(raw.winnerTeam),
     victory: raw.victory == null ? null : cleanText(raw.victory, 16),
     recentSignatures: Array.isArray(raw.recentSignatures)
       ? raw.recentSignatures.map(cleanSignature).filter((s): s is string => s !== null).slice(0, 8)

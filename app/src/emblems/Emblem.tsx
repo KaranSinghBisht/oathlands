@@ -1,10 +1,6 @@
 import type { CSSProperties } from "react";
-import { REALMS, realmByName, type EmblemKey } from "../strings";
+import type { EmblemKey } from "../strings";
 import { EMBLEM_GLYPHS } from "./glyphs";
-
-export function emblemFor(realmName: string, seat: number): EmblemKey {
-  return (realmByName(realmName) ?? REALMS[seat % REALMS.length]).emblem;
-}
 
 interface Props {
   kind: EmblemKey;

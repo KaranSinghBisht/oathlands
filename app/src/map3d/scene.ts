@@ -1,21 +1,23 @@
 // The 3D map: renderer, lights, layers and the frame loop. React owns none of this; Map3D.tsx drives it.
 
 import * as THREE from "three";
-import { parseTileId } from "../data/hex";
-import type { Army, City, Tile, WorldView } from "../data/types";
+import type { WorldView } from "../data/types";
 import type { Bubble, Cue } from "../effects/cues";
 import { ArmyLayer } from "./armies";
 import { loadMapAssets, type MapAssets } from "./assets";
 import { BorderLayer } from "./borders";
+import { CapitalLayer } from "./capitals";
 import { playCue } from "./cuePlayer";
+import { FeatureLayer } from "./features";
 import { FxLayer } from "./fx";
 import { LabelLayer } from "./labels";
-import { syncBubbles, syncCityLabels } from "./mapLabels";
+import { syncBubbles } from "./mapLabels";
 import { Layout } from "./layout";
-import { surfaceHeight } from "./models";
 import { ParchmentLayer } from "./parchment";
 import { CameraRig } from "./rig";
+import { applyWorld } from "./sync";
 import { TileLayer } from "./tiles";
+import { prewarm } from "./warmup";
 
 export interface MapViewOptions {
   /** Show the world through one realm's explored tiles; null shows everything any realm has explored. */
@@ -28,23 +30,31 @@ export interface SceneParts {
   tiles: TileLayer;
   parchment: ParchmentLayer;
   borders: BorderLayer;
+  features: FeatureLayer;
+  capitals: CapitalLayer;
   armies: ArmyLayer;
   fx: FxLayer;
   rig: CameraRig;
   labels: LabelLayer;
   world: WorldView | null;
-  colorOf: (seat: number) => string;
+  /** What the ground was last built from; see sync.ts. */
+  groundKey: string;
+  colorOf: (seat: number | null) => string;
   tilePos: (id: string | null, lift?: number) => THREE.Vector3 | null;
 }
 
+const MAX_PIXEL_RATIO = 2;
+
 export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Only tiles cast shadows; the map is redrawn into the shadow map when they change or animate, not every frame.
+  renderer.shadowMap.autoUpdate = false;
   return renderer;
 }
 
@@ -112,18 +122,20 @@ export class MapScene {
     const layout = new Layout(world.map.cols, world.map.rows);
     const capacity = world.map.cols * world.map.rows;
     const labels = new LabelLayer(this.host);
-    const rig = new CameraRig(layout, this.canvas, this.reducedMotion);
     const parts: SceneParts = {
-      layout, labels, rig, world: null,
+      layout, labels, world: null, groundKey: "",
+      rig: new CameraRig(layout, this.canvas, this.reducedMotion),
       tiles: new TileLayer(this.assets, layout, capacity),
       parchment: new ParchmentLayer(this.assets, layout, capacity),
       borders: new BorderLayer(layout),
+      features: new FeatureLayer(this.assets, layout),
+      capitals: new CapitalLayer(layout),
       armies: new ArmyLayer(layout, labels, this.reducedMotion),
       fx: new FxLayer(this.reducedMotion),
       colorOf: () => "#888888",
       tilePos: () => null,
     };
-    this.scene.add(parts.parchment.group, parts.tiles.group, parts.borders.group, parts.armies.group, parts.fx.group);
+    this.scene.add(...this.groups(parts));
     const half = Math.max(layout.width, layout.depth) / 2 + 2;
     Object.assign(this.sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 50 });
     this.sun.shadow.camera.updateProjectionMatrix();
@@ -132,34 +144,20 @@ export class MapScene {
     return parts;
   }
 
+  private groups(p: SceneParts): THREE.Object3D[] {
+    return [p.parchment.group, p.tiles.group, p.borders.group, p.features.group, p.capitals.group, p.armies.group, p.fx.group];
+  }
+
   setWorld(world: WorldView, view: MapViewOptions): void {
     if (this.disposed) return;
     const first = !this.parts || !this.parts.layout.same(world.map.cols, world.map.rows);
     const viewChanged = view.seat !== this.view.seat || view.highlight !== this.view.highlight;
     const p = first ? this.build(world) : (this.parts as SceneParts);
+    if (first) prewarm(this.renderer, this.scene, p.rig.camera, p, world.realms.map((r) => r.color));
     this.view = view;
-    p.world = world;
-    const colors = new Map(world.realms.map((r) => [r.seat, r.color]));
-    p.colorOf = (seat) => colors.get(seat) ?? "#8a8a8a";
-    const tilesById = new Map(world.tiles.map((t) => [t.id, t]));
-    p.tilePos = (id, lift = 0) => {
-      const cr = parseTileId(id);
-      return cr ? p.layout.at(cr.col, cr.row, surfaceHeight(tilesById.get(id ?? "")) + lift) : null;
-    };
-    const seen = (t: Tile) => (view.seat === null ? t.exploredBy.length > 0 : t.exploredBy.includes(view.seat));
-    const citiesByTile = new Map<string, City>(world.cities.map((c) => [c.tile, c]));
-    const now = performance.now();
-    const ctx = { tilesById, cols: world.map.cols, rows: world.map.rows, realmNameOf: (s: number) => world.realms.find((r) => r.seat === s)?.realm ?? "" };
-    p.tiles.update(world.tiles, citiesByTile, seen, p.colorOf, ctx, now, !first && !viewChanged && !this.reducedMotion);
-    p.parchment.update(world.tiles, (t) => !seen(t));
-    p.borders.update(world.tiles, seen, p.colorOf);
-    const armyVisible = (a: Army) => view.seat === null || a.owner === view.seat || !!tilesById.get(a.tile)?.exploredBy.includes(view.seat);
-    p.armies.update(world.armies, tilesById, armyVisible, p.colorOf, now);
-    const cityVisible = (c: City) => {
-      const t = tilesById.get(c.tile);
-      return (!!t && seen(t)) || c.owner === view.seat;
-    };
-    syncCityLabels(p, world, cityVisible, view.highlight, now);
+    const animate = !first && !viewChanged && !this.reducedMotion;
+    const rebuilt = applyWorld(p, world, view, { now: performance.now(), animate, force: first || viewChanged });
+    if (rebuilt) this.renderer.shadowMap.needsUpdate = true;
   }
 
   play(cues: Cue[]): void {
@@ -197,8 +195,11 @@ export class MapScene {
       due.filter((c) => this.cueVisible(c)).forEach((c) => playCue(p, c, now));
     }
     syncBubbles(p, this.bubbles, now, this.view.seat, this.host.clientWidth < 900 ? 2 : 3);
-    p.tiles.tick(now);
+    if (p.tiles.tick(now)) this.renderer.shadowMap.needsUpdate = true;
     p.armies.tick(now);
+    p.capitals.tick(now);
+    p.features.tick(now);
+    p.borders.tick(now);
     p.fx.tick(now);
     p.rig.tick(now);
     this.renderer.render(this.scene, p.rig.camera);
@@ -208,14 +209,8 @@ export class MapScene {
   private teardownParts(): void {
     const p = this.parts;
     if (!p) return;
-    [p.parchment.group, p.tiles.group, p.borders.group, p.armies.group, p.fx.group].forEach((g) => this.scene.remove(g));
-    p.tiles.dispose();
-    p.parchment.dispose();
-    p.borders.dispose();
-    p.armies.dispose();
-    p.fx.dispose();
-    p.rig.dispose();
-    p.labels.dispose();
+    this.groups(p).forEach((g) => this.scene.remove(g));
+    [p.tiles, p.parchment, p.borders, p.features, p.capitals, p.armies, p.fx, p.rig, p.labels].forEach((l) => l.dispose());
     this.parts = null;
   }
 

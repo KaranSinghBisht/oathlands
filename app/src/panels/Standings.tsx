@@ -1,5 +1,5 @@
 import type { Realm } from "../data/types";
-import { Emblem, emblemFor } from "../emblems/Emblem";
+import { Emblem } from "../emblems/Emblem";
 import { AGE_NUMERALS, AGES, KIND_LABEL } from "../strings";
 import { Icon } from "../ui/icons";
 
@@ -15,7 +15,7 @@ function Row({ r, leader, highlight }: { r: Realm; leader: boolean; highlight: b
   return (
     <li className={cls} style={{ ["--realm" as string]: r.color }}>
       <span className="standing__rank">{leader ? <Icon name="crownA" title="Leader" className="standing__crown" /> : r.rank}</span>
-      <Emblem kind={emblemFor(r.realm, r.seat)} color={r.color} size={30} dim={out} />
+      <Emblem kind={r.emblem} color={r.color} size={30} dim={out} />
       <span className="standing__who">
         <span className="standing__realm">{r.realm}</span>
         <span className="standing__callsign">

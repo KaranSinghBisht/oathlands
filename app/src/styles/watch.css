@@ -197,8 +197,14 @@ a.hud__sig:hover {
 .is-compact .hud__sig-caption {
   font-size: 10px;
 }
-.is-compact .chip--mock {
+.chip__short {
   display: none;
+}
+.is-compact .chip__long {
+  display: none;
+}
+.is-compact .chip__short {
+  display: inline;
 }
 
 /* View toggle */
@@ -298,26 +304,6 @@ a.hud__sig:hover {
   z-index: 4;
   right: 14px;
   top: 14px;
-}
-
-.phase-note {
-  position: absolute;
-  z-index: 3;
-  left: 0;
-  right: 0;
-  top: 50%;
-  margin: 0 auto;
-  width: fit-content;
-  translate: 0 -50%;
-  max-width: min(420px, calc(100% - 40px));
-  padding: 18px 26px;
-  text-align: center;
-  font-family: var(--font-title);
-  font-size: 18px;
-  color: var(--ink-0);
-  background: var(--parchment) center / 400px, var(--parch-1);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
 }
 
 /* Announcement ribbon */

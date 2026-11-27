@@ -6,7 +6,8 @@ import { parseTileId } from "../data/hex";
 import type { Army, City, Tile, WorldView } from "../data/types";
 import type { Bubble, Cue } from "../effects/cues";
 import { unitTotal } from "../ui/icons";
-import { borderPaths, center, hexPoints, R, TERRAIN_FILL, viewBox } from "./geometry";
+import { FlatFeatures, FlatOwners } from "./FlatOwners";
+import { center, hexPoints, R, TERRAIN_FILL, viewBox } from "./geometry";
 
 interface Props {
   world: WorldView;
@@ -49,25 +50,6 @@ function Terrain({ tiles, seen }: { tiles: Tile[]; seen: (t: Tile) => boolean })
   );
 }
 
-function Owners({ world, seen, colorOf }: { world: WorldView; seen: (t: Tile) => boolean; colorOf: (s: number) => string }) {
-  const runs = useMemo(
-    () => borderPaths(world.tiles, world.map.cols, world.map.rows, seen),
-    [world.tiles, world.map.cols, world.map.rows, seen],
-  );
-  return (
-    <g className="flat-owners">
-      {world.tiles.map((t) =>
-        t.owner !== null && seen(t) ? (
-          <polygon key={t.id} points={hexPoints(t.col, t.row, R * 0.95)} fill={colorOf(t.owner)} fillOpacity={0.28} />
-        ) : null,
-      )}
-      {runs.map((r) => (
-        <path key={`${r.owner}-${r.contested}`} d={r.d} stroke={colorOf(r.owner)} strokeWidth={r.contested ? 2.6 : 1.5} strokeLinecap="round" fill="none" />
-      ))}
-    </g>
-  );
-}
-
 function CityGlyph({ city, color, mini, highlight }: { city: City; color: string; mini: boolean; highlight: boolean }) {
   const cr = parseTileId(city.tile);
   if (!cr) return null;
@@ -75,8 +57,12 @@ function CityGlyph({ city, color, mini, highlight }: { city: City; color: string
   const s = 0.6 + city.level * 0.12;
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`} className={highlight ? "flat-city is-highlight" : "flat-city"}>
+      {city.capital && <circle r={9.5} className="flat-city__halo" />}
+      {city.walls && <circle r={8} className="flat-city__walls" />}
       <path d={CITY_PATH} fill={color} stroke="#22180e" strokeWidth={1} />
-      {city.capital && <path d={CROWN_PATH} fill="#f0c75a" stroke="#22180e" strokeWidth={0.8} />}
+      {city.level >= 2 && <path d={CITY_PATH} transform="translate(0 -3) scale(0.55)" fill={color} stroke="#22180e" strokeWidth={1.4} />}
+      {city.level >= 3 && <path d="M-1 -11 L-1 -16 L4 -14.5 L-1 -13" fill="#f0c75a" stroke="#22180e" strokeWidth={0.6} />}
+      {city.capital && <path d={CROWN_PATH} transform={city.level >= 2 ? "translate(0 -4)" : undefined} fill="#f0c75a" stroke="#22180e" strokeWidth={0.8} />}
       {!mini && (
         <text y={11.5 / s} className="flat-label" style={{ fontSize: `${4.6 / s}px` }}>
           {city.name}
@@ -102,7 +88,7 @@ function ArmyGlyph({ army, color, mini }: { army: Army; color: string; mini: boo
   );
 }
 
-function Pings({ cues, now, colorOf }: { cues: Cue[]; now: number; colorOf: (s: number) => string }) {
+function Pings({ cues, now, colorOf }: { cues: Cue[]; now: number; colorOf: (s: number | null) => string }) {
   return (
     <g className="flat-pings">
       {cues.map((c) => {
@@ -140,7 +126,7 @@ function FlatMapInner({ world, seat, highlight, mini = false, cues = [], bubbles
   const now = useNow(!mini, 250);
   const { w, h } = viewBox(world.map.cols, world.map.rows);
   const colors = useMemo(() => new Map(world.realms.map((r) => [r.seat, r.color])), [world.realms]);
-  const colorOf = useMemo(() => (s: number) => colors.get(s) ?? "#888", [colors]);
+  const colorOf = useMemo(() => (s: number | null) => (s === null ? "#d8c9a6" : colors.get(s) ?? "#888"), [colors]);
   const seen = useMemo(
     () => (t: Tile) => (seat === null ? t.exploredBy.length > 0 : t.exploredBy.includes(seat)),
     [seat],
@@ -162,7 +148,8 @@ function FlatMapInner({ world, seat, highlight, mini = false, cues = [], bubbles
         </pattern>
       </defs>
       <Terrain tiles={world.tiles} seen={seen} />
-      <Owners world={world} seen={seen} colorOf={colorOf} />
+      <FlatOwners world={world} seen={seen} colorOf={colorOf} mini={mini} />
+      {!mini && <FlatFeatures tiles={world.tiles} seen={seen} />}
       {world.cities.map((c) =>
         (tileById.has(c.tile) && seen(tileById.get(c.tile) as Tile)) || c.owner === seat ? (
           <CityGlyph key={c.id} city={c} color={colorOf(c.owner)} mini={mini} highlight={highlight === c.owner} />

@@ -23,6 +23,10 @@ export const ICONS = {
   skull: "/assets/icons/skull.svg",
   fire: "/assets/icons/fire.svg",
   shield: "/assets/icons/shield.svg",
+  diamond: "/assets/icons/suit_diamonds.svg",
+  flask: "/assets/icons/flask_full.svg",
+  pouch: "/assets/icons/pouch.svg",
+  rhombus: "/assets/icons/rhombus.svg",
 } as const;
 
 export type IconName = keyof typeof ICONS;

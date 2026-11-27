@@ -2,10 +2,16 @@
 // upgrades, a wonder and the end of the match. Grounded in the sim so the map agrees with the chronicle.
 
 import { AGES } from "../strings";
-import { claimAround, dist, emit, realmName, setStance, stance, type MState } from "./state";
+import { claimAround, dist, emit, idOf, realmName, setStance, stance, type MState } from "./state";
 import { whyFor } from "./why";
 
 const TECH_ORDER = ["lore", "crown", "war", "coin"] as const;
+const TECH_NAMES: Record<(typeof TECH_ORDER)[number], string[]> = {
+  war: ["Drill", "Logistics", "Siegecraft", "Grand Host"],
+  crown: ["Charter", "Masonry", "Statecraft", "Dominion"],
+  coin: ["Markets", "Caravans", "Guilds", "Banking"],
+  lore: ["Schools", "Cartography", "Scholarship", "Illumination"],
+};
 
 function sightOf(s: MState, seat: number): Set<number> {
   const seen = new Set<number>();
@@ -33,7 +39,7 @@ export function detectContact(s: MState): void {
       if (tile === undefined) continue;
       setStance(s, a.seat, b.seat, "peace", null);
       emit(s, { seat: a.seat, kind: "first_contact", tile, other: b.seat,
-        text: `${a.info.name} met ${b.info.name} at the edge of the known world.` });
+        text: `${a.info.name} met ${b.info.name} at ${idOf(s, tile)}.` });
     }
   }
 }
@@ -59,7 +65,7 @@ function forceContact(s: MState, a: number, b: number): void {
   if (stance(s, a, b).stance !== "unmet") return;
   setStance(s, a, b, "peace", null);
   emit(s, { seat: a, kind: "first_contact", tile: capitalOf(s, b), other: b,
-    text: `${realmName(s, a)}'s outriders found the borders of ${realmName(s, b)}.` });
+    text: `${realmName(s, a)} met ${realmName(s, b)} at ${capitalOf(s, b) === null ? "the border" : idOf(s, capitalOf(s, b) as number)}.` });
 }
 
 function nearestRealm(s: MState, seat: number, filter: (o: number) => boolean): number | null {
@@ -87,11 +93,11 @@ function declareWar(s: MState, a: number, b: number): void {
   s.offers = s.offers.filter((o) => !((o.from === a && o.to === b) || (o.from === b && o.to === a)));
   if (sworn) {
     s.realms[a].oathsBroken += 1;
-    emit(s, { seat: a, kind: "oath_broken", tile: capitalOf(s, a), other: b,
-      text: `${realmName(s, a)} broke its ${prior} with ${realmName(s, b)} and marched to war.`, why: whyFor(s, a, "oath_broken") });
+    emit(s, { seat: a, kind: "oath_broken", tile: null, other: b,
+      text: `${realmName(s, a)} broke its oath to ${realmName(s, b)} and declared war (-8 Renown).`, why: whyFor(s, a, "oath_broken") });
     return;
   }
-  emit(s, { seat: a, kind: "war_declared", tile: capitalOf(s, a), other: b,
+  emit(s, { seat: a, kind: "war_declared", tile: null, other: b,
     text: `${realmName(s, a)} declared war on ${realmName(s, b)}.`, why: whyFor(s, a, "war_declared") });
 }
 
@@ -100,8 +106,8 @@ function diplomacyTick(s: MState): void {
   if (pending) {
     const rounds = pending.kind === "truce" ? pending.rounds ?? 5 : null;
     setStance(s, pending.from, pending.to, pending.kind, rounds === null ? null : s.round + rounds);
-    const what = pending.kind === "truce" ? `a ${rounds}-round truce` : "an alliance";
-    emit(s, { seat: pending.to, kind: "treaty_signed", tile: capitalOf(s, pending.to), other: pending.from,
+    const what = pending.kind === "truce" ? "a truce" : "an alliance";
+    emit(s, { seat: pending.to, kind: "treaty_signed", tile: null, other: pending.from,
       text: `${realmName(s, pending.to)} and ${realmName(s, pending.from)} swore ${what}.`, why: whyFor(s, pending.to, "treaty_signed") });
     return;
   }
@@ -111,9 +117,9 @@ function diplomacyTick(s: MState): void {
   if (s.rng() > 0.35) return;
   const [a, b] = peace[Math.floor(s.rng() * peace.length)];
   const alliance = s.round >= 6 && pairs(s, "alliance").length === 0;
-  s.offers.push({ from: a, to: b, kind: alliance ? "alliance" : "truce", rounds: alliance ? null : 5 });
-  emit(s, { seat: a, kind: "treaty_offered", tile: capitalOf(s, a), other: b,
-    text: `${realmName(s, a)} offered ${realmName(s, b)} ${alliance ? "an alliance" : "a 5-round truce"}.` });
+  s.offers.push({ from: a, to: b, kind: alliance ? "alliance" : "truce", rounds: alliance ? 0 : 5, expiresRound: s.round + 2 });
+  emit(s, { seat: a, kind: "treaty_offered", tile: null, other: b,
+    text: `${realmName(s, a)} offered ${realmName(s, b)} ${alliance ? "an alliance" : "a truce"}.` });
 }
 
 function scriptedWars(s: MState): void {
@@ -158,12 +164,12 @@ function openGates(s: MState): void {
     for (const t of s.tiles) if (t.claimedBy === city.id) t.owner = taker;
     s.realms[taker].captures += 1;
     emit(s, { seat: taker, kind: "city_captured", tile: city.tile, other: victim.seat,
-      text: `${city.name} opened its gates to ${realmName(s, taker)}.` });
+      text: `${realmName(s, taker)} captured ${city.name} (${idOf(s, city.tile)}) from ${victim.info.name} (+${city.capital ? 15 : 8} Renown).` });
   }
   victim.status = "eliminated";
   s.armies = s.armies.filter((a) => a.owner !== victim.seat);
   emit(s, { seat: victim.seat, kind: "realm_eliminated", tile: null, other: null,
-    text: `${victim.info.name} has fallen. No city flies its banner.` });
+    text: `${victim.info.name} has fallen.` });
 }
 
 /** Makes sure the match shows an elimination: the weakest realm at war loses its militia's heart. */
@@ -179,7 +185,7 @@ function lastPush(s: MState): void {
   }
   s.armies = s.armies.filter((a) => a.units.spears + a.units.archers + a.units.riders > 0);
   emit(s, { seat: weakest.seat, kind: "abdicated", tile: null, other: null,
-    text: `Famine in ${weakest.info.name}: two of every three soldiers have gone home.` });
+    text: `${weakest.info.name} abdicated; a steward plays on.` });
   const atWar = alive.some((r) => r.seat !== weakest.seat && stance(s, r.seat, weakest.seat).stance === "war");
   if (atWar) return;
   const attacker = nearestRealm(s, weakest.seat, (o) => stance(s, o, weakest.seat).stance !== "alliance");
@@ -192,7 +198,7 @@ function councilRound(s: MState): void {
     const ageAt = [0, 0, 5 + (r.seat % 3), 9 + (r.seat % 4), r.temperament === "chancellor" ? 14 : 99];
     if (r.age < 4 && s.round === ageAt[r.age + 1]) {
       r.age += 1;
-      emit(s, { seat: r.seat, kind: "age_advanced", tile: capitalOf(s, r.seat), other: null,
+      emit(s, { seat: r.seat, kind: "age_advanced", tile: null, other: null,
         text: `${r.info.name} entered the ${AGES[r.age]}.`, why: whyFor(s, r.seat, "age_advanced") });
       continue;
     }
@@ -200,7 +206,7 @@ function councilRound(s: MState): void {
     if (r.techs[track] < 4 && s.round >= 2) {
       r.techs[track] += 1;
       emit(s, { seat: r.seat, kind: "researched", tile: null, other: null,
-        text: `${r.info.name} studied ${track} ${r.techs[track]}.` });
+        text: `${r.info.name} learned ${TECH_NAMES[track][r.techs[track] - 1]}.` });
     }
   }
 }
@@ -212,7 +218,8 @@ function upgrades(s: MState): void {
       c.level += 1;
       claimAround(s, c);
       const label = c.level === 2 ? "a Town" : "a Citadel";
-      emit(s, { seat: c.owner, kind: "city_upgraded", tile: c.tile, other: null, text: `${c.name} grew into ${label}.` });
+      emit(s, { seat: c.owner, kind: "city_upgraded", tile: c.tile, other: null,
+        text: `${realmName(s, c.owner)} grew ${c.name} (${idOf(s, c.tile)}) into ${label}.` });
     }
   }
   if (s.round === 12 && !s.flags.has("wonder")) {
@@ -222,7 +229,7 @@ function upgrades(s: MState): void {
     const spot = cap === null ? -1 : s.tiles.findIndex((t, i) => t.owner === c?.seat && t.city === null && dist(s, cap, i) === 1);
     if (c && spot >= 0) {
       s.tiles[spot].improvement = "wonder";
-      emit(s, { seat: c.seat, kind: "built", tile: spot, other: null, text: `${c.info.name} raised a wonder: the Lantern Library.` });
+      emit(s, { seat: c.seat, kind: "built", tile: spot, other: null, text: `${c.info.name} raised The Lantern Library at ${idOf(s, spot)}.` });
     }
   }
 }
@@ -244,8 +251,8 @@ function finish(s: MState, winner: number, kind: string): void {
   s.phase = "finished";
   s.winner = winner;
   s.victory = kind;
-  emit(s, { seat: winner, kind: "match_won", tile: capitalOf(s, winner), other: null,
-    text: `${realmName(s, winner)} claims the High Throne. Victory by ${kind}.` });
+  emit(s, { seat: winner, kind: "match_won", tile: null, other: null,
+    text: `${realmName(s, winner)} won the crown by ${kind}.` });
 }
 
 export function advanceRound(s: MState): void {
@@ -259,7 +266,7 @@ export function advanceRound(s: MState): void {
   for (const [a, b] of pairs(s, "truce")) {
     if ((stance(s, a, b).endsRound ?? 99) <= s.round) setStance(s, a, b, "peace", null);
   }
-  emit(s, { seat: 0, kind: "round_advanced", tile: null, other: null, text: `Round ${s.round} began.` });
+  emit(s, { seat: null, kind: "round_advanced", tile: null, other: null, text: `Round ${s.round} began.` });
   scriptedWars(s);
   councilRound(s);
   upgrades(s);

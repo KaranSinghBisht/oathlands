@@ -1,4 +1,7 @@
-// World view, as served by GET /api/world/:matchId (CONTRACT.md §5). Field names are frozen.
+// World view, as served by GET /api/world/:matchId (CONTRACT.md §5) and built by `worldView` in app/wasm. Field
+// names are frozen; app/scripts/check-world.mjs validates a payload against these expectations.
+
+import type { EmblemKey } from "../strings";
 
 export type Phase = "lobby" | "generating" | "playing" | "finished";
 export type Mode = "crown" | "banners";
@@ -13,6 +16,8 @@ export type Improvement =
   | "academy"
   | "barracks"
   | "wonder";
+export type Feature = "none" | "ruin" | "horses" | "yew" | "starmetal" | "salt" | "amber" | "runes";
+export type RareNode = Exclude<Feature, "none" | "ruin">;
 export type StanceKind = "unmet" | "peace" | "war" | "truce" | "alliance";
 export type VictoryKind = "conquest" | "dominion" | "renown";
 
@@ -42,7 +47,8 @@ export type EventKind =
   | "realm_eliminated"
   | "round_advanced"
   | "match_won"
-  | "abdicated";
+  | "abdicated"
+  | "turn_ended";
 
 export interface Tile {
   id: string;
@@ -52,7 +58,7 @@ export interface Tile {
   owner: number | null;
   city: number | null;
   improvement: Improvement;
-  feature: string;
+  feature: Feature;
   exploredBy: number[];
 }
 
@@ -97,9 +103,13 @@ export interface Techs {
 export interface Realm {
   seat: number;
   callsign: string;
+  /** False in the lobby until the seat has picked a realm; `realm` and `color` are then placeholders. */
+  picked: boolean;
   realm: string;
   epithet: string;
   color: string;
+  emblem: EmblemKey;
+  temperament: string | null;
   kind: "agent" | "bot";
   status: "alive" | "eliminated";
   team: number | null;
@@ -125,12 +135,14 @@ export interface Offer {
   to: number;
   kind: "truce" | "alliance";
   rounds: number | null;
+  expiresRound: number | null;
 }
 
 export interface GameEvent {
   seq: number;
   round: number;
-  seat: number;
+  /** Null for match-wide events (a round beginning, a match ending without a sovereign). */
+  seat: number | null;
   kind: EventKind | string;
   tile: string | null;
   other: number | null;
@@ -161,6 +173,7 @@ export interface WorldView {
   offers: Offer[];
   events: GameEvent[];
   winner: number | Winner | null;
+  winnerTeam: number | null;
   victory: VictoryKind | string | null;
   recentSignatures: string[];
 }

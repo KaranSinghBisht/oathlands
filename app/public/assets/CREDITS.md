@@ -10,7 +10,7 @@ License: http://creativecommons.org/publicdomain/zero/1.0/
 | Pack | Version | Files used |
 |---|---|---|
 | Hexagon Kit | 2.0 | `models/*.glb` (33 models: grass, grass-forest, grass-hill, stone-hill, sand, sand-rocks, sand-desert, stone-mountain, stone-rocks, water, water-rocks, water-island, building-house, building-cabin, building-village, building-castle, building-walls, building-farm, building-sheep, building-mill, dirt-lumber, building-mine, building-tower, building-market, building-wizard-tower, building-archery, building-port, building-dock, building-watermill, unit-mansion, unit-tower, building-smelter, bridge) and `models/Textures/colormap.png` |
-| Board Game Icons | 1.1 | `icons/*.svg` (sword, bow, chess_knight, crown_a, crown_b, award, hourglass, lock_closed, suit_hearts_broken, resource_wheat, resource_lumber, resource_iron, dollar, book_open, hexagon, flag_triangle, skull, fire, shield). Modified: a `viewBox` was added to each file so it scales |
+| Board Game Icons | 1.1 | `icons/*.svg` (sword, bow, chess_knight, crown_a, crown_b, award, hourglass, lock_closed, suit_hearts_broken, resource_wheat, resource_lumber, resource_iron, dollar, book_open, hexagon, flag_triangle, skull, fire, shield, suit_diamonds, flask_full, pouch, rhombus). Modified: a `viewBox` was added to each file so it scales |
 | Cartography Pack | 1.0 | `carto/parchmentBasic.png`, and the Retina glyphs `carto/treePines.png`, `carto/rocksMountain.png`, `carto/lake.png`, `carto/ruins.png`, `carto/compass.png` |
 | Fantasy UI Borders | 1.0 | `ui/panel-border-014.png`, `ui/panel-border-011.png`, `ui/divider-fade-003.png` (Double size). Tinted at run time in the browser |
 

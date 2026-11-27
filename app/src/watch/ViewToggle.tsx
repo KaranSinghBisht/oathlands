@@ -1,5 +1,5 @@
 import type { Realm } from "../data/types";
-import { Emblem, emblemFor } from "../emblems/Emblem";
+import { Emblem } from "../emblems/Emblem";
 
 interface Props {
   realms: Realm[];
@@ -26,7 +26,7 @@ export function ViewToggle({ realms, seat, onChange }: Props) {
             title={`See as ${r.realm}`}
             onClick={() => onChange(seat === r.seat ? null : r.seat)}
           >
-            <Emblem kind={emblemFor(r.realm, r.seat)} color={r.color} size={24} dim={r.status === "eliminated"} />
+            <Emblem kind={r.emblem} color={r.color} size={24} dim={r.status === "eliminated"} />
           </button>
         ))}
     </div>

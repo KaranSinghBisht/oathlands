@@ -40,6 +40,7 @@ function stancesOf(s: MState): WorldView["stances"] {
   for (let a = 0; a < s.realms.length; a++) {
     for (let b = a + 1; b < s.realms.length; b++) {
       const st = s.stances[a][b];
+      if (st.stance === "unmet") continue;
       out.push({ a, b, stance: st.stance as StanceKind, endsRound: st.endsRound });
     }
   }
@@ -53,8 +54,8 @@ function realmsOf(s: MState): WorldView["realms"] {
     return alive || y.renown - x.renown || x.r.seat - y.r.seat;
   });
   return scored.map(({ r, renown }) => ({
-    seat: r.seat, callsign: r.callsign, realm: r.info.name, epithet: r.info.epithet, color: r.info.color,
-    kind: r.kind, status: r.status, team: null, age: r.age, renown,
+    seat: r.seat, callsign: r.callsign, picked: true, realm: r.info.name, epithet: r.info.epithet, color: r.info.color,
+    emblem: r.info.emblem, temperament: r.temperament, kind: r.kind, status: r.status, team: null, age: r.age, renown,
     rank: ranked.findIndex((x) => x.r === r) + 1,
     cities: s.cities.filter((c) => c.owner === r.seat).length,
     tiles: s.tiles.filter((t) => t.owner === r.seat).length,
@@ -62,11 +63,8 @@ function realmsOf(s: MState): WorldView["realms"] {
   }));
 }
 
-/**
- * `eventWindow` is how many recent events the view carries. The relay's ring holds 32; the browser mock uses more
- * because one mock tick at a round boundary can emit over 40 events.
- */
-export function toWorldView(s: MState, eventWindow = 80): WorldView {
+/** `eventWindow` is how many recent events the view carries; the engine's chronicle ring holds 128. */
+export function toWorldView(s: MState, eventWindow = 128): WorldView {
   const events = s.events.slice(-eventWindow);
   return {
     matchId: s.matchId, programId: MOCK_PROGRAM_ID, phase: s.phase, mode: "crown", round: s.round,
@@ -84,7 +82,7 @@ export function toWorldView(s: MState, eventWindow = 80): WorldView {
     stances: stancesOf(s),
     offers: s.offers.map((o) => ({ ...o })),
     events: events.map((e) => ({ ...e })),
-    winner: s.winner, victory: s.victory,
+    winner: s.winner, winnerTeam: null, victory: s.victory,
     recentSignatures: events.filter((e) => e.signature).slice(-5).reverse().map((e) => e.signature as string),
   };
 }

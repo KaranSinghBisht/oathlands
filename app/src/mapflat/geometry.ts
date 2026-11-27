@@ -36,35 +36,52 @@ export interface EdgeRun {
   d: string;
 }
 
-/** Path data for each realm's border edges; `contested` edges face another realm. */
-export function borderPaths(tiles: Tile[], cols: number, rows: number, visible: (t: Tile) => boolean): EdgeRun[] {
+export interface Borders {
+  /** Each realm's border, drawn just inside its own land. */
+  runs: EdgeRun[];
+  /** The exact line between two realms' land, once per edge; split by whether the two are at war. */
+  seams: { peace: string; war: string };
+}
+
+/** Border path data per realm; `contested` edges face another realm. */
+export function borderPaths(
+  tiles: Tile[], cols: number, rows: number, visible: (t: Tile) => boolean, atWar: (a: number, b: number) => boolean,
+): Borders {
   const byKey = new Map(tiles.map((t) => [`${t.col},${t.row}`, t]));
   const runs = new Map<string, EdgeRun>();
+  const seams = { peace: "", war: "" };
   for (const t of tiles) {
     if (t.owner === null || !visible(t)) continue;
     const { x, y } = center(t.col, t.row);
-    const ns = neighbours(t.col, t.row, cols, rows);
     const faced = new Set<number>();
-    for (const n of ns) {
+    for (const n of neighbours(t.col, t.row, cols, rows)) {
       const e = edgeToward(t, n);
       faced.add(e);
       const other = byKey.get(`${n.col},${n.row}`);
       const otherOwner = other && visible(other) ? other.owner : null;
       if (otherOwner === t.owner) continue;
       addEdge(runs, t.owner, otherOwner !== null, x, y, e);
+      if (otherOwner !== null && t.owner < otherOwner) {
+        const seg = edgeSegment(x, y, e, R);
+        if (atWar(t.owner, otherOwner)) seams.war += seg;
+        else seams.peace += seg;
+      }
     }
     for (let e = 0; e < 6; e++) if (!faced.has(e)) addEdge(runs, t.owner, false, x, y, e);
   }
-  return [...runs.values()];
+  return { runs: [...runs.values()], seams };
+}
+
+function edgeSegment(x: number, y: number, e: number, radius: number): string {
+  const a = corner(e, radius);
+  const b = corner(e + 1, radius);
+  return `M${(x + a.x).toFixed(2)} ${(y + a.y).toFixed(2)}L${(x + b.x).toFixed(2)} ${(y + b.y).toFixed(2)}`;
 }
 
 function addEdge(runs: Map<string, EdgeRun>, owner: number, contested: boolean, x: number, y: number, e: number): void {
   const key = `${owner}:${contested ? 1 : 0}`;
   const run = runs.get(key) ?? { owner, contested, d: "" };
-  const inset = R * 0.9;
-  const a = corner(e, inset);
-  const b = corner(e + 1, inset);
-  run.d += `M${(x + a.x).toFixed(2)} ${(y + a.y).toFixed(2)}L${(x + b.x).toFixed(2)} ${(y + b.y).toFixed(2)}`;
+  run.d += edgeSegment(x, y, e, R * (contested ? 0.86 : 0.9));
   runs.set(key, run);
 }
 

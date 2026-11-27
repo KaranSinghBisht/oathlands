@@ -4,6 +4,10 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import type { Feature } from "../data/types";
+import { ICONS } from "../ui/icons";
+import { FEATURE_BADGES } from "../ui/rare";
+import { applyRealmTint } from "./tint";
 
 export const MODEL_NAMES = [
   "grass", "grass-forest", "grass-hill", "stone-hill", "sand", "sand-rocks", "sand-desert", "stone-mountain",
@@ -20,7 +24,14 @@ export type GlyphName = (typeof GLYPHS)[number];
 export interface MapAssets {
   geometry: Map<ModelName, THREE.BufferGeometry>;
   baseMaterial: THREE.MeshStandardMaterial;
+  /** Owned land and buildings: roof cell repainted, ground tinted toward the realm colour. */
   realmMaterial: (color: string) => THREE.MeshStandardMaterial;
+  /** Owned water: a lighter tint. */
+  realmWaterMaterial: (color: string) => THREE.MeshStandardMaterial;
+  /** Explored land nobody owns: slightly muted, so every realm's colour stands out against it. */
+  neutralMaterial: THREE.MeshStandardMaterial;
+  /** Round badges for rare nodes and ruins. */
+  badges: Map<Feature, THREE.Texture>;
   parchment: THREE.Texture;
   glyphs: Map<GlyphName, THREE.Texture>;
   dispose: () => void;
@@ -125,34 +136,98 @@ function material(map: THREE.Texture): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ map, roughness: 0.92, metalness: 0 });
 }
 
+const BADGE_PX = 128;
+
+function drawBadge(img: HTMLImageElement, color: string, onParchment: boolean): THREE.Texture {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = BADGE_PX;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("2D canvas is not available");
+  const c = BADGE_PX / 2;
+  ctx.fillStyle = "rgba(20, 12, 4, 0.55)";
+  ctx.beginPath();
+  ctx.arc(c, c + 4, c - 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#f7ecd3";
+  ctx.beginPath();
+  ctx.arc(c, c, c - 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(c, c, c - 17, 0, Math.PI * 2);
+  ctx.fill();
+  const size = onParchment ? 74 : 62;
+  ctx.drawImage(img, c - size / 2, c - size / 2, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+async function loadBadges(): Promise<Map<Feature, THREE.Texture>> {
+  const entries = Object.entries(FEATURE_BADGES) as [Feature, NonNullable<(typeof FEATURE_BADGES)[Feature]>][];
+  const drawn = await Promise.all(
+    entries.map(async ([feature, badge]) => {
+      const img = await loadImage(badge.image ?? ICONS[badge.icon]);
+      return [feature, drawBadge(img, badge.color, !!badge.image)] as const;
+    }),
+  );
+  return new Map(drawn);
+}
+
+function cachedBy<T>(make: (key: string) => T): { get: (key: string) => T; all: () => T[] } {
+  const cache = new Map<string, T>();
+  return {
+    get: (key) => {
+      let v = cache.get(key);
+      if (!v) {
+        v = make(key);
+        cache.set(key, v);
+      }
+      return v;
+    },
+    all: () => [...cache.values()],
+  };
+}
+
 export async function loadMapAssets(): Promise<MapAssets> {
-  const [geometry, colormap, parchment, glyphList] = await Promise.all([
+  const [geometry, colormap, parchment, glyphList, badges] = await Promise.all([
     loadModels(),
     loadImage(`${BASE}/models/Textures/colormap.png`),
     loadTexture(`${BASE}/carto/parchmentBasic.png`, true),
     Promise.all(GLYPHS.map((g) => loadTexture(`${BASE}/carto/${g}.png`, false).then((t) => [g, t] as const))),
+    loadBadges(),
   ]);
-  const baseMaterial = material(colormapTexture(colormap));
-  const realmCache = new Map<string, THREE.MeshStandardMaterial>();
-  const realmMaterial = (color: string) => {
-    let m = realmCache.get(color);
-    if (!m) {
-      m = material(recolouredMap(colormap, color));
-      realmCache.set(color, m);
-    }
+  const baseMap = colormapTexture(colormap);
+  const baseMaterial = material(baseMap);
+  const realm = cachedBy((color) => {
+    const m = material(recolouredMap(colormap, color));
+    applyRealmTint(m, color, { amount: 0.5, glow: 0.07 });
     return m;
-  };
+  });
+  const water = cachedBy((color) => {
+    const m = material(baseMap);
+    applyRealmTint(m, color, { amount: 0.3, glow: 0.04 });
+    return m;
+  });
+  const neutralMaterial = material(baseMap);
+  applyRealmTint(neutralMaterial, "#b9ad8c", { amount: 0.34, glow: 0 });
   const glyphs = new Map(glyphList);
   const dispose = () => {
+    neutralMaterial.dispose();
     geometry.forEach((g) => g.dispose());
-    baseMaterial.map?.dispose();
+    baseMap.dispose();
     baseMaterial.dispose();
-    realmCache.forEach((m) => {
+    realm.all().forEach((m) => {
       m.map?.dispose();
       m.dispose();
     });
+    water.all().forEach((m) => m.dispose());
     parchment.dispose();
     glyphs.forEach((t) => t.dispose());
+    badges.forEach((t) => t.dispose());
   };
-  return { geometry, baseMaterial, realmMaterial, parchment, glyphs, dispose };
+  return {
+    geometry, baseMaterial, neutralMaterial, realmMaterial: realm.get, realmWaterMaterial: water.get, badges, parchment, glyphs,
+    dispose,
+  };
 }

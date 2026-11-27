@@ -1,5 +1,5 @@
 import type { WorldView } from "../data/types";
-import { Emblem, emblemFor } from "../emblems/Emblem";
+import { Emblem } from "../emblems/Emblem";
 import { KIND_LABEL, VICTORY } from "../strings";
 
 interface Props {
@@ -18,7 +18,7 @@ export function VictoryCard({ world, winner, onClose }: Props) {
       <div className="victory__card">
         <div className="victory__kicker">The High Throne is claimed</div>
         <div className="victory__emblem">
-          <Emblem kind={emblemFor(realm.realm, realm.seat)} color={realm.color} size={132} />
+          <Emblem kind={realm.emblem} color={realm.color} size={132} />
         </div>
         <h1 className="victory__realm">{realm.realm}</h1>
         <div className="victory__epithet">{realm.epithet}</div>
@@ -31,7 +31,7 @@ export function VictoryCard({ world, winner, onClose }: Props) {
           {podium.map((r) => (
             <li key={r.seat} className={r.seat === winner ? "is-winner" : ""}>
               <span className="victory__pos">{r.rank}</span>
-              <Emblem kind={emblemFor(r.realm, r.seat)} color={r.color} size={22} dim={r.status === "eliminated"} />
+              <Emblem kind={r.emblem} color={r.color} size={22} dim={r.status === "eliminated"} />
               <span className="victory__pname">{r.realm}</span>
               <span className="victory__prenown">{r.renown}</span>
             </li>

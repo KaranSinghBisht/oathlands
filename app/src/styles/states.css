@@ -1,0 +1,315 @@
+/* Waiting screen (lobby, map generation), not-found card, map key, replay speed controls. */
+
+.watch__main--waiting {
+  grid-template-columns: minmax(0, 1fr);
+  background: radial-gradient(85% 75% at 50% 45%, #233040 0%, #161d27 55%, #0d1117 100%);
+}
+
+.waiting {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 24px;
+  overflow: auto;
+}
+.waiting__card {
+  position: relative;
+  width: min(640px, 100%);
+  padding: 30px 40px 26px;
+  text-align: center;
+  color: var(--ink-0);
+  background: var(--parchment) center / 520px, var(--parch-1);
+  border: 22px solid transparent;
+  border-image: var(--frame-card) 30 / 22px round;
+  box-shadow: var(--shadow);
+  animation: rise-in 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.waiting__kicker {
+  font-family: var(--font-title);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.waiting__title {
+  margin: 8px 0 10px;
+  font-family: var(--font-title);
+  font-size: clamp(24px, 2.4vw, 36px);
+  font-weight: 800;
+  line-height: 1.15;
+}
+.waiting__body {
+  margin: 0 auto 16px;
+  max-width: 50ch;
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--ink-1);
+}
+.waiting__count {
+  margin-bottom: 14px;
+  font-size: 18px;
+}
+.waiting__count strong {
+  font-family: var(--font-title);
+  font-size: 1.25em;
+}
+.waiting__empty {
+  font-style: italic;
+  color: var(--ink-2);
+}
+.waiting__seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.seat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: rgba(255, 250, 235, 0.55);
+  border: 1px dashed var(--ink-3);
+  animation: fade-in 0.4s ease both;
+}
+.seat.is-picked {
+  border: 1px solid var(--realm);
+  border-left-width: 5px;
+}
+.seat__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.seat__callsign {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat__realm {
+  font-family: var(--font-title);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.seat:not(.is-picked) .seat__realm {
+  font-family: var(--font-text);
+  font-style: italic;
+}
+.waiting__quill {
+  height: 3px;
+  margin: 18px auto 0;
+  width: 60%;
+  background: linear-gradient(90deg, transparent, var(--ink-2), transparent);
+  background-size: 200% 100%;
+  animation: quill 2.4s linear infinite;
+}
+.waiting.is-generating .waiting__quill {
+  height: 4px;
+  background-image: linear-gradient(90deg, transparent, var(--gilt-lo), var(--ink-1), transparent);
+}
+@keyframes quill {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+.is-compact .waiting__card {
+  padding: 16px 20px 14px;
+  border-width: 14px;
+}
+.is-compact .waiting__body {
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+.is-compact .waiting__seats {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+
+.loading-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.loading-card--missing .loading-card__title {
+  color: var(--blood);
+}
+
+/* Map key */
+.legend {
+  position: absolute;
+  z-index: 3;
+  left: calc(clamp(150px, 15vw, 270px) + 26px);
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 7px 10px;
+  list-style: none;
+  font-size: 13px;
+  color: var(--parch-1);
+  background: rgba(10, 13, 18, 0.78);
+  border: 1px solid rgba(217, 180, 104, 0.3);
+  border-radius: var(--radius);
+  pointer-events: auto;
+}
+.legend__item {
+  display: grid;
+  grid-template-columns: 20px auto;
+  column-gap: 7px;
+  align-items: center;
+}
+.legend__badge {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--parch-0);
+  color: #fff;
+  font-size: 12px;
+}
+.legend__img {
+  width: 15px;
+  height: 15px;
+  filter: brightness(0.25);
+}
+.legend__name {
+  font-weight: 700;
+}
+.legend__effect {
+  display: none;
+}
+.is-compact .legend {
+  display: none;
+}
+
+/* Replay speed */
+.speed {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 14px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px 5px 6px;
+  background: rgba(10, 13, 18, 0.85);
+  border: 1px solid rgba(217, 180, 104, 0.4);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+}
+.speed__btn {
+  min-width: 38px;
+  height: 28px;
+  padding: 0 8px;
+  font: 700 14px var(--font-text);
+  color: var(--parch-1);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.speed__btn:hover:not(:disabled) {
+  border-color: var(--gilt-lo);
+}
+.speed__btn.is-on {
+  color: var(--ink-0);
+  background: linear-gradient(180deg, var(--gilt-hi), var(--gilt));
+}
+.speed__btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.speed__state {
+  padding: 0 8px 0 4px;
+  font-size: 13px;
+  color: var(--mist);
+  white-space: nowrap;
+}
+.is-compact .speed {
+  bottom: 8px;
+  padding: 3px;
+}
+.is-compact .speed__btn {
+  min-width: 30px;
+  height: 24px;
+  font-size: 12px;
+}
+.is-compact .speed__state {
+  display: none;
+}
+.chip--local {
+  background: rgba(79, 134, 201, 0.15);
+  color: #cfe2ff;
+  border-color: rgba(120, 170, 230, 0.5);
+}
+.is-compact .chip {
+  height: 20px;
+  font-size: 11px;
+}
+.watch__map:not(:has(.minimap)) .legend {
+  left: 14px;
+}
+
+/* Flat map territory */
+.flat-border__under {
+  fill: none;
+  stroke: #120c05;
+  stroke-opacity: 0.55;
+  stroke-linecap: round;
+}
+.flat-border {
+  fill: none;
+  stroke-linecap: round;
+}
+.flat-seam {
+  fill: none;
+  stroke: #140d06;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+.flat-seam--war {
+  stroke: #e0392f;
+  stroke-width: 1.6;
+  stroke-dasharray: 3 2;
+  animation: seam-march 1.2s linear infinite;
+}
+.flat-seam--war.is-mini {
+  stroke-width: 2.4;
+  stroke-dasharray: none;
+  animation: none;
+}
+@keyframes seam-march {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+.flat-city__halo {
+  fill: rgba(242, 200, 75, 0.25);
+  stroke: #f0c75a;
+  stroke-width: 1.2;
+}
+.flat-city__walls {
+  fill: none;
+  stroke: #3b332b;
+  stroke-width: 1.6;
+  stroke-dasharray: 2.2 1.2;
+}
+.flat-feature image {
+  pointer-events: none;
+}

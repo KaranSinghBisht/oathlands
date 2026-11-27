@@ -32,10 +32,9 @@ export function syncCityLabels(
     const name = node.querySelector(".lbl-city__name");
     const lvl = node.querySelector(".lbl-city__lvl");
     if (name && name.textContent !== city.name) name.textContent = city.name;
-    if (lvl) {
-      lvl.textContent = "◆".repeat(city.level);
-      lvl.setAttribute("title", CITY_LEVELS[city.level] ?? "");
-    }
+    const level = CITY_LEVELS[city.level] ?? "";
+    if (lvl && lvl.textContent !== level) lvl.textContent = level;
+    node.dataset.level = String(city.level);
   }
   p.labels.prune("city:", keep, now);
 }

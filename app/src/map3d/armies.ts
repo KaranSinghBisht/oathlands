@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { parseTileId } from "../data/hex";
 import type { Army, Tile } from "../data/types";
 import { ICONS, dominantUnitIcon, unitTotal } from "../ui/icons";
+import { clothGeometry, wavingMaterial } from "./cloth";
 import { easeOutBack } from "./tiles";
 import { el, iconEl, type LabelLayer } from "./labels";
 import type { Layout } from "./layout";
@@ -28,19 +29,6 @@ interface Banner {
 const MOVE_MS = 950;
 const OFFSET = new THREE.Vector3(0.2, 0, -0.06);
 
-function clothGeometry(): THREE.BufferGeometry {
-  const s = new THREE.Shape();
-  s.moveTo(0, 0);
-  s.lineTo(0.36, 0);
-  s.lineTo(0.29, -0.13);
-  s.lineTo(0.36, -0.26);
-  s.lineTo(0, -0.26);
-  s.closePath();
-  const g = new THREE.ShapeGeometry(s, 6);
-  g.translate(0.02, 0.8, 0);
-  return g;
-}
-
 export class ArmyLayer {
   readonly group = new THREE.Group();
   private banners = new Map<number, Banner>();
@@ -57,21 +45,16 @@ export class ArmyLayer {
 
   private clothMaterial(color: string): THREE.MeshStandardMaterial {
     let mat = this.clothMats.get(color);
-    if (mat) return mat;
-    mat = new THREE.MeshStandardMaterial({ color, roughness: 0.75, side: THREE.DoubleSide });
-    const time = this.time;
-    mat.onBeforeCompile = (shader) => {
-      shader.uniforms.uTime = time;
-      shader.vertexShader = `uniform float uTime;\n${shader.vertexShader}`.replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-float flutter = clamp((position.x - 0.02) / 0.36, 0.0, 1.0);
-transformed.z += sin(position.x * 16.0 - uTime * 4.2) * 0.045 * flutter;
-transformed.y += cos(position.x * 11.0 - uTime * 3.1) * 0.012 * flutter;`,
-      );
-    };
-    this.clothMats.set(color, mat);
+    if (!mat) {
+      mat = wavingMaterial(color, this.time);
+      this.clothMats.set(color, mat);
+    }
     return mat;
+  }
+
+  /** One banner per colour, for compiling shaders before the first frame. */
+  warmObjects(colors: string[]): THREE.Object3D[] {
+    return colors.map((c) => this.build({ id: -1, tile: "A1", owner: 0, units: { spears: 1, archers: 0, riders: 0 } }, c));
   }
 
   private build(army: Army, color: string): THREE.Group {
@@ -83,10 +66,8 @@ transformed.y += cos(position.x * 11.0 - uTime * 3.1) * 0.012 * flutter;`,
       new THREE.Mesh(this.finialGeo, this.finialMat),
       new THREE.Mesh(this.clothGeo, cloth),
     ];
-    parts.forEach((m) => {
-      m.castShadow = true;
-      g.add(m);
-    });
+    // Banners cast no shadow: the shadow map is only redrawn when tiles change, and the base disc grounds them.
+    parts.forEach((m) => g.add(m));
     g.userData.armyId = army.id;
     return g;
   }

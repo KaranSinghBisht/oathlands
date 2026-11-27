@@ -78,12 +78,32 @@
   display: inline-block;
 }
 .lbl-city.is-capital .lbl-city__plate {
-  font-size: calc(var(--lbl) * 1.12);
+  font-size: calc(var(--lbl) * 1.16);
+  background: linear-gradient(180deg, #fff6dc, #f0d68c);
+  box-shadow: 0 0 0 1.5px #b8860b, 0 0 12px color-mix(in srgb, var(--realm) 70%, transparent), 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 .lbl-city__lvl {
-  font-size: 0.62em;
-  letter-spacing: 0.1em;
-  color: color-mix(in srgb, var(--realm) 75%, var(--ink-0));
+  padding: 0.05em 0.4em;
+  font-family: var(--font-text);
+  font-size: 0.66em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff;
+  background: color-mix(in srgb, var(--realm) 70%, #000);
+  border-radius: 2px;
+}
+.lbl-city[data-level="1"] .lbl-city__lvl {
+  color: color-mix(in srgb, var(--realm) 60%, var(--ink-0));
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--realm) 60%, transparent);
+}
+.lbl-city[data-level="3"] .lbl-city__plate {
+  font-size: calc(var(--lbl) * 1.1);
+}
+.lbl-city[data-level="3"] .lbl-city__lvl {
+  background: linear-gradient(180deg, #8a6416, #5a3f08);
+  box-shadow: inset 0 0 0 1px #f2c84b;
 }
 .lbl-city.is-highlight .lbl-city__plate {
   box-shadow: 0 0 0 2px var(--realm), 0 0 14px var(--realm);
@@ -286,4 +306,12 @@
   font-family: var(--font-title);
   font-style: normal;
   color: color-mix(in srgb, var(--realm) 70%, var(--ink-0));
+}
+
+/* Compact layout (the 960 × 540 iframe): smaller labels, and only Towns and Citadels show their level tag. */
+.is-compact .map-labels {
+  --lbl: 9.5px;
+}
+.is-compact .lbl-city[data-level="1"] .lbl-city__lvl {
+  display: none;
 }

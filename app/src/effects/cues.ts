@@ -3,20 +3,21 @@
 
 import { cleanText } from "../data/sanitize";
 import type { GameEvent, WorldView } from "../data/types";
+import { battleLosses, builtCue, renownDelta, treatmentOf, type CueKind } from "./kinds";
 
-export type CueKind =
-  | "battle" | "pillage" | "capture" | "founded" | "upgrade" | "age" | "contact" | "ruin" | "treaty" | "oath" | "war"
-  | "eliminated" | "built" | "recruit";
+export type { CueKind } from "./kinds";
 
 export interface Cue {
   id: string;
   kind: CueKind;
   tile: string | null;
-  seat: number;
+  /** The acting realm; null for match-wide events. */
+  seat: number | null;
   other: number | null;
-  /** performance.now() time at which to play, so a batch of events is spread across the poll interval. */
+  /** performance.now() time at which to play, so a batch of events is spread across the update interval. */
   at: number;
-  numbers: [number, number] | null;
+  /** Battle losses from the sentence: units the actor lost and units it killed. */
+  losses: { lost: number; killed: number } | null;
   capital: boolean;
 }
 
@@ -29,39 +30,40 @@ export interface Bubble {
   until: number;
 }
 
-const KIND_TO_CUE: Record<string, CueKind> = {
-  battle_won: "battle", battle_lost: "battle", pillaged: "pillage", city_captured: "capture", city_founded: "founded",
-  city_upgraded: "upgrade", age_advanced: "age", first_contact: "contact", ruin_taken: "ruin", treaty_signed: "treaty",
-  oath_broken: "oath", war_declared: "war", realm_eliminated: "eliminated", built: "built", recruited: "recruit",
-};
+function cueKindOf(e: GameEvent, world: WorldView): CueKind | null {
+  const base = treatmentOf(e.kind).cue;
+  if (base !== "built") return base;
+  const tile = e.tile ? world.tiles.find((t) => t.id === e.tile) : undefined;
+  return builtCue(e.text, tile?.improvement);
+}
 
-export function battleNumbers(text: string): [number, number] | null {
-  const m = /(\d{1,4})\s*(?:vs\.?|to|against)\s*(\d{1,4})/i.exec(text);
-  return m ? [Number(m[1]), Number(m[2])] : null;
+function isCapitalCapture(e: GameEvent, world: WorldView): boolean {
+  const delta = renownDelta(e.text);
+  if (delta !== null && delta >= 15) return true;
+  return !!world.cities.find((c) => c.tile === e.tile)?.capital;
 }
 
 export function cuesFor(events: GameEvent[], world: WorldView, now: number, spreadMs: number): Cue[] {
-  const relevant = events.filter((e) => KIND_TO_CUE[e.kind]);
+  const relevant = events
+    .map((e) => ({ e, kind: cueKindOf(e, world) }))
+    .filter((x): x is { e: GameEvent; kind: CueKind } => x.kind !== null);
   const step = relevant.length > 1 ? spreadMs / relevant.length : 0;
-  return relevant.map((e, i) => {
-    const city = world.cities.find((c) => c.tile === e.tile);
-    return {
-      id: `cue-${e.seq}`,
-      kind: KIND_TO_CUE[e.kind],
-      tile: e.tile,
-      seat: e.seat,
-      other: e.other,
-      at: now + i * step,
-      numbers: battleNumbers(e.text),
-      capital: !!city?.capital,
-    };
-  });
+  return relevant.map(({ e, kind }, i) => ({
+    id: `cue-${e.seq}`,
+    kind,
+    tile: e.tile,
+    seat: e.seat,
+    other: e.other,
+    at: now + i * step,
+    losses: battleLosses(e.text),
+    capital: kind === "capture" && isCapitalCapture(e, world),
+  }));
 }
 
 export function bubblesFor(events: GameEvent[], world: WorldView, now: number, spreadMs: number): Bubble[] {
   const capitalOf = (seat: number) => world.cities.find((c) => c.owner === seat && c.capital)?.tile ?? null;
   const out: Bubble[] = [];
-  const withWhy = events.filter((e) => e.why);
+  const withWhy = events.filter((e): e is GameEvent & { seat: number } => !!e.why && e.seat !== null);
   withWhy.forEach((e, i) => {
     const tile = e.tile ?? capitalOf(e.seat);
     if (!tile) return;

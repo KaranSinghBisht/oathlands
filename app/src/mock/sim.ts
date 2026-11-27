@@ -88,21 +88,22 @@ function fight(s: MState, att: MArmy, def: MArmy): boolean {
   const [winner, loser, pw, pl] = won ? [att, def, pa, pd] : [def, att, pd, pa];
   const loserLoss = Math.ceil(armySize(loser) * 0.6);
   const winnerLoss = Math.ceil((armySize(winner) * 0.4 * pl) / Math.max(1, pw));
+  const winnerLost = Math.min(winnerLoss, armySize(winner) - 1);
   takeLosses(loser.units, loserLoss);
-  takeLosses(winner.units, Math.min(winnerLoss, armySize(winner) - 1));
+  takeLosses(winner.units, winnerLost);
   const A = realmName(s, att.owner);
   const D = realmName(s, def.owner);
   const where = idOf(s, def.tile);
   if (won) {
     s.realms[att.owner].battlesWon += 1;
     emit(s, { seat: att.owner, kind: "battle_won", tile: def.tile, other: def.owner,
-      text: `${A} defeated ${D} at ${where}, ${pa} vs ${pd}.`, why: whyFor(s, att.owner, "battle_won") });
+      text: `${A} defeated ${D} at ${where}, losing ${winnerLost} and killing ${loserLoss}.`, why: whyFor(s, att.owner, "battle_won") });
     const from = att.tile;
     retreat(s, def, from);
   } else {
     s.realms[def.owner].battlesWon += 1;
     emit(s, { seat: att.owner, kind: "battle_lost", tile: def.tile, other: def.owner,
-      text: `${D} held ${where} against ${A}, ${pd} vs ${pa}.` });
+      text: `${A} was repulsed by ${D} at ${where}, losing ${loserLoss} and killing ${winnerLost}.` });
   }
   removeEmpty(s);
   return won;
@@ -116,9 +117,10 @@ function capture(s: MState, army: MArmy, tile: number): void {
   const militia = Math.round(6 * city.level * (city.capital ? 2 : 1) * (city.walls ? 1.5 : 1) * weakened);
   const pa = power(army.units, { spears: militia / 3, archers: 0, riders: 0 }, s.realms[army.owner].age);
   if (pa <= militia) {
-    takeLosses(army.units, Math.ceil(armySize(army) * 0.6));
+    const lost = Math.ceil(armySize(army) * 0.6);
+    takeLosses(army.units, lost);
     emit(s, { seat: army.owner, kind: "battle_lost", tile, other: loser,
-      text: `The militia of ${city.name} threw back ${realmName(s, army.owner)}, ${militia} vs ${pa}.` });
+      text: `${realmName(s, army.owner)} was repulsed by ${realmName(s, loser)} at ${idOf(s, tile)}, losing ${lost} and killing 0.` });
     removeEmpty(s);
     return;
   }
@@ -128,10 +130,8 @@ function capture(s: MState, army: MArmy, tile: number): void {
   for (const t of s.tiles) if (t.claimedBy === city.id) t.owner = army.owner;
   army.tile = tile;
   s.realms[army.owner].captures += city.capital ? 2 : 1;
-  const name = realmName(s, loser);
-  const whose = city.capital ? `the ${name} capital` : `${/^[AEIOU]/.test(name) ? "an" : "a"} ${name} city`;
   emit(s, { seat: army.owner, kind: "city_captured", tile, other: loser,
-    text: `${realmName(s, army.owner)} captured ${city.name}, ${whose}, ${pa} vs ${militia}.`,
+    text: `${realmName(s, army.owner)} captured ${city.name} (${idOf(s, tile)}) from ${realmName(s, loser)} (+${city.capital ? 15 : 8} Renown).`,
     why: whyFor(s, army.owner, "city_captured") });
   checkEliminated(s, loser);
 }
@@ -144,18 +144,17 @@ export function checkEliminated(s: MState, seat: number): void {
   for (let o = 0; o < s.realms.length; o++) {
     if (o !== seat && stance(s, seat, o).stance !== "unmet") s.stances[seat][o].stance = "peace";
   }
-  emit(s, { seat, kind: "realm_eliminated", tile: null, other: null, text: `${realm.info.name} has fallen. No city flies its banner.` });
+  emit(s, { seat, kind: "realm_eliminated", tile: null, other: null, text: `${realm.info.name} has fallen.` });
 }
 
 function pillage(s: MState, army: MArmy, tile: number): void {
   const t = s.tiles[tile];
   const victim = t.owner as number;
-  const what = t.improvement.replace("_", " ");
   const loot = army.units.spears + army.units.archers === 0 ? 6 : 3;
   t.improvement = "none";
   s.realms[army.owner].stock.gold += loot;
   emit(s, { seat: army.owner, kind: "pillaged", tile, other: victim,
-    text: `${realmName(s, army.owner)} burned a ${realmName(s, victim)} ${what} at ${idOf(s, tile)} for ${loot} gold.`,
+    text: `${realmName(s, army.owner)} burned ${realmName(s, victim)}'s holding at ${idOf(s, tile)} for ${loot} gold.`,
     why: whyFor(s, army.owner, "pillaged") });
 }
 
@@ -164,7 +163,7 @@ function takeRuin(s: MState, army: MArmy, tile: number): void {
   s.realms[army.owner].ruins += 1;
   s.realms[army.owner].stock.lore += 6;
   emit(s, { seat: army.owner, kind: "ruin_taken", tile, other: null,
-    text: `${realmName(s, army.owner)} searched the ruin at ${idOf(s, tile)} and found 6 lore.` });
+    text: `${realmName(s, army.owner)} took 6 lore from a ruin at ${idOf(s, tile)}.` });
 }
 
 /** One step along the army's path. Returns true if an Order was spent. */
@@ -191,7 +190,6 @@ export function stepArmy(s: MState, army: MArmy, target: number): boolean {
 }
 
 function moveTo(s: MState, army: MArmy, tile: number): void {
-  const from = idOf(s, army.tile);
   army.tile = tile;
   explore(s, army.owner, tile, s.tiles[tile].terrain === "hills" ? 2 : 1);
   const merged = s.armies.find((a) => a !== army && a.tile === tile && a.owner === army.owner);
@@ -202,7 +200,7 @@ function moveTo(s: MState, army: MArmy, tile: number): void {
     s.armies = s.armies.filter((a) => a !== army);
   }
   emit(s, { seat: army.owner, kind: "moved", tile, other: null,
-    text: `${realmName(s, army.owner)} marched from ${from} to ${idOf(s, tile)}.`, why: whyFor(s, army.owner, "moved") });
+    text: `${realmName(s, army.owner)} marched to ${idOf(s, tile)}.`, why: whyFor(s, army.owner, "moved") });
 }
 
 export function foundCity(s: MState, army: MArmy): boolean {
@@ -229,6 +227,8 @@ export function buildSomething(s: MState, seat: number): boolean {
   return true;
 }
 
+const UNIT_NAMES = { spears: "Spears", archers: "Archers", riders: "Riders" } as const;
+
 export function recruit(s: MState, seat: number, count: number): boolean {
   const cities = s.cities.filter((c) => c.owner === seat);
   if (cities.length === 0) return false;
@@ -241,6 +241,6 @@ export function recruit(s: MState, seat: number, count: number): boolean {
   } else return false;
   claimAround(s, city);
   emit(s, { seat, kind: "recruited", tile: city.tile, other: null,
-    text: `${realmName(s, seat)} raised ${count} ${kind} at ${city.name}.` });
+    text: `${realmName(s, seat)} raised ${count} ${UNIT_NAMES[kind]} at ${city.name} (${idOf(s, city.tile)}).` });
   return true;
 }

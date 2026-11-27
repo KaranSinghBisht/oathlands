@@ -1,28 +1,23 @@
 import { memo } from "react";
 import { shortSig } from "../data/sanitize";
 import type { GameEvent, Realm } from "../data/types";
+import { treatmentOf } from "../effects/kinds";
 import { EXPLORER_TX } from "../strings";
-
-const LOUD = new Set([
-  "battle_won", "battle_lost", "city_captured", "treaty_signed", "war_declared", "oath_broken", "first_contact",
-  "realm_eliminated", "match_won", "age_advanced", "city_founded",
-]);
-const QUIET = new Set(["moved", "explored", "researched", "recruited", "treaty_offered"]);
 
 export type ChronicleFilter = "key" | "all";
 
 function Line({ e, color }: { e: GameEvent; color: string }) {
-  if (e.kind === "round_advanced") {
+  const t = treatmentOf(e.kind);
+  if (t.chronicle === "divider") {
     return (
       <li className="chron-round">
         <span>Round {e.round}</span>
       </li>
     );
   }
-  const tone = LOUD.has(e.kind) ? "is-loud" : QUIET.has(e.kind) ? "is-quiet" : "";
-  const blood = e.kind === "oath_broken" || e.kind === "war_declared" || e.kind === "realm_eliminated";
+  const tone = t.chronicle === "loud" ? "is-loud" : t.chronicle === "quiet" ? "is-quiet" : "";
   return (
-    <li className={`chron ${tone} ${blood ? "is-blood" : ""}`} style={{ ["--realm" as string]: color }}>
+    <li className={`chron ${tone} ${t.blood ? "is-blood" : ""}`} style={{ ["--realm" as string]: color }}>
       <span className="chron__round">R{e.round}</span>
       <span className="chron__body">
         <span className="chron__text">{e.text}</span>
@@ -40,8 +35,12 @@ function Line({ e, color }: { e: GameEvent; color: string }) {
 }
 
 function ChronicleInner({ events, realms, filter }: { events: GameEvent[]; realms: Realm[]; filter: ChronicleFilter }) {
-  const colorOf = (seat: number) => realms.find((r) => r.seat === seat)?.color ?? "#8a7a60";
-  const shown = events.filter((e) => e.kind !== "explored" && (filter === "all" || !QUIET.has(e.kind) || !!e.why));
+  const colorOf = (seat: number | null) => realms.find((r) => r.seat === seat)?.color ?? "#8a7a60";
+  const shown = events.filter((e) => {
+    const loudness = treatmentOf(e.kind).chronicle;
+    if (loudness === "hidden") return false;
+    return filter === "all" || loudness !== "quiet" || !!e.why;
+  });
   if (shown.length === 0) return <p className="chronicle__empty">The chronicle is still blank.</p>;
   return (
     <ol className="chronicle">

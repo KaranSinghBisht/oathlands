@@ -16,6 +16,17 @@ const puffGeo = new THREE.IcosahedronGeometry(0.12, 0);
 const columnGeo = new THREE.CylinderGeometry(0.42, 0.5, 2.4, 6, 1, true).translate(0, 1.2, 0);
 const sparkGeo = new THREE.OctahedronGeometry(0.035, 0);
 
+function glowMaterial(color: string, doubleSide: boolean): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({
+    color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    side: doubleSide ? THREE.DoubleSide : THREE.FrontSide,
+  });
+}
+
+function smokeMaterial(color: string): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ color, transparent: true, depthWrite: false, roughness: 1, flatShading: true });
+}
+
 export class FxLayer {
   readonly group = new THREE.Group();
   private effects: Effect[] = [];
@@ -29,6 +40,16 @@ export class FxLayer {
       this.lights.push(light);
       this.group.add(light);
     }
+  }
+
+  /** One object per effect material, so their shaders compile at load and the first battle doesn't stall. */
+  warmObjects(): THREE.Object3D[] {
+    return [
+      new THREE.Mesh(ringGeo, glowMaterial("#ffffff", true)),
+      new THREE.Mesh(columnGeo, glowMaterial("#ffffff", true)),
+      new THREE.Mesh(sparkGeo, glowMaterial("#ffffff", false)),
+      new THREE.Mesh(puffGeo, smokeMaterial("#6d6660")),
+    ];
   }
 
   private borrowLight(pos: THREE.Vector3, color: string, lift: number): THREE.PointLight {
@@ -47,7 +68,7 @@ export class FxLayer {
   }
 
   ring(pos: THREE.Vector3, color: string, now: number, o: { radius?: number; ms?: number; delay?: number; opacity?: number } = {}): void {
-    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const mat = glowMaterial(color, true);
     const mesh = new THREE.Mesh(ringGeo, mat);
     mesh.position.copy(pos);
     const radius = o.radius ?? 1.2;
@@ -64,7 +85,7 @@ export class FxLayer {
   }
 
   column(pos: THREE.Vector3, color: string, now: number, ms = 1500): void {
-    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const mat = glowMaterial(color, true);
     const mesh = new THREE.Mesh(columnGeo, mat);
     mesh.position.copy(pos);
     this.add({
@@ -80,7 +101,7 @@ export class FxLayer {
 
   smoke(pos: THREE.Vector3, now: number, count = 9): void {
     for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshStandardMaterial({ color: i % 3 === 0 ? "#3b3532" : "#6d6660", transparent: true, depthWrite: false, roughness: 1, flatShading: true });
+      const mat = smokeMaterial(i % 3 === 0 ? "#3b3532" : "#6d6660");
       const mesh = new THREE.Mesh(puffGeo, mat);
       const dx = (Math.random() - 0.5) * 0.35;
       const dz = (Math.random() - 0.5) * 0.35;
@@ -107,7 +128,7 @@ export class FxLayer {
   }
 
   sparks(pos: THREE.Vector3, color: string, now: number, count = 16): void {
-    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const mat = glowMaterial(color, false);
     const meshes: THREE.Mesh[] = [];
     const vel: THREE.Vector3[] = [];
     for (let i = 0; i < count; i++) {

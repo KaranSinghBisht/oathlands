@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { cleanText } from "../data/sanitize";
-import { useWorld } from "../data/useWorld";
+import { useWorld, type SourceSpec } from "../data/useWorld";
 import { Emblem } from "../emblems/Emblem";
-import { Map3D } from "../map3d/Map3D";
+import { LazyMap3D } from "../map3d/LazyMap3D";
+import { randomLocalPath } from "../replay/config";
 import { navigate } from "../router";
 import { EXPLORER_ADDRESS, FEATURES, GAME_TITLE, PITCH, REALMS } from "../strings";
 import { useReducedMotion } from "../ui/hooks";
@@ -10,18 +11,26 @@ import { listMatches, startDemo, type LiveMatch } from "./api";
 
 const NO_CUES: never[] = [];
 const HERO_VIEW = { seat: null, highlight: null };
+/** A real bot match from the rules engine, started a few rounds in so the map is already drawn. */
+const HERO_SPEC: SourceSpec = {
+  kind: "local",
+  matchId: "local-2026",
+  config: { seed: 2026, seats: 8, map: "large", length: "standard", skipRounds: 6 },
+  speed: 2,
+};
 
 function HeroMap() {
   const reducedMotion = useReducedMotion();
-  const { world } = useWorld("demo-hero", { fixture: true, startTick: 24 });
+  const { world } = useWorld(HERO_SPEC);
   const [failed, setFailed] = useState(false);
   if (!world || failed) return <div className="hero__fallback" />;
-  return <Map3D world={world} view={HERO_VIEW} cues={NO_CUES} bubbles={NO_CUES} reducedMotion={reducedMotion} onFail={() => setFailed(true)} />;
+  return <LazyMap3D world={world} view={HERO_VIEW} cues={NO_CUES} bubbles={NO_CUES} reducedMotion={reducedMotion} onFail={() => setFailed(true)} />;
 }
 
 function WatchButton() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [replayPath] = useState(() => randomLocalPath(6));
   const go = async () => {
     setBusy(true);
     setError(null);
@@ -39,13 +48,13 @@ function WatchButton() {
         <button className="btn btn--primary" onClick={() => void go()} disabled={busy}>
           {busy ? "Summoning the realms…" : "Watch a match"}
         </button>
-        <a className="btn btn--ghost" href="/watch/demo-6">
+        <a className="btn btn--ghost" href={replayPath} title="A bot-only match played in your browser by the real rules engine">
           Demo replay
         </a>
       </div>
       {error && (
         <p className="cta__error" role="alert">
-          {error} The demo replay runs entirely in your browser.
+          {error} The demo replay plays a real match by the same rules, entirely in your browser.
         </p>
       )}
     </div>

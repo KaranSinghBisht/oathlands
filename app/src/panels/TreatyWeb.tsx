@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import type { Offer, Realm, Stance } from "../data/types";
-import { EmblemGroup, emblemFor } from "../emblems/Emblem";
+import { EmblemGroup } from "../emblems/Emblem";
 import { STANCE_LABEL } from "../strings";
 
 interface Props {
@@ -121,7 +121,7 @@ export function TreatyWeb({ realms, stances, offers, cracks }: Props) {
           if (!p) return null;
           return (
             <g key={r.seat}>
-              <EmblemGroup kind={emblemFor(r.realm, r.seat)} color={r.color} x={p.x} y={p.y} r={15} dim={r.status === "eliminated"} />
+              <EmblemGroup kind={r.emblem} color={r.color} x={p.x} y={p.y} r={15} dim={r.status === "eliminated"} />
               <title>{r.realm}</title>
             </g>
           );

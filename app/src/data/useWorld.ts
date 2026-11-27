@@ -1,86 +1,167 @@
-// Polls the world view every 2 seconds. Never pauses on document.hidden: the page runs inside a broadcast iframe that
-// is never focused. On a failed poll it keeps the last good state and reports `reconnecting`.
+// Where a world view comes from, and the hook that keeps it current.
+// - relay: polls GET /api/world/:id every 2 seconds. It never pauses on document.hidden: the page runs inside a
+//   broadcast iframe that is never focused. A failed poll keeps the last good state and reports `reconnecting`.
+// - local: a real bot-only match played in a Web Worker by the rules engine (`/watch/local-<seed>`, `/watch/demo-*`).
+// - mock: the scripted mock (`?fixture=1`). fixture: a saved world view (`?fixture=<name>`).
 
-import { useEffect, useRef, useState } from "react";
-import { MockMatch, isMockMatch } from "../mock";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MockMatch } from "../mock";
+import type { LocalConfig } from "../replay/driver";
+import { ReplayClient } from "../replay/client";
+import { initialSpeed, localConfig } from "../replay/config";
+import { isFixtureName, loadFixture } from "./fixtures";
 import { normalizeWorld } from "./normalize";
+import { NotFoundError, POLL_MS, TIMEOUT_MS, describeError, fetchWorld } from "./relay";
 import type { WorldView } from "./types";
 
-export const POLL_MS = 2000;
-const TIMEOUT_MS = 6000;
+export { POLL_MS, apiBase } from "./relay";
+
+export type SourceKind = "relay" | "local" | "mock" | "fixture";
+
+export type SourceSpec =
+  | { kind: "relay"; matchId: string }
+  | { kind: "local"; matchId: string; config: LocalConfig; speed: number }
+  | { kind: "mock"; matchId: string; startTick: number }
+  | { kind: "fixture"; name: string };
+
+export interface ReplayControls {
+  speed: number;
+  paused: boolean;
+  finished: boolean;
+  setSpeed: (speed: number) => void;
+  setPaused: (paused: boolean) => void;
+}
 
 export interface WorldFeed {
   world: WorldView | null;
   /** Set when there is no state at all to show. */
   error: string | null;
+  notFound: boolean;
   reconnecting: boolean;
-  mock: boolean;
+  source: SourceKind;
   /** performance.now() of the last good update. */
   receivedAt: number;
+  /** How long until the next update is expected; new events are spread across it. */
+  intervalMs: number;
+  replay: ReplayControls | null;
 }
 
-export function apiBase(): string {
-  const base = (import.meta.env.VITE_API_BASE as string | undefined) ?? "";
-  return base.replace(/\/+$/, "");
+export function sourceFor(matchId: string, search: URLSearchParams): SourceSpec {
+  const fixture = search.get("fixture");
+  if (fixture === "1") return { kind: "mock", matchId: matchId || "demo", startTick: Math.max(0, Math.min(60, Number(search.get("t")) || 0)) };
+  if (isFixtureName(fixture)) return { kind: "fixture", name: fixture };
+  const config = localConfig(matchId, search);
+  if (config) return { kind: "local", matchId, config, speed: initialSpeed(search) };
+  return { kind: "relay", matchId };
 }
 
-async function fetchWorld(matchId: string, signal: AbortSignal): Promise<WorldView> {
-  const res = await fetch(`${apiBase()}/api/world/${encodeURIComponent(matchId)}`, {
-    signal,
-    cache: "no-store",
-    headers: { accept: "application/json" },
-  });
-  if (res.status === 404) throw new Error("No match with that ID was found.");
-  if (!res.ok) throw new Error(`The match server answered ${res.status}.`);
-  let body: unknown;
+interface Sink {
+  world: (world: WorldView, intervalMs: number) => void;
+  fail: (err: unknown) => void;
+  done: () => void;
+}
+
+function startRelay(matchId: string, sink: Sink): () => void {
+  let stopped = false;
+  let timer = 0;
+  let controller: AbortController | null = null;
+  const poll = async () => {
+    controller = new AbortController();
+    const abort = window.setTimeout(() => controller?.abort(), TIMEOUT_MS);
+    try {
+      const world = await fetchWorld(matchId, controller.signal);
+      if (!stopped) sink.world(world, POLL_MS);
+    } catch (err) {
+      if (!stopped) sink.fail(err);
+    } finally {
+      window.clearTimeout(abort);
+    }
+    if (!stopped) timer = window.setTimeout(() => void poll(), POLL_MS);
+  };
+  void poll();
+  return () => {
+    stopped = true;
+    window.clearTimeout(timer);
+    controller?.abort();
+  };
+}
+
+function startMock(matchId: string, startTick: number, sink: Sink): () => void {
+  const mock = new MockMatch(matchId, startTick);
+  sink.world(normalizeWorld(mock.current()), POLL_MS);
+  const id = window.setInterval(() => {
+    sink.world(normalizeWorld(mock.next()), POLL_MS);
+    if (mock.finished) window.clearInterval(id);
+  }, POLL_MS);
+  return () => window.clearInterval(id);
+}
+
+function startFixture(name: string, sink: Sink): () => void {
+  let stopped = false;
+  loadFixture(name).then((w) => !stopped && sink.world(w, POLL_MS), (err: unknown) => !stopped && sink.fail(err));
+  return () => {
+    stopped = true;
+  };
+}
+
+function startSource(spec: SourceSpec, sink: Sink, client: { current: ReplayClient | null }): () => void {
+  if (spec.kind === "relay") return startRelay(spec.matchId, sink);
+  if (spec.kind === "mock") return startMock(spec.matchId, spec.startTick, sink);
+  if (spec.kind === "fixture") return startFixture(spec.name, sink);
   try {
-    body = await res.json();
-  } catch {
-    throw new Error("The match server did not send a world view.");
+    client.current = new ReplayClient(spec.config, spec.matchId, spec.speed, {
+      onWorld: sink.world, onError: (message) => sink.fail(new Error(message)), onDone: sink.done,
+    });
+  } catch (err) {
+    sink.fail(err);
   }
-  return normalizeWorld(body);
+  return () => {
+    client.current?.stop();
+    client.current = null;
+  };
 }
 
-function describe(err: unknown): string {
-  if (err instanceof DOMException && err.name === "AbortError") return "The match server took too long to answer.";
-  if (err instanceof TypeError) return "Could not reach the match server.";
-  return err instanceof Error ? err.message : "Something went wrong while loading the match.";
-}
+const EMPTY = { world: null, error: null, notFound: false, reconnecting: false, receivedAt: 0, intervalMs: POLL_MS };
 
-export function useWorld(matchId: string, opts: { fixture: boolean; startTick: number }): WorldFeed {
-  const mock = isMockMatch(matchId, opts.fixture);
-  const [feed, setFeed] = useState<WorldFeed>({ world: null, error: null, reconnecting: false, mock, receivedAt: 0 });
-  const mockRef = useRef<MockMatch | null>(null);
+export function useWorld(spec: SourceSpec): WorldFeed {
+  const key = JSON.stringify(spec);
+  const specRef = useRef(spec);
+  specRef.current = spec;
+  const client = useRef<ReplayClient | null>(null);
+  const [state, setState] = useState<Omit<WorldFeed, "source" | "replay">>(EMPTY);
+  const [speed, setSpeedState] = useState(spec.kind === "local" ? spec.speed : 1);
+  const [paused, setPausedState] = useState(false);
+  const [finished, setFinished] = useState(false);
 
   useEffect(() => {
-    let stopped = false;
-    let timer = 0;
-    let controller: AbortController | null = null;
-    mockRef.current = mock ? new MockMatch(matchId || "demo", opts.startTick) : null;
-
-    const poll = async (first: boolean) => {
-      controller = new AbortController();
-      const abort = window.setTimeout(() => controller?.abort(), TIMEOUT_MS);
-      try {
-        const m = mockRef.current;
-        const world = m ? normalizeWorld(first ? m.current() : m.next()) : await fetchWorld(matchId, controller.signal);
-        if (stopped) return;
-        setFeed({ world, error: null, reconnecting: false, mock, receivedAt: performance.now() });
-      } catch (err) {
-        if (stopped) return;
-        setFeed((prev) => ({ ...prev, reconnecting: prev.world !== null, error: prev.world ? null : describe(err) }));
-      } finally {
-        window.clearTimeout(abort);
-      }
-      if (!stopped) timer = window.setTimeout(() => void poll(false), POLL_MS);
+    setState(EMPTY);
+    setFinished(false);
+    const sink: Sink = {
+      world: (world, intervalMs) =>
+        setState({ world, error: null, notFound: false, reconnecting: false, receivedAt: performance.now(), intervalMs }),
+      fail: (err) =>
+        setState((prev) => ({
+          ...prev,
+          reconnecting: prev.world !== null,
+          error: prev.world ? null : describeError(err),
+          notFound: prev.world === null && err instanceof NotFoundError,
+        })),
+      done: () => setFinished(true),
     };
-    void poll(true);
-    return () => {
-      stopped = true;
-      window.clearTimeout(timer);
-      controller?.abort();
-    };
-  }, [matchId, mock, opts.startTick]);
+    return startSource(specRef.current, sink, client);
+  }, [key]);
 
-  return feed;
+  const setSpeed = useCallback((s: number) => {
+    setSpeedState(s);
+    client.current?.setSpeed(s);
+  }, []);
+  const setPaused = useCallback((p: boolean) => {
+    setPausedState(p);
+    client.current?.setPaused(p);
+  }, []);
+  const replay = useMemo(
+    () => (spec.kind === "local" ? { speed, paused, finished, setSpeed, setPaused } : null),
+    [spec.kind, speed, paused, finished, setSpeed, setPaused],
+  );
+  return { ...state, source: spec.kind, replay };
 }

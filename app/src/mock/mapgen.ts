@@ -2,7 +2,7 @@
 // farthest-point sampling, forced plains around capitals, carved land paths, scattered ruins and rare nodes.
 
 import { hexDistance, neighbours, type ColRow } from "../data/hex";
-import type { Terrain } from "../data/types";
+import type { Feature, Terrain } from "../data/types";
 import type { Rng } from "./rng";
 import { shuffle } from "./rng";
 
@@ -10,7 +10,7 @@ export interface GenTile {
   col: number;
   row: number;
   terrain: Terrain;
-  feature: string;
+  feature: Feature;
 }
 
 export interface GenMap {
@@ -20,7 +20,7 @@ export interface GenMap {
   capitals: number[];
 }
 
-const RARE = ["horses", "yew", "starmetal", "salt", "amber", "runes"];
+const RARE: Feature[] = ["horses", "yew", "starmetal", "salt", "amber", "runes"];
 
 function noiseField(rng: Rng, cols: number, rows: number, cell: number): number[] {
   const gw = Math.ceil(cols / cell) + 2;

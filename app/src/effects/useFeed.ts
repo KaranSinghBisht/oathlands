@@ -3,11 +3,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { GameEvent, WorldView } from "../data/types";
-import { POLL_MS } from "../data/useWorld";
 import { announcementsFor, type Announcement } from "./announce";
 import { bubblesFor, cuesFor, type Bubble, type Cue } from "./cues";
 
-const CHRONICLE_MAX = 160;
+const CHRONICLE_MAX = 240;
 
 export interface Feed {
   chronicle: GameEvent[];
@@ -20,7 +19,8 @@ export interface Feed {
 
 const EMPTY: Feed = { chronicle: [], cues: [], bubbles: [], announcements: [], cracks: [] };
 
-export function useFeed(world: WorldView | null, reducedMotion: boolean): Feed {
+/** `intervalMs` is how often a new world view arrives; a batch of new events is spread across it. */
+export function useFeed(world: WorldView | null, reducedMotion: boolean, intervalMs: number): Feed {
   const [feed, setFeed] = useState<Feed>(EMPTY);
   const lastSeq = useRef<number | null>(null);
   const matchRef = useRef<string | null>(null);
@@ -37,7 +37,7 @@ export function useFeed(world: WorldView | null, reducedMotion: boolean): Feed {
     const maxSeq = world.events.reduce((m, e) => Math.max(m, e.seq), prevSeq ?? 0);
     lastSeq.current = maxSeq;
     const now = performance.now();
-    const spread = reducedMotion ? 0 : POLL_MS * 0.85;
+    const spread = reducedMotion ? 0 : intervalMs * 0.85;
     setFeed((prev) => {
       const known = new Set(prev.chronicle.map((e) => e.seq));
       const added = (prevSeq === null ? world.events : fresh).filter((e) => !known.has(e.seq));
@@ -51,11 +51,13 @@ export function useFeed(world: WorldView | null, reducedMotion: boolean): Feed {
         announcements: [...prev.announcements.filter((a) => a.at > now - 60_000), ...announcementsFor(fresh, world, now, spread)],
         cracks: [
           ...prev.cracks.filter((c) => c.at > now - 6000),
-          ...fresh.filter((e) => e.kind === "oath_broken" && e.other !== null).map((e) => ({ a: e.seat, b: e.other as number, at: now })),
+          ...fresh
+            .filter((e) => e.kind === "oath_broken" && e.seat !== null && e.other !== null)
+            .map((e) => ({ a: e.seat as number, b: e.other as number, at: now })),
         ],
       };
     });
-  }, [world, reducedMotion]);
+  }, [world, reducedMotion, intervalMs]);
 
   return feed;
 }

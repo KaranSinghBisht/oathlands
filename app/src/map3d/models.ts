@@ -4,7 +4,10 @@ import { tileHash } from "../data/hex";
 import type { City, Tile } from "../data/types";
 import type { ModelName } from "./assets";
 
-export type Paint = "base" | "realm" | "gold";
+export type Paint = "base" | "neutral" | "realm" | "realmWater" | "gold";
+
+const WONDER_MODELS = ["building-watermill", "unit-mansion", "unit-tower", "building-smelter"] as const;
+const CITY_SCALE = [1, 0.94, 1.02, 1.08];
 
 export interface ModelPart {
   model: ModelName;
@@ -55,8 +58,29 @@ function neighbourIds(tile: Tile, cols: number, rows: number): string[] {
 function cityModel(tile: Tile, city: City, seaside: boolean, realmName: string): ModelName {
   if (city.level >= 3) return "building-castle";
   if (city.level === 2) return "building-village";
-  if (seaside && realmName === "Saltreach") return "building-port";
+  if (seaside && realmName === SEAFARERS) return "building-port";
   return byHash(tile, ["building-house", "building-cabin"] as const, 3);
+}
+
+/** The realm whose coastal cities get a port and a dock (docs/ART.md §3). */
+const SEAFARERS = "Saltreach";
+
+/**
+ * One dock per Saltreach city that touches water, on its first water neighbour. Maps the dock tile's ID to the
+ * city's owner.
+ */
+export function dockTiles(
+  cities: City[], tilesById: Map<string, Tile>, cols: number, rows: number, realmNameOf: (seat: number) => string,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const city of cities) {
+    if (realmNameOf(city.owner) !== SEAFARERS) continue;
+    const tile = tilesById.get(city.tile);
+    if (!tile) continue;
+    const water = neighbourIds(tile, cols, rows).find((id) => tilesById.get(id)?.terrain === "water");
+    if (water && !out.has(water)) out.set(water, city.owner);
+  }
+  return out;
 }
 
 function improvementModel(tile: Tile): ModelName | null {
@@ -85,6 +109,12 @@ export interface PartContext {
   cols: number;
   rows: number;
   realmNameOf: (seat: number) => string;
+  docks: Map<string, number>;
+}
+
+function ownedPaint(tile: Tile): Paint {
+  if (tile.owner === null) return tile.terrain === "water" ? "base" : "neutral";
+  return tile.terrain === "water" ? "realmWater" : "realm";
 }
 
 /** The models to draw for one visible tile, in order (base first). */
@@ -92,21 +122,25 @@ export function partsForTile(tile: Tile, city: City | undefined, ctx: PartContex
   const terrainTurn = tile.terrain === "water" || tile.terrain === "plains" ? 0 : tileHash(tile.col, tile.row, 9) % 6;
   if (city) {
     const seaside = besideWater(tile, ctx.tilesById, ctx.cols, ctx.rows);
+    const scale = CITY_SCALE[city.level] ?? 1;
     const parts: ModelPart[] = [
-      { model: cityModel(tile, city, seaside, ctx.realmNameOf(city.owner)), paint: "realm", scale: 1, turn: 0, lift: 0 },
+      { model: cityModel(tile, city, seaside, ctx.realmNameOf(city.owner)), paint: "realm", scale, turn: 0, lift: 0 },
     ];
     if (city.walls) parts.push({ model: "building-walls", paint: "realm", scale: 1, turn: 0, lift: 0 });
     return parts;
   }
+  if (ctx.docks.has(tile.id) && tile.terrain === "water") {
+    return [{ model: "building-dock", paint: "realm", scale: 1, turn: 0, lift: 0 }];
+  }
   if (tile.improvement === "wonder") {
     return [
-      { model: "grass", paint: "base", scale: 1, turn: 0, lift: 0 },
-      { model: byHash(tile, ["unit-tower", "unit-mansion"] as const, 7), paint: "gold", scale: 1.6, turn: 0, lift: 0.2 },
+      { model: "grass", paint: ownedPaint(tile), scale: 1, turn: 0, lift: 0 },
+      { model: byHash(tile, WONDER_MODELS, 7), paint: "gold", scale: 1.3, turn: 0, lift: 0.02 },
     ];
   }
   const building = improvementModel(tile);
   if (building) return [{ model: building, paint: tile.owner !== null ? "realm" : "base", scale: 1, turn: 0, lift: 0 }];
-  const base: ModelPart = { model: terrainModel(tile), paint: "base", scale: 1, turn: terrainTurn, lift: 0 };
+  const base: ModelPart = { model: terrainModel(tile), paint: ownedPaint(tile), scale: 1, turn: terrainTurn, lift: 0 };
   if (tile.feature === "ruin") return [{ ...base, model: "stone-rocks" }];
   return [base];
 }
