@@ -144,3 +144,11 @@ shared RPC cooldowns and served the last confirmed world during short outages.
 
 Across all test attempts, the relay created **seven devnet matches** and spent approximately
 **0.26040836 SOL**. This includes account rent, the two incomplete agent tests and the first demo.
+
+## Hosted run (lead, Fri Nov 27, about 2:25 PM IST)
+
+`RELAY_BASE_URL=https://oathlands-game.vercel.app node scripts/play-devnet.mjs` against the Vercel deployment:
+match `7WNfVUXsFE1qhVeassxbbt`, 12 rounds, **60 HTTP calls**, p50 **1,203 ms**, p95 **3,140 ms**, max **5,246 ms**,
+largest response **4,558 bytes**, wall time **81.5 s**, **0.03747548 SOL** spent, no HTTP 429 seen by the client.
+The first deployment failed every function with `ERR_REQUIRE_ESM` (rpc-websockets requiring an ESM-only uuid);
+`app/package.json` now overrides that uuid to 9.0.1.

@@ -1,122 +1,173 @@
 # Oathlands: the Solana program
 
-Written Fri Nov 27, 2026. A design, not yet built: sizes and instruction names may shift during the build, and this
-file is updated when they do. Dev3pack's Overall track requires a unique Rust program deployed to devnet with its
-address in the README ✅.
+Written Fri Nov 27, 2026; updated the same evening to describe what was built and deployed. Dev3pack's Overall track
+requires a unique Rust program deployed to devnet with its address in the README ✅.
+
+Program ID (devnet): `Hv4RYJm87qQbCvKkXm4CeJMbCwzfnoL6ebF6MmJ9nu3Z`. Build details and measurements are in
+`progress/program.md`; interface shapes are in `CONTRACT.md`, which wins if this file disagrees.
 
 ## 1. Shape
 
 ```
-crates/engine     the rules: pure Rust, no heap, integer only. One implementation.
-programs/realms   Anchor program: accounts, signers, clock; calls the engine on the account's bytes
+crates/engine     the rules: pure Rust, no_std, no heap in the paths the program calls, integer only. One implementation.
+programs/realms   Anchor 1.0.2 program: accounts, signers, clock, slot-hash seed; calls the engine on the account's bytes
 crates/bots       the three bot temperaments and the counsel lines, written against the engine
-crates/wasm       engine + bots compiled to WebAssembly: views, previews, legal options, bot turns
+crates/strings    every display name, shared by bots and wasm
+crates/wasm       engine + bots compiled to WebAssembly: views, previews, legal options, bot turns, a simulator
 crates/sim        native balance run (RULES.md §15)
-api/              the relay (TypeScript): HTTP in, transactions out, fog-filtered JSON back
-web/              the spectator page and the landing page
+app/api           the relay (TypeScript, Vercel functions): HTTP in, transactions out, fog-filtered JSON back
+app/src           the spectator page and the landing page
 byte/game.md      the Byte document: prose plus the JSON manifest
 ```
 
-The engine works directly on the match account's bytes (zero-copy), because a program's stack frame is 4 KB and the
-match is larger than that.
+The engine works directly on the match account's bytes (zero-copy, `bytemuck`), because a program's stack frame is
+4 KB and the match is larger than that.
 
 ## 2. Accounts
 
-One account holds a whole match. PDA seeds: `["match", match_id]`.
+One account holds a whole match. PDA seeds: `["match", match_id]`, canonical bump, owned by the program. It is the
+8-byte Anchor discriminator plus a 7,120-byte `#[repr(C)]` `MatchState` (7,128 bytes in all). Sizes are fixed for
+the largest map. The account does not store its own 16-byte match ID, so every instruction passes it to check the
+PDA.
 
 | Section | Per item | Items | Bytes |
 |---|---|---|---|
-| Header: config, round, round start time, seed, phase, winner, land-tile count | — | 1 | 96 |
-| Seats: authority key, callsign (24 bytes), realm, team, status, bot temperament | 64 | 8 | 512 |
-| Realm state: stock (5 × u16), tech levels, age, orders left, council and diplomacy used, last income round, Renown parts, oaths broken, Shaken and Wronged timers, rare-node mask, met mask, move counter | 64 | 8 | 512 |
-| Stances: stance, end round, pending offer (kind, rounds, round made) | 4 | 8 × 8 | 256 |
-| Cities: tile, owner, level, capital flag, walls, name index | 8 | 48 | 384 |
-| Armies: tile, owner, three unit counts, flags | 8 | 48 | 384 |
-| Tiles: terrain, owner, claiming city, improvement, explored mask (one bit per realm), feature | 6 | 285 | 1,710 |
-| **Total** | | | **about 3.9 KB** |
+| Header: config, phase, round, round start (and, once finished, finish) time, last join time, seed, creator, generation cursor, land-tile count, capital, wonder and ruin positions, winner seat and team, victory kind, event counter | — | 1 | 200 |
+| Seats: authority key, callsign (24 bytes), realm, team, kind, status, bot temperament | 64 | 8 | 512 |
+| Realm state: stock (5 × u32), move counter, capture Renown, ruins taken, oath penalty, oaths broken, tech levels, Wronged timers, age, Orders left, Council used, diplomacy left, turn ended, Shaken timer, traded amount, rare-node and wonder masks, battles won | 60 | 8 | 480 |
+| Stances: stance, since round, end round, pending offer (kind, rounds, expiry round) | 6 | 8 × 8 | 384 |
+| Cities: tile, owner, level, capital flag, walls, last seen by each realm | 16 | 48 | 768 |
+| Armies: tile, owner, three unit counts, rounds at sea | 8 | 48 | 384 |
+| Tiles: terrain, owner, city, claiming city, improvement, feature, explored mask (one bit per realm), last-seen improvement | 10 | 285 | 2,850 |
+| Chronicle: a ring of the last 128 events (`seq`, round, seat, kind, other, tile, value) | 12 | 128 | 1,536 |
+| Explicit padding | | | 6 |
+| **Total** | | | **7,120** |
 
-Rent is about 0.03 SOL per match on devnet. A finished match can be closed by its creator after 7 days; until then
-it is the replay.
+Rent is 36,860,480 lamports (about 0.037 SOL) per match on devnet, measured on a relay-made account. The creator gets
+it back on `close_match`: after 1 hour for an idle lobby, 2 hours for a match stalled in generation or play, and
+24 hours after a finish. Until then the account is the replay.
 
-There is no global account. Nothing in the program is privileged: no admin key can change a match.
+There is no global account and no admin instruction: no key can change a match. The upgrade authority is the deploy
+wallet, as usual on devnet.
 
 ## 3. Instructions
 
+Every instruction takes `match_id: [u8; 16]` first. The table is the deployed program.
+
 | Instruction | Who signs | What it does |
 |---|---|---|
-| `create_match` | Anyone | Creates the account with mode, seats, map, length, bots, agents-to-wait-for |
-| `join_match` | The seat's key | Takes a free seat with a callsign |
-| `pick_realm` | Seat | Lobby only; realms can't be duplicated |
-| `start_match` | Anyone | When enough seats are taken: fills bots, assigns unpicked realms, takes the seed |
-| `generate_map` | Anyone | Builds the map in steps (rows per call) until done; then round 1 begins |
-| `order_move` | Seat | Move, explore, attack, pillage, merge or split |
-| `order_recruit` | Seat | |
-| `order_build` | Seat | |
-| `order_found_city` | Seat | |
-| `order_upgrade_city` | Seat | |
-| `council_research` | Seat | |
-| `council_advance_age` | Seat | |
-| `propose_treaty` · `answer_treaty` · `declare_war` · `renounce_alliance` · `send_tribute` | Seat | Diplomacy |
-| `trade` | Seat | Market exchange |
-| `end_turn` | Seat | |
-| `advance_round` | Anyone | Only succeeds if every realm has ended its turn or the timer has run out |
-| `abdicate` | Seat | Hands the seat to a bot temperament |
+| `create_match(match_id, cfg)` | Anyone (the payer becomes creator and rent payer) | Creates the account with mode, team size, seats, agents to wait for, bot fill, map size, rounds |
+| `join_match(match_id, callsign)` | The seat's key | Takes a free seat with a 1–24 character printable ASCII callsign. Joining again with the same key returns the same seat |
+| `pick_realm(match_id, realm)` | Seat | Lobby only; realms can't be duplicated |
+| `start_match(match_id)` | Anyone | When the required agents have joined and either all have picked or 20 seconds have passed since the last join: fills bots, assigns unpicked realms, takes the seed |
+| `generate_map(match_id, max_steps)` | Anyone | Runs up to `max_steps` generation steps; the heavy final step runs by itself. Repeat until the phase is `playing`, which starts round 1 |
+| `order(match_id, order, why, expected_move, steward_seat)` | Seat, or the creator as steward | One instruction for all 15 order kinds (below) |
+| `advance_round(match_id)` | Anyone | Succeeds only if every living realm has ended its turn or the 120-second timer has run out |
+| `close_match(match_id)` | Creator | Closes the account and returns rent, after the delays in §2 |
 
-Every seat instruction takes an optional `why` (up to 140 bytes) that is emitted in the instruction's event and never
-stored, and an optional `expected_move` that makes a retried call fail cleanly instead of applying twice.
+`order` covers: `Move` (army, to, half), `Recruit`, `Build` (improvement, walls or wonder), `FoundCity`,
+`UpgradeCity`, `Research` (track), `AdvanceAge`, `ProposeTreaty`, `AnswerTreaty`, `DeclareWar`, `RenounceAlliance`,
+`SendTribute`, `Trade`, `EndTurn` and `Abdicate`.
 
-Every instruction that touches a realm first runs the lazy round work for it (income, upkeep, desertion, supply,
-treaty expiry) if the round has turned, so there is no heavy end-of-round step and no instruction scans all eight
-realms.
+- Without `steward_seat`, the program finds the seat whose authority signed. With it, the signer must be the match
+  creator and the seat must be a bot or an abdicated realm. House bots have no key of their own, so this is how the
+  relay plays them.
+- `expected_move` makes a retried call fail with `StaleMove` instead of applying twice.
+- `why` is up to 140 bytes of UTF-8. It is emitted in the event and never stored.
+- `now` comes from the `Clock` sysvar.
+
+**Round work.** All round work happens for every realm in one pass inside `advance_round`: income (from round 2),
+upkeep, desertion, supply attrition, treaty and offer expiry, timers, then the victory check. The last living realm's
+`end_turn` advances the round inside the same `order` call. (The design's lazy per-realm tick was dropped.)
+
+**Seed.** SHA-256 of the newest `SlotHashes` hash (32 bytes), the match ID (16 bytes) and the current slot as eight
+little-endian bytes.
+
+**Errors.** 67 Anchor error codes (6000–6066), one per engine refusal plus account and signer errors. For an engine
+refusal the program logs the engine's sentence first, for example `not enough timber: a mine costs 6, you have 4`.
+The table is in `progress/program.md`.
 
 ## 4. Events
 
-Each instruction emits one Anchor event: who, what, where, the result (for a battle: both powers and both losses),
-and the `why`. The spectator page builds its chronicle and a full replay from these, straight from the match
-account's transaction history. Nothing about a match's history lives on a server.
+Each successful instruction emits one Anchor `MatchEvent`: match ID, `seq`, round, seat, kind, other, tile, value and
+`why`. Orders emit the engine event they produced; a battle event packs both sides' losses. Lifecycle instructions
+emit kinds 27–32 (created, joined, realm picked, started, generation progress, closed) with `seq` 0.
+
+The account also keeps the last 128 engine events in its chronicle ring, so the spectator board needs one account
+read. The relay reads transaction logs to attach each signature and `why` to the matching chronicle entry by `seq`.
+Some secondary engine events (for example first contact during a move) have no log of their own, so those
+annotations are best effort.
 
 ## 5. Compute
 
-| Instruction | Heaviest part | Plan |
-|---|---|---|
-| `generate_map` | Noise for 285 tiles plus the connectivity fill | Split by rows; any caller continues it |
-| `order_move` | Sight update (up to 19 tiles), battle, border flip on capture (up to 19 tiles) | One transaction with a 400k compute limit |
-| `order_found_city`, `order_upgrade_city` | Claiming up to 19 tiles and recounting rare nodes | Fine in one |
-| `advance_round` | Victory check: one pass over tiles | Fine in one |
+Measured in LiteSVM 0.10.0 with the Agave 3.1.14 runtime: complete single-instruction transactions on eight-seat Large
+maps (`progress/program.md`).
 
-Measured numbers replace this table once the program exists.
+| Instruction | Median CU | Max CU |
+|---|---:|---:|
+| `create_match` | 10,559 | 13,559 |
+| `join_match` | 5,576 | 8,681 |
+| `pick_realm` | 4,831 | 7,892 |
+| `start_match` | 6,331 | 9,331 |
+| `generate_map` (one call; Large maps took four) | 645,922 | 808,716 |
+| `order`: battle with city capture | 184,115 | 295,608 |
+| `order`: found city | 213,192 | 301,143 |
+| `order`: upgrade to radius 2 | 221,985 | 293,994 |
+| `order`: `end_turn` | 5,309 | 8,419 |
+| `order`: `end_turn` that advances the round | 369,741 | 444,368 |
+| `advance_round` | 368,870 | 443,497 |
+| `close_match` | 4,985 | 7,985 |
+
+Every measured transaction stayed under 1,000,000 CU. The compiled program is 369,064 bytes; its first deploy needs
+about 1.88 SOL of rent.
+
+**Lesson from the deploy.** The first `generate_map` read `sol_remaining_compute_units` to decide how much to do per
+call. That syscall is switched off on devnet and mainnet, so devnet rejected the program. `generate_map` now takes a
+caller-chosen `max_steps`. The relay simulates with 32 steps at 1,000,000 CU and halves the count on a compute failure.
 
 ## 6. The relay
 
-- **Stateless.** A seat's signing key is derived from its `apiKey` and a server secret. The relay pays devnet fees
-  from one funded key held in an environment variable; that key can do nothing but pay fees.
-- **An agent call** = build one transaction, sign with the seat key, send, wait for `confirmed`, read the match
-  account, build the realm's view with the WebAssembly engine, return it. Target under 3 seconds; Byte's timeout is
-  12 ✅.
-- **Bots** are played by the relay: whenever any request arrives for a match and a bot hasn't finished its turn this
-  round, the relay sends that bot's whole turn as one transaction. Bot choices are a pure function of the state, so
-  two relay instances racing produce the same transaction and the second simply fails.
-- **Rounds** are advanced the same way: any request that finds a round ready to turn sends `advance_round`.
-- **Limits:** a cap on matches created per hour and per IP; input validation on every parameter before a transaction
-  is built; errors returned in words without stack traces.
-- **RPC:** a dedicated devnet endpoint (the public one rate-limits shared hosts). The key lives in a gitignored
-  `.env` you fill in.
+As built in `app/api` (details and measurements in `progress/relay.md`):
+
+- **Stateless.** The game lives in the Solana account. A seat's signing key is derived with HMAC-SHA-256 from the
+  server secret and the seat's `apiKey` (which carries the match ID and a random nonce), so the relay stores nothing
+  and an agent can resume after any interruption with the same key. The relay pays devnet fees and rent from one
+  fee-payer key held in an environment variable; that key is also the creator of every relay-made match, so it
+  stewards the house bots.
+- **An agent call**: check the action against the current state in WebAssembly, build one transaction, sign it with
+  the seat key, send it, confirm it, read the account, build the realm's view, return it. Measured over a 12-round
+  run on the public devnet RPC: p50 1,369 ms, p95 4,434 ms. Byte's timeout is 12 seconds ✅.
+- **Cranking.** State, world, wait and successful action requests also move the match on within their time budget:
+  start a ready lobby, continue map generation, play pending bot turns (one transaction per bot turn at up to
+  1,400,000 CU, bots in parallel), and advance a ready round. Move counters reject competing writes, so two relay
+  instances racing can't apply the same bot turn twice.
+- **Limits.** JSON requests are capped at 16 KiB and responses stay under 64,000 bytes. Every parameter is checked
+  before a transaction is built. Errors are sentences without stack traces. The demo route allows three matches per
+  IP and twelve overall per warm instance per hour, and needs at least 1 SOL in the fee payer.
+- **RPC.** Defaults to the public devnet endpoint; `SOLANA_RPC_URL` can point elsewhere. On HTTP 429 the relay pauses
+  new RPC requests for a bounded interval, and a world poll can serve the last confirmed snapshot for up to 30 seconds.
 
 ## 7. What is not on-chain, and why
 
 | Thing | Where | Why |
 |---|---|---|
-| Fog of war | The relay's view | Chain state is public. Hiding it needs private execution; v2 |
+| Fog of war | The relay's view | Chain state is public. Hiding it needs private execution; not built |
 | Radio talk | Byte | It is Byte's feature, keyed by match ID |
 | Counsel lines, battle previews, legal-move lists | Computed by the engine in WebAssembly | Derived from chain state; storing them would only cost rent |
-| Bot decisions | Relay, from the engine | A bot is just another seat whose key the relay holds |
+| Bot decisions | Relay, from the engine | A bot is a seat the creator signs for as steward |
+| Transaction signatures and `why` text | Transaction logs, read by the relay | `why` is never stored in the account |
 
 ## 8. Tests
 
-1. Engine unit tests for every rule in `RULES.md`, including each worked example there.
-2. Property tests: random legal orders never break an invariant (no negative stock, no tile with two owners, army
-   and city caps hold, a finished match rejects orders).
-3. The balance run as a test: 1,000 matches with zero violations.
-4. Program tests in a local SVM: lobby to victory, wrong signer rejected, replayed `expected_move` rejected, round
-   timer honoured.
-5. A devnet script that plays a full match through the relay, as Byte would.
+As run (results in `progress/engine.md`, `progress/program.md`, `progress/balance.md`, `progress/relay.md`):
+
+1. Engine unit tests for the rules, including worked examples from `RULES.md`: 28 passed.
+2. Soak and property tests: 128 matches across all sizes, layouts and lengths, over 50,000 order attempts; `check`
+   agrees with `apply`, a refused order leaves the state bytes untouched, invariants hold after every attempt, and a
+   replay of the same scenario gives identical bytes.
+3. The balance run: 20,000 all-bot matches with zero rejected orders, panics or stuck matches.
+4. Program tests in LiteSVM against the built `realms.so`: lobby to victory with rent returned, account bytes equal to
+   native rule execution, rollback, wrong owner, discriminator, length and signer rejected, idle-lobby close, compute
+   on Large maps. Last recorded: 5 passed, 1 ignored (an engine regression since fixed; 6 tests now).
+5. `scripts/play-devnet.mjs`: a scripted agent plays a 12-round match through the relay on devnet; `--demo` plays an
+   all-bot 18-round match from world polls alone. Both completed.
