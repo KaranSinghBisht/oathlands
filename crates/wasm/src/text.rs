@@ -139,13 +139,25 @@ pub fn callsign(state: &MatchState, seat: u8) -> String {
     }
 }
 
-/// Seats ranked by Renown (1 = leader), ties to more tiles then the lower seat.
+/// Whether the seat won the finished match (alone, or with its team in Banners).
+pub fn won(state: &MatchState, seat: u8) -> bool {
+    let h = &state.header;
+    h.phase == FINISHED
+        && if h.mode == BANNERS {
+            h.winner_team != NONE && state.seats[usize::from(seat)].team == h.winner_team
+        } else {
+            h.winner_seat == seat
+        }
+}
+
+/// Seats ranked by Renown (1 = leader), ties to more tiles then the lower seat. Once the match is over the winner
+/// (or the winning team) ranks first, whatever its Renown.
 pub fn ranks(state: &MatchState) -> [u8; MAX_SEATS] {
     let mut order: Vec<u8> = (0..state.seat_count() as u8)
         .filter(|&s| state.seats[usize::from(s)].kind != EMPTY)
         .collect();
     let tiles = |s: u8| state.tiles[..state.tile_count()].iter().filter(|t| t.owner == s).count();
-    order.sort_by_key(|&s| (std::cmp::Reverse(engine::renown(state, s)), std::cmp::Reverse(tiles(s)), s));
+    order.sort_by_key(|&s| (!won(state, s), std::cmp::Reverse(engine::renown(state, s)), std::cmp::Reverse(tiles(s)), s));
     let mut ranks = [0u8; MAX_SEATS];
     for (i, &s) in order.iter().enumerate() {
         ranks[usize::from(s)] = i as u8 + 1;

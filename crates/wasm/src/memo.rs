@@ -4,7 +4,8 @@
 //! Payload: `nonce: u32 LE`, then operations. Each operation is a tag byte and its fields:
 //! `0` create (7 config bytes, creator 32), `1` join (authority 32, length, callsign), `2` pick (seat, realm),
 //! `3` start, `4` generate (max steps, seed 32), `5` order (seat, flags, order, then length and `why` when flag 2 is
-//! set), `6` advance, `7` stewarded orders (seat, count, orders). Order flags: 1 steward, 2 why, 4 why dropped.
+//! set), `6` advance, `7` stewarded orders (seat, count, orders), `8` create under a rules version (7 config bytes,
+//! creator 32, version). A `0` create was recorded under rules version 1. Order flags: 1 steward, 2 why, 4 why dropped.
 //! An order is its `OrderArgs` Borsh encoding: variant index, then the fields little-endian.
 use engine::{Config, Order};
 use serde_json::{json, Value};
@@ -19,7 +20,8 @@ const WHY_DROPPED: u8 = 4;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Step {
-    Create { cfg: Config, creator: [u8; 32] },
+    /// `rules` is the engine's `RULES_VERSION` the match was created under.
+    Create { cfg: Config, creator: [u8; 32], rules: u8 },
     Join { authority: [u8; 32], callsign: Vec<u8> },
     Pick { seat: u8, realm: u8 },
     Start,
@@ -102,10 +104,13 @@ fn cfg_bytes(c: &Config) -> [u8; 7] {
 
 fn step_bytes(step: &Step, out: &mut Vec<u8>) {
     match step {
-        Step::Create { cfg, creator } => {
-            out.push(0);
+        Step::Create { cfg, creator, rules } => {
+            out.push(if *rules == 1 { 0 } else { 8 });
             out.extend(cfg_bytes(cfg));
             out.extend(creator);
+            if *rules != 1 {
+                out.push(*rules);
+            }
         }
         Step::Join { authority, callsign } => {
             out.push(1);
@@ -271,7 +276,15 @@ impl Reader<'_> {
 
     fn steps(&mut self, out: &mut Vec<Step>) -> Result<(), String> {
         match self.u8()? {
-            0 => out.push(Step::Create { cfg: self.cfg()?, creator: self.key()? }),
+            0 => out.push(Step::Create { cfg: self.cfg()?, creator: self.key()?, rules: 1 }),
+            8 => {
+                let (cfg, creator) = (self.cfg()?, self.key()?);
+                let rules = self.u8()?;
+                if rules < 2 {
+                    return Err("the memo has an invalid rules version".into());
+                }
+                out.push(Step::Create { cfg, creator, rules });
+            }
             1 => {
                 let authority = self.key()?;
                 let len = usize::from(self.u8()?);
@@ -355,7 +368,9 @@ fn cfg_from(v: &Value) -> Result<Config, String> {
 
 pub fn step_json(step: &Step) -> Value {
     match step {
-        Step::Create { cfg, creator } => json!({ "create": { "cfg": cfg_json(cfg), "creator": hex(creator) } }),
+        Step::Create { cfg, creator, rules } => json!({
+            "create": { "cfg": cfg_json(cfg), "creator": hex(creator), "rulesVersion": rules }
+        }),
         Step::Join { authority, callsign } => json!({
             "join": { "authority": hex(authority), "callsign": String::from_utf8_lossy(callsign) }
         }),
@@ -376,6 +391,7 @@ fn step_from(value: &Value) -> Result<Step, String> {
         "create" => Step::Create {
             cfg: cfg_from(v.get("cfg").ok_or("'cfg' is missing")?)?,
             creator: unhex(v.get("creator"), "creator")?,
+            rules: if v.get("rulesVersion").is_some() { small(v, "rulesVersion")?.max(1) } else { 1 },
         },
         "join" => Step::Join {
             authority: unhex(v.get("authority"), "authority")?,

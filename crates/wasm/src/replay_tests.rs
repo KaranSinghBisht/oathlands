@@ -24,7 +24,7 @@ impl Chain {
         init(&mut state, cfg, CREATOR, T0).unwrap();
         join(&mut state, AGENT_KEY, b"Scout", T0).unwrap();
         let mut chain = Chain { state, now: T0, log: Vec::new() };
-        let create = Step::Create { cfg, creator: CREATOR };
+        let create = Step::Create { cfg, creator: CREATOR, rules: RULES_VERSION };
         chain.record(0, vec![create, Step::Join { authority: AGENT_KEY, callsign: b"Scout".to_vec() }]);
         chain.now += 2;
         pick_realm(&mut chain.state, 0, 2).unwrap();
@@ -85,7 +85,7 @@ impl Chain {
             }
         }
         if self.state.header.round == round && self.state.header.phase == PLAYING {
-            self.now += 200;
+            self.now += engine::data::TIMEOUT;
             let before = self.state.header.event_seq;
             advance_round(&mut self.state, self.now).unwrap();
             assert!(self.state.header.event_seq > before);
@@ -156,6 +156,39 @@ fn an_inconsistent_log_is_refused() {
     let stranger = encode(&Memo { nonce: 0, steps: vec![Step::Order { seat: 0, steward: true, order: Order::EndTurn, why: None, why_dropped: false }] }).unwrap();
     let bytes = replay(&chain.log, &SEED).unwrap();
     assert!(replay_apply(&bytes, &stranger, chain.now, &SEED).unwrap_err().contains("could not have signed"));
+}
+
+#[test]
+fn a_log_from_earlier_rules_is_refused_plainly() {
+    let mut chain = Chain::lobby(4);
+    chain.start();
+    let mut memo = memo::decode(&chain.log[0].0).unwrap();
+    assert_eq!(memo_rules(&chain.log[0].0), Some(RULES_VERSION));
+    assert_eq!(memo_rules(&chain.log[1].0), None);
+    if let Step::Create { rules, .. } = &mut memo.steps[0] {
+        *rules = 1;
+    }
+    let old = encode(&memo).unwrap();
+    assert_eq!(memo_rules(&old), Some(1));
+    let mut log = chain.log.clone();
+    log[0].0 = old;
+    let error = replay(&log, &SEED).unwrap_err();
+    assert!(error.contains("earlier rules") && error.contains("cannot be replayed"), "{error}");
+}
+
+#[test]
+fn an_abdicated_seat_is_replayed_only_through_the_steward() {
+    let mut chain = Chain::lobby(4);
+    chain.start();
+    let order = |steward: bool, order: Order| {
+        encode(&Memo { nonce: 0, steps: vec![Step::Order { seat: 0, steward, order, why: None, why_dropped: false }] }).unwrap()
+    };
+    let bytes = replay(&chain.log, &SEED).unwrap();
+    assert!(replay_apply(&bytes, &order(true, Order::EndTurn), chain.now, &SEED).unwrap_err().contains("could not have signed"));
+    let abdicated = replay_apply(&bytes, &order(false, Order::Abdicate), chain.now, &SEED).unwrap();
+    let direct = replay_apply(&abdicated, &order(false, Order::EndTurn), chain.now, &SEED);
+    assert!(direct.unwrap_err().contains("could not have signed"), "the former agent's key no longer controls the seat");
+    assert!(replay_apply(&abdicated, &order(true, Order::EndTurn), chain.now, &SEED).is_ok());
 }
 
 #[test]

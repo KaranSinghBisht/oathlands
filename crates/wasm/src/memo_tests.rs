@@ -7,7 +7,8 @@ fn cfg() -> Config {
 
 fn every_step() -> Vec<Step> {
     let mut steps = vec![
-        Step::Create { cfg: cfg(), creator: [7; 32] },
+        Step::Create { cfg: cfg(), creator: [7; 32], rules: engine::RULES_VERSION },
+        Step::Create { cfg: cfg(), creator: [8; 32], rules: 1 },
         Step::Join { authority: [9; 32], callsign: b"Byte Relay Scout".to_vec() },
         Step::Pick { seat: 0, realm: 3 },
         Step::Start,
@@ -44,6 +45,31 @@ fn every_step_round_trips() {
     assert_eq!(decode(&text), Ok(memo.clone()));
     let json = decode_json(&text);
     assert_eq!(encode_json(&json), Ok(text));
+}
+
+#[test]
+fn create_steps_carry_the_rules_version_and_old_logs_still_parse() {
+    // A create memo written before rules versions existed: tag 0, 7 config bytes, the creator.
+    let mut old = 9u32.to_le_bytes().to_vec();
+    old.push(0);
+    old.extend([0, 0, 4, 1, 1, 255, 12]);
+    old.extend([7; 32]);
+    let text = format!("{PREFIX}{}", base64_encode(&old));
+    let decoded = decode(&text).unwrap();
+    assert_eq!(decoded.steps, vec![Step::Create { cfg: cfg(), creator: [7; 32], rules: 1 }]);
+    assert_eq!(encode(&decoded).unwrap(), text, "version 1 still encodes as the old tag");
+    assert!(decode_json(&text).contains("\"rulesVersion\":1"));
+
+    let current = Memo { nonce: 9, steps: vec![Step::Create { cfg: cfg(), creator: [7; 32], rules: engine::RULES_VERSION }] };
+    let encoded = encode(&current).unwrap();
+    assert_ne!(encoded, text);
+    assert_eq!(decode(&encoded), Ok(current));
+    let json = r#"{"nonce":9,"steps":[{"create":{"cfg":{"mode":0,"team_size":0,"seats_total":4,"agents_required":1,"bots_fill":true,"map_size":255,"rounds_total":12},"creator":"0707070707070707070707070707070707070707070707070707070707070707"}}]}"#;
+    assert_eq!(encode_json(json), Ok(text), "a create step without rulesVersion is version 1");
+
+    let mut forged = base64_decode(&encoded[PREFIX.len()..]).unwrap();
+    *forged.last_mut().unwrap() = 1;
+    assert!(decode(&format!("{PREFIX}{}", base64_encode(&forged))).is_err(), "tag 8 never carries version 1");
 }
 
 #[test]

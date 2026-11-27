@@ -34,8 +34,9 @@ fn agent_view_field_names_are_frozen() {
     }
     assert_eq!(keys(&v), expected);
     let you = [
-        "seat", "callsign", "realm", "status", "outcome", "age", "ordersLeft", "councilUsed", "diplomacyLeft",
-        "stock", "income", "renown", "rank", "oathsBroken", "shakenRounds", "caps", "powers",
+        "seat", "callsign", "realm", "status", "outcome", "age", "ordersLeft", "councilLeft", "councilUsed",
+        "diplomacyLeft", "turnEnded", "stock", "income", "renown", "rank", "oathsBroken", "shakenRounds", "caps",
+        "powers",
     ];
     assert_eq!(keys(&v["you"]), you);
     assert_eq!(keys(&v["you"]["caps"]), ["cities", "armies", "armySize"]);
@@ -53,7 +54,7 @@ fn agent_view_field_names_are_frozen() {
         "oathsBroken", "finished",
     ];
     assert!(keys(realm).starts_with(&row.map(String::from)));
-    assert_eq!(keys(&v["council"]), ["research", "nextAge"]);
+    assert_eq!(keys(&v["council"]), ["research", "nextAge", "note"]);
     assert_eq!(v["phase"], "playing");
     assert_eq!(v["you"]["status"], "alive");
     assert!(v["error"].is_null());

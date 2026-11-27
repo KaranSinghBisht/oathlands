@@ -1,0 +1,129 @@
+//! Regression tests for the view and parser defects in progress/audit-rust.md and progress/audit-web.md.
+mod common;
+
+use common::*;
+use engine::data::*;
+use engine::map::hex;
+use engine::*;
+use serde_json::{json, Value};
+
+fn agent(state: &MatchState, seat: u8) -> Value {
+    let text = wasm::agent_view_json(engine::bytes(state), seat, now(state), "m1");
+    serde_json::from_str(&text).expect("agent view is JSON")
+}
+
+fn set_callsign(state: &mut MatchState, seat: usize, name: &str) {
+    state.seats[seat].callsign = [0; 24];
+    state.seats[seat].callsign[..name.len()].copy_from_slice(name.as_bytes());
+}
+
+fn target(state: &MatchState, viewer: u8, realm: &str) -> Value {
+    let text = wasm::actions::parse_action(state, viewer, "declare_war", &json!({ "realm": realm }).to_string());
+    let v: Value = serde_json::from_str(&text.to_string()).expect("JSON");
+    v.get("order").map_or_else(|| v["error"].clone(), |o| o["declareWar"]["realmSeat"].clone())
+}
+
+#[test]
+fn realm_names_and_seat_numbers_win_over_lookalike_callsigns() {
+    let mut state = mid_game(4, NONE, 21, 2);
+    let third = wasm::text::realm_of(&state, 3).to_string();
+    set_callsign(&mut state, 0, "1");
+    set_callsign(&mut state, 1, &third);
+    assert_eq!(target(&state, 2, "1"), json!(1), "seat number 1, not the seat whose callsign is \"1\"");
+    assert_eq!(target(&state, 0, &third), json!(3), "the realm, not the seat that took its name as a callsign");
+    assert_eq!(target(&state, 0, &third.to_uppercase()), json!(3));
+    set_callsign(&mut state, 2, "twin");
+    set_callsign(&mut state, 3, "Twin");
+    let ambiguous = target(&state, 0, "twin");
+    assert!(ambiguous.as_str().unwrap_or_default().contains("more than one realm"), "{ambiguous}");
+    set_callsign(&mut state, 3, "solo");
+    assert_eq!(target(&state, 0, "SOLO"), json!(3));
+    let absent = strings::REALM_NAMES.iter().find(|r| !(0..4).any(|s| wasm::text::realm_of(&state, s) == **r)).unwrap();
+    set_callsign(&mut state, 2, absent);
+    let missing = target(&state, 0, absent);
+    assert!(missing.as_str().unwrap_or_default().contains("no realm"), "a realm name never matches a callsign: {missing}");
+}
+
+/// A forest tile two tiles from the viewer's land (in its Cartography sight), with no viewer army near it.
+fn hidden_forest(state: &MatchState, viewer: u8) -> u16 {
+    let cols = state.header.cols;
+    let gap = |t: u16| {
+        (0..state.tile_count() as u16)
+            .filter(|&o| state.tiles[usize::from(o)].owner == viewer)
+            .map(|o| hex::distance(cols, t, o))
+            .min()
+            .unwrap_or(u8::MAX)
+    };
+    let sight = engine::sight(state, viewer);
+    (0..state.tile_count() as u16)
+        .find(|&t| {
+            gap(t) == 2
+                && sight.contains(t)
+                && state.tiles[usize::from(t)].owner == NONE
+                && !state.armies.iter().any(|a| a.owner != NONE && hex::distance(cols, a.tile, t) <= 1)
+        })
+        .expect("a tile two steps out")
+}
+
+#[test]
+fn a_march_hidden_in_the_forest_leaves_no_line_in_the_chronicle() {
+    let mut state = new_match(4, NONE, 3);
+    let (mover, viewer) = (0u8, 1u8);
+    state.seats[usize::from(mover)].realm = REALM_2;
+    state.seats[usize::from(viewer)].realm = REALM_5;
+    state.realms[usize::from(viewer)].techs[LORE_TRACK] = 2;
+    state.stances[0][1].kind = PEACE;
+    state.stances[1][0].kind = PEACE;
+    let tile = hidden_forest(&state, viewer);
+    state.tiles[usize::from(tile)].terrain = FOREST;
+    let slot = state.armies.iter().position(|a| a.owner == mover).unwrap();
+    state.armies[slot].tile = tile;
+    assert!(engine::is_concealed(&state, slot as u8, viewer));
+    let seq = state.header.event_seq + 1;
+    state.chronicle[(seq as usize - 1) % CHRONICLE_LEN] =
+        Event { seq, round: state.header.round, seat: mover, kind: event::MOVED, other: NONE, tile, a: 0 };
+    state.header.event_seq = seq;
+    let line = |state: &MatchState| {
+        agent(state, viewer)["chronicle"].as_array().unwrap().iter().any(|l| l.as_str().unwrap_or("").contains(&bots::names::tile_id(state.header.cols, tile)))
+    };
+    assert!(!line(&state), "the concealed march is hidden");
+    state.tiles[usize::from(tile)].terrain = PLAINS;
+    assert!(line(&state), "the same march in the open is reported");
+}
+
+#[test]
+fn the_winner_ranks_first_whatever_its_renown() {
+    let mut state = new_match(3, NONE, 5);
+    play(&mut state, 30);
+    assert_eq!(state.header.phase, FINISHED);
+    let lowest = (0..3u8).min_by_key(|&s| (engine::renown(&state, s), std::cmp::Reverse(s))).unwrap();
+    state.header.winner_seat = lowest;
+    let v = agent(&state, lowest);
+    assert_eq!(v["you"]["outcome"], "victory");
+    assert_eq!(v["you"]["rank"], 1);
+    let row = v["realms"].as_array().unwrap().iter().find(|r| r["seat"] == lowest).unwrap().clone();
+    assert_eq!(row["rank"], 1);
+    let ranks: Vec<u64> = v["realms"].as_array().unwrap().iter().map(|r| r["rank"].as_u64().unwrap()).collect();
+    assert_eq!(ranks.iter().filter(|&&r| r == 1).count(), 1);
+    let world: Value = serde_json::from_str(&wasm::world_view_json(engine::bytes(&state), now(&state), "m1", "P1")).unwrap();
+    let ranked = world["realms"].as_array().unwrap().iter().find(|r| r["seat"] == lowest).unwrap().clone();
+    assert_eq!(ranked["rank"], 1);
+}
+
+#[test]
+fn the_budget_left_this_round_is_spelled_out() {
+    let mut state = mid_game(4, NONE, 21, 2);
+    state.realms[0].council_used = 0;
+    state.realms[0].ended = 0;
+    let v = agent(&state, 0);
+    assert_eq!(v["you"]["councilLeft"], 1);
+    assert_eq!(v["you"]["turnEnded"], false);
+    assert!(v["council"]["note"].is_null());
+    state.realms[0].council_used = 1;
+    state.realms[0].ended = 1;
+    let v = agent(&state, 0);
+    assert_eq!(v["you"]["councilLeft"], 0);
+    assert_eq!(v["you"]["turnEnded"], true);
+    assert_eq!(v["council"]["research"], json!([]));
+    assert!(v["council"]["note"].as_str().unwrap().contains("used this round's Council action"));
+}

@@ -13,6 +13,13 @@ const CHRONICLE_LINES: usize = 8;
 
 pub fn council(state: &MatchState, seat: u8, now: i64) -> Value {
     let realm = &state.realms[usize::from(seat)];
+    if realm.council_used >= COUNCIL_ACTIONS {
+        return json!({
+            "research": [],
+            "nextAge": Value::Null,
+            "note": "You have used this round's Council action; research or advance an age next round.",
+        });
+    }
     let research: Vec<Value> = (0..4u8)
         .filter_map(|track| {
             let cost = research_cost(state, seat, track)?;
@@ -39,7 +46,7 @@ pub fn council(state: &MatchState, seat: u8, now: i64) -> Value {
             "gives": strings::get(&strings::AGE_GIVES, age),
         })
     });
-    json!({ "research": research, "nextAge": next })
+    json!({ "research": research, "nextAge": next, "note": Value::Null })
 }
 
 pub fn sightings(state: &MatchState, seat: u8) -> Vec<Value> {
@@ -182,6 +189,30 @@ fn bearing(cols: u8, from: u16, to: u16) -> &'static str {
     }
 }
 
+/// Whether another realm's march to `tile` is something the seat could see: an army hidden in a forest leaves no
+/// line in its chronicle. When the army has moved on, a march into terrain that could have hidden it is left out.
+fn march_seen(state: &MatchState, seat: u8, mover: u8, tile: u16) -> bool {
+    let here = (0..MAX_ARMIES as u8).find(|&a| {
+        let army = &state.armies[usize::from(a)];
+        army.owner == mover && army.tile == tile && army.units.iter().any(|&u| u > 0)
+    });
+    match here {
+        Some(army) => !engine::is_concealed(state, army, seat),
+        None => !(tiers::FOREST_CONCEALMENT
+            && state.stances[usize::from(seat)][usize::from(mover)].kind != ALLIANCE
+            && state.seats[usize::from(mover)].realm == REALM_2
+            && state.tiles[usize::from(tile)].terrain == FOREST),
+    }
+}
+
+fn in_sight(state: &MatchState, seat: u8, sight: &TileSet, e: &Event) -> bool {
+    use engine::event::{EXPLORED, MOVED, TRIBUTE_SENT};
+    if usize::from(e.tile) >= state.tile_count() || e.kind == TRIBUTE_SENT || !sight.contains(e.tile) {
+        return false;
+    }
+    !matches!(e.kind, MOVED | EXPLORED) || usize::from(e.seat) >= MAX_SEATS || march_seen(state, seat, e.seat, e.tile)
+}
+
 /// Recent events that involve the seat or happened inside its sight, as sentences.
 pub fn chronicle(state: &MatchState, seat: u8) -> Vec<String> {
     let sight = engine::sight(state, seat);
@@ -192,7 +223,7 @@ pub fn chronicle(state: &MatchState, seat: u8) -> Vec<String> {
         .filter(|e| {
             e.seat == seat
                 || (events::other_is_seat(e.kind) && e.other == seat)
-                || (usize::from(e.tile) < state.tile_count() && !matches!(e.kind, engine::event::TRIBUTE_SENT) && sight.contains(e.tile))
+                || in_sight(state, seat, &sight, e)
                 || matches!(e.kind, engine::event::REALM_ELIMINATED | engine::event::MATCH_WON)
         })
         .take(CHRONICLE_LINES)

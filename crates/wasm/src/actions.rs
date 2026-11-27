@@ -260,14 +260,21 @@ fn realm_index(text: &str) -> Result<u8, String> {
         .ok_or_else(|| format!("unknown realm '{text}'"))
 }
 
-/// A realm in this match by name, callsign or seat number.
+/// A realm in this match by its realm name, then its seat number, then a callsign held by exactly one seat. A
+/// realm name or a number never falls through to a callsign that happens to read the same.
 fn realm_seat(state: &MatchState, seat: u8, text: &str) -> Result<u8, String> {
-    let n = state.seat_count() as u8;
-    let found = (0..n).filter(|&s| state.seats[usize::from(s)].kind != EMPTY).find(|&s| {
-        text.parse::<u8>().ok() == Some(s)
-            || crate::text::realm_of(state, s).eq_ignore_ascii_case(text)
-            || crate::text::callsign(state, s).eq_ignore_ascii_case(text)
-    });
+    let seats: Vec<u8> = (0..state.seat_count() as u8).filter(|&s| state.seats[usize::from(s)].kind != EMPTY).collect();
+    let found = if strings::REALM_NAMES.iter().any(|r| r.eq_ignore_ascii_case(text)) {
+        seats.iter().copied().find(|&s| crate::text::realm_of(state, s).eq_ignore_ascii_case(text))
+    } else if let Ok(n) = text.parse::<u8>() {
+        seats.contains(&n).then_some(n)
+    } else {
+        let named: Vec<u8> = seats.iter().copied().filter(|&s| crate::text::callsign(state, s).eq_ignore_ascii_case(text)).collect();
+        if named.len() > 1 {
+            return Err(format!("more than one realm is called '{text}'; use the realm name or seat number"));
+        }
+        named.first().copied()
+    };
     match found {
         Some(s) if s == seat => Err("that realm is you".into()),
         Some(s) => Ok(s),

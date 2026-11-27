@@ -15,12 +15,7 @@ pub use intel::council;
 pub fn status(state: &MatchState, seat: u8) -> (&'static str, Value) {
     let s = &state.seats[usize::from(seat)];
     if state.header.phase == FINISHED {
-        let won = if state.header.mode == BANNERS {
-            state.header.winner_team != NONE && s.team == state.header.winner_team
-        } else {
-            state.header.winner_seat == seat
-        };
-        let result = if won {
+        let result = if text::won(state, seat) {
             "victory"
         } else if s.status == ELIMINATED {
             "eliminated"

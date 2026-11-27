@@ -145,6 +145,25 @@ pub fn memo_decode(memo: &str) -> String {
     memo::decode_json(memo)
 }
 
+/// The rules version of this build (`engine::RULES_VERSION`). A replay log recorded under another version is refused.
+#[wasm_bindgen(js_name = rulesVersion)]
+pub fn rules_version() -> u8 {
+    engine::RULES_VERSION
+}
+
+/// The rules version a memo's create step records (1 for logs from before versions were recorded), or 0 when the
+/// memo does not create a match.
+#[wasm_bindgen(js_name = memoRulesVersion)]
+pub fn memo_rules_version(memo: &str) -> u8 {
+    replay::memo_rules(memo).unwrap_or(0)
+}
+
+/// The sentence a replay shows for a log recorded under rules version `rules`.
+#[wasm_bindgen(js_name = outdatedRules)]
+pub fn outdated_rules(rules: u8) -> String {
+    replay::outdated(rules)
+}
+
 /// The state after one replayed step, and the sequence number of the event the program published for it.
 #[wasm_bindgen]
 pub struct ReplayStep {

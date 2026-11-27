@@ -64,7 +64,7 @@ fn start_match(state: &mut MatchState, seed: Option<[u8; 32]>, now: i64) -> Resu
 /// `seat_for` when the agent signs, `steward_seat` when the creator signs for a bot or abdicated seat.
 fn order_seat(state: &MatchState, seat: u8, steward: bool) -> Result<u8, String> {
     let slot = state.seats[..state.seat_count()].get(usize::from(seat)).ok_or("the log names a seat out of range")?;
-    let allowed = if steward { slot.kind == BOT || slot.status == ABDICATED } else { slot.kind != EMPTY };
+    let allowed = if steward { slot.kind == BOT || slot.status == ABDICATED } else { slot.kind == AGENT && slot.status != ABDICATED };
     if allowed {
         Ok(seat)
     } else {
@@ -92,10 +92,25 @@ fn advance(state: &mut MatchState, now: i64) -> Result<u32, String> {
 }
 
 fn join_match(state: &mut MatchState, authority: [u8; 32], callsign: &[u8], now: i64) -> Result<(), String> {
-    if !(1..=24).contains(&callsign.len()) || !callsign.iter().all(|b| (b' '..=b'~').contains(b)) {
+    if !valid_callsign(callsign) {
         return rule(Err(RuleError::InvalidCallsign));
     }
     rule(join(state, authority, callsign, now)).map(|_| ())
+}
+
+/// The sentence for a log recorded under other rules than this build's.
+pub fn outdated(rules: u8) -> String {
+    format!(
+        "This match was played under earlier rules (version {rules}; these rules are version {RULES_VERSION}), so it cannot be replayed."
+    )
+}
+
+/// The rules version a memo's create step records, if the memo creates the match.
+pub fn memo_rules(memo_text: &str) -> Option<u8> {
+    memo::decode(memo_text).ok()?.steps.iter().find_map(|step| match step {
+        Step::Create { rules, .. } => Some(*rules),
+        _ => None,
+    })
 }
 
 /// Applies one step. `state` is `None` before the match account exists.
@@ -106,7 +121,10 @@ pub fn apply_step(
     seed: Option<[u8; 32]>,
 ) -> Result<Applied, String> {
     let mut state = match (state, step) {
-        (None, Step::Create { cfg, creator }) => {
+        (None, Step::Create { cfg, creator, rules }) => {
+            if *rules != RULES_VERSION {
+                return Err(outdated(*rules));
+            }
             let mut fresh = boxed_zeroed();
             rule(init(&mut fresh, *cfg, *creator, now))?;
             return Ok(Applied { state: fresh, seq: 0 });
