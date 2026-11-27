@@ -158,9 +158,11 @@
 .standings__head,
 .standing {
   display: grid;
-  grid-template-columns: 22px 32px minmax(0, 1fr) 42px 28px 26px 30px;
+  /* The name column (3rd) holds the realm name in full at 1280 px and above: the four stat columns are
+     trimmed and the gaps tightened so an 11-letter name like "Thistlemere" never truncates. */
+  grid-template-columns: 22px 32px minmax(0, 1fr) 36px 26px 24px 30px;
   align-items: center;
-  column-gap: 6px;
+  column-gap: 4px;
 }
 .standings__head {
   padding: 0 4px 4px;
