@@ -111,6 +111,40 @@ fn the_winner_ranks_first_whatever_its_renown() {
 }
 
 #[test]
+fn the_lobby_shows_its_options_and_waits_for_picks_or_ninety_seconds() {
+    let mut state = engine::boxed_zeroed();
+    let cfg = Config { mode: BANNERS, team_size: 2, seats_total: 4, agents_required: 1, bots_fill: true, map_size: NONE, rounds_total: 12 };
+    init(&mut state, cfg, [1; 32], NOW).expect("init");
+    let lobby = |state: &MatchState, at: i64| {
+        let v: Value = serde_json::from_str(&wasm::agent_view_json(engine::bytes(state), 0, at, "m1")).unwrap();
+        v["lobby"].clone()
+    };
+    join(&mut state, [2; 32], b"a", NOW).expect("join");
+    let shown = lobby(&state, NOW + 30);
+    assert_eq!(shown["seats"], 4);
+    assert_eq!(shown["teamSize"], 2);
+    assert_eq!(shown["bots"], true);
+    assert_eq!(shown["map"], "standard");
+    assert_eq!(shown["startsInSeconds"], 60);
+    assert!(can_start(&state, NOW + LOBBY_TIMEOUT), "the engine would allow a start");
+    assert!(!wasm::lobby_ready(engine::bytes(&state), NOW + 30), "the relay waits for the pick");
+    assert!(wasm::lobby_ready(engine::bytes(&state), NOW + 90));
+    pick_realm(&mut state, 0, 3).expect("pick");
+    assert_eq!(lobby(&state, NOW + 1)["startsInSeconds"], 0);
+    assert!(wasm::lobby_ready(engine::bytes(&state), NOW + 1));
+}
+
+#[test]
+fn an_abdicated_key_signs_for_no_seat() {
+    let mut state = mid_game(4, NONE, 21, 2);
+    assert_eq!(wasm::signer_seat(engine::bytes(&state), &[7; 32]), 0);
+    state.seats[0].status = ABDICATED;
+    state.seats[0].kind = BOT;
+    assert_eq!(wasm::signer_seat(engine::bytes(&state), &[7; 32]), -1);
+    assert_eq!(wasm::seat_of(engine::bytes(&state), &[7; 32]), 0, "the agent can still read its final view");
+}
+
+#[test]
 fn the_budget_left_this_round_is_spelled_out() {
     let mut state = mid_game(4, NONE, 21, 2);
     state.realms[0].council_used = 0;

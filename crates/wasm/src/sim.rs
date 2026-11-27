@@ -26,6 +26,26 @@ pub fn pending_bots(state: &MatchState) -> Vec<u8> {
         .collect()
 }
 
+/// The relay starts a lobby once every agent has picked a realm, or this many seconds after the last join (the
+/// engine allows a start after `LOBBY_TIMEOUT`, but an agent's first narration can take longer than that).
+pub const LOBBY_WAIT: i64 = 90;
+
+/// Seconds until the relay starts the lobby: `None` while agent seats are still open, 0 when it can start now.
+pub fn lobby_starts_in(state: &MatchState, now: i64) -> Option<i64> {
+    let agents = state.seats.iter().filter(|s| s.kind == AGENT);
+    if state.header.phase != LOBBY || agents.clone().count() != usize::from(state.header.agents_required) {
+        return None;
+    }
+    if agents.clone().all(|s| s.realm != NONE) {
+        return Some(0);
+    }
+    Some((LOBBY_WAIT - now.saturating_sub(state.header.last_join_at)).clamp(0, LOBBY_WAIT))
+}
+
+pub fn lobby_ready(state: &MatchState, now: i64) -> bool {
+    can_start(state, now) && lobby_starts_in(state, now) == Some(0)
+}
+
 pub fn seat_of(state: &MatchState, authority: &[u8]) -> i32 {
     if authority.len() != 32 || authority.iter().all(|&b| b == 0) {
         return -1;

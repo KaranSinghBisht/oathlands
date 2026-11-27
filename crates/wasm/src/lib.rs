@@ -74,6 +74,19 @@ pub fn seat_of(state: &[u8], authority: &[u8]) -> i32 {
     decode(state).map_or(-1, |s| sim::seat_of(&s, authority))
 }
 
+/// The seat this key may sign orders for directly, or -1 (an abdicated seat answers only to the steward).
+#[wasm_bindgen(js_name = signerSeat)]
+pub fn signer_seat(state: &[u8], authority: &[u8]) -> i32 {
+    let Ok(key) = <[u8; 32]>::try_from(authority) else { return -1 };
+    decode(state).ok().and_then(|s| engine::signer_seat(&s, &key)).map_or(-1, i32::from)
+}
+
+/// Whether the relay should start this lobby now (`sim::LOBBY_WAIT`).
+#[wasm_bindgen(js_name = lobbyReady)]
+pub fn lobby_ready(state: &[u8], now: i64) -> bool {
+    decode(state).is_ok_and(|s| sim::lobby_ready(&s, now))
+}
+
 #[wasm_bindgen]
 pub fn phase(state: &[u8]) -> u8 {
     decode(state).map_or(u8::MAX, |s| s.header.phase)

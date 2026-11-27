@@ -70,11 +70,28 @@ pub fn agent_view(state: &MatchState, seat: u8, now: i64, match_id: &str) -> Val
     });
     if h.phase == LOBBY {
         view["freeRealms"] = json!(you::free_realms(state));
+        view["lobby"] = lobby(state, now);
     }
     if let Some(bearings) = intel::capital_bearings(state, seat) {
         view["capitals"] = bearings;
     }
     view
+}
+
+/// The match options in force, and when the relay will start the match.
+fn lobby(state: &MatchState, now: i64) -> Value {
+    let h = &state.header;
+    let joined = state.seats.iter().filter(|s| s.kind == AGENT).count();
+    json!({
+        "seats": h.seats_total,
+        "agents": h.agents_required,
+        "agentsJoined": joined,
+        "bots": h.bots_fill != 0,
+        "teamSize": if h.mode == BANNERS { json!(h.team_size) } else { Value::Null },
+        "map": strings::get(&["small", "standard", "large"], usize::from(h.map_size)),
+        "rounds": h.rounds_total,
+        "startsInSeconds": crate::sim::lobby_starts_in(state, now),
+    })
 }
 
 fn counsel(state: &MatchState, seat: u8) -> Vec<String> {
