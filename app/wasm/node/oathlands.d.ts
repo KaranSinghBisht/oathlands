@@ -23,6 +23,11 @@ export function checkOrder(state: Uint8Array | number[], seat: number, order_jso
 export function eventSeq(state: Uint8Array | number[]): number;
 
 /**
+ * The engine sentence a join would be refused with, or "" when a fresh caller with this callsign could still join.
+ */
+export function joinError(state: Uint8Array | number[], callsign: string, now: bigint): string;
+
+/**
  * Whether the relay should start this lobby now (`sim::LOBBY_WAIT`).
  */
 export function lobbyReady(state: Uint8Array | number[], now: bigint): boolean;
@@ -55,6 +60,11 @@ export function parseAction(state: Uint8Array | number[], seat: number, action: 
 export function pendingBots(state: Uint8Array | number[]): Uint8Array;
 
 export function phase(state: Uint8Array | number[]): number;
+
+/**
+ * A named sentence when picking this realm would be refused ("" when it is free).
+ */
+export function pickRealmError(state: Uint8Array | number[], seat: number, realm: number): string;
 
 /**
  * Applies every step of a memo, all or none, as the transaction did.

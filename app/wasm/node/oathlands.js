@@ -159,6 +159,39 @@ function eventSeq(state) {
 exports.eventSeq = eventSeq;
 
 /**
+ * The engine sentence a join would be refused with, or "" when a fresh caller with this callsign could still join.
+ * @param {Uint8Array | number[]} state
+ * @param {string} callsign
+ * @param {bigint} now
+ * @returns {string}
+ */
+function joinError(state, callsign, now) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        const val3 = BigInt.asIntN(64, now);
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(state, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(callsign, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.joinError(ptr0, len0, ptr1, len1, val3);
+        deferred4_0 = ret[0];
+        deferred4_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+exports.joinError = joinError;
+
+/**
  * Whether the relay should start this lobby now (`sim::LOBBY_WAIT`).
  * @param {Uint8Array | number[]} state
  * @param {bigint} now
@@ -329,6 +362,31 @@ function phase(state) {
     return ret;
 }
 exports.phase = phase;
+
+/**
+ * A named sentence when picking this realm would be refused ("" when it is free).
+ * @param {Uint8Array | number[]} state
+ * @param {number} seat
+ * @param {number} realm
+ * @returns {string}
+ */
+function pickRealmError(state, seat, realm) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        const val2 = +seat;
+        const val3 = +realm;
+        const ptr0 = passArray8ToWasm0(state, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.pickRealmError(ptr0, len0, val2, val3);
+        deferred4_0 = ret[0];
+        deferred4_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+exports.pickRealmError = pickRealmError;
 
 /**
  * Applies every step of a memo, all or none, as the transaction did.
