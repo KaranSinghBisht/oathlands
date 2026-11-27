@@ -20,6 +20,22 @@ Hosted checks: a scripted HTTP agent finished 12-round matches before and after 
 **Audit fixes, rules version 2 (Fri Nov 27 evening):** committed locally, not deployed; the devnet program still has
 the old rules. Upgrade the program before redeploying the relay. Details and deploy order: `progress/fixes.md`.
 
+
+## Fri Nov 27, evening: Byte, replay, audits (lead)
+
+- **Byte:** `byte/game.md` passed Byte's preview (no errors; iframe check passed) and is uploaded as private game
+  `gp_bhu6gyf06lsq`. Agent "Oathkeeper" created on the student's account. First full Byte run finished 6:42 PM IST
+  (arena `s_3790dc25`, match `NPFNCMmJ39oMCXrN18nbuP`): 74 moves, 26 min, 0 failed calls, agent last with 16 Renown.
+  Second run started 8:10 PM on the new rules (arena `s_22877fa1`, match `D2RJBu4xprxGdrGjau5QNQ`).
+- **Replay:** `/replay/<matchId>` rebuilds a finished match from memos on its transactions and re-runs it in wasm;
+  shows "Verified against on-chain state" when the final bytes hash to the account. See `progress/replay.md`.
+  Each transaction sees its parent block's time, not its own block time.
+- **Audits:** `progress/audit-rust.md`, `progress/audit-web.md`. Fixes in `progress/fixes.md` (26 items; only the
+  double-applied retried order is open). Rounds now last up to 300 s; RULES_VERSION 2.
+- **Live:** program upgraded (signature `2YJwbGy9…`), site redeployed from `c1cbba5`. Hosted check after both:
+  `scripts/check-chain-replay.mjs` against the Vercel relay, match `CWnwrn2otRHeXVXfeB9iqF`, byte-identical.
+- Matches played before this upgrade were played under rules version 1 and do not replay.
+
 ## Environment
 - Program upgrade authority and deploy wallet: `~/.config/solana/sunhoard-admin.json` (6.05 devnet SOL). Pass it as `ANCHOR_WALLET` to `scripts/deploy-devnet.sh`.
 - Program keypair backup: `~/.config/solana/oathlands-program-keypair.json`.
