@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { ConfirmedSignatureInfo } from "@solana/web3.js";
 import * as wasm from "../../wasm/node/oathlands.js";
+import { slotClocks } from "./clock.ts";
 import { programId } from "./config.ts";
 import { HttpError, reportError, type Request } from "./http.ts";
 import { checkReplayLimits } from "./limits.ts";
@@ -13,7 +14,8 @@ const MAX_PAGES = 8;
 const FOREVER = "public, max-age=31536000, immutable";
 const LIVE = "public, max-age=2, s-maxage=4";
 
-export type LogEntry = { signature: string; slot: number; time: number | null; memo: string };
+/** `time` is the Clock timestamp the transaction's instructions saw; `blockTime` is its own block's time. */
+export type LogEntry = { signature: string; slot: number; time: number | null; blockTime: number | null; memo: string };
 export type ReplayLog = {
   matchId: string;
   programId: string;
@@ -82,7 +84,7 @@ export function orderLog(rows: Row[]) {
       continue;
     }
     const memo = memosOf(row.memo).find(text => text.startsWith(PREFIX));
-    if (memo) entries.push({ signature: row.signature, slot: row.slot, time: row.blockTime ?? null, memo });
+    if (memo) entries.push({ signature: row.signature, slot: row.slot, time: null, blockTime: row.blockTime ?? null, memo });
     else unlogged++;
   }
   return { entries, unlogged, failed };
@@ -106,19 +108,19 @@ export function stateHash(state: Uint8Array) {
   return createHash("sha256").update(state).digest("hex");
 }
 
-/** Whether the log replays to the account's bytes. Only then is a finished log cached for good. */
-export function replaysTo(log: Pick<ReplayLog, "entries" | "seed">, hash: string): boolean {
-  const seed = log.seed ? Buffer.from(log.seed, "hex") : new Uint8Array();
+/** The state the log replays to, or null when an entry is refused or has no time. */
+export function replayEntries(entries: LogEntry[], seed: string | null): Uint8Array | null {
+  const seedBytes = seed ? Buffer.from(seed, "hex") : new Uint8Array();
   let state: Uint8Array = new Uint8Array();
   try {
-    for (const entry of log.entries) {
-      if (entry.time === null) return false;
-      state = wasm.replayApply(state, entry.memo, BigInt(entry.time), seed);
+    for (const entry of entries) {
+      if (entry.time === null) return null;
+      state = wasm.replayApply(state, entry.memo, BigInt(entry.time), seedBytes);
     }
   } catch {
-    return false;
+    return null;
   }
-  return state.length > 0 && stateHash(state) === hash;
+  return state.length ? state : null;
 }
 
 async function load(match: Match, deadline: number) {
@@ -126,17 +128,21 @@ async function load(match: Match, deadline: number) {
   const rows = await history(match, deadline);
   if (!snapshot && !rows.length) throw new HttpError(404, "This match could not be found.");
   const { entries, unlogged, failed } = orderLog(rows);
+  const known = new Map(rows.flatMap(row => typeof row.blockTime === "number" ? [[row.slot, row.blockTime]] : []));
+  const clocks = await slotClocks(entries.map(entry => entry.slot), known, deadline);
+  for (const entry of entries) entry.time = clocks.get(entry.slot) ?? null;
+  const seed = logSeed(entries) ?? accountSeed(snapshot);
   const finished = !snapshot || matchHeader(snapshot.state).phase === "finished";
   const log: ReplayLog = {
     matchId: match.text, programId: programId().toBase58(), finished, account: snapshot ? "open" : "closed",
-    stateHash: snapshot ? stateHash(snapshot.state) : null,
-    seed: logSeed(entries) ?? accountSeed(snapshot),
-    entries, unlogged, failed,
+    stateHash: snapshot ? stateHash(snapshot.state) : null, seed, entries, unlogged, failed,
   };
   if (!finished) return { log, cache: LIVE };
-  if (!snapshot) return { log, cache: "public, max-age=3600, s-maxage=86400" };
+  if (!snapshot || !entries.length) return { log, cache: "public, max-age=3600, s-maxage=86400" };
   // A finished account whose log does not reproduce it may be ahead of the signature index; retry soon.
-  return { log, cache: log.stateHash && replaysTo(log, log.stateHash) ? FOREVER : "public, max-age=5, s-maxage=10" };
+  const replayed = replayEntries(entries, seed);
+  const verified = replayed !== null && stateHash(replayed) === log.stateHash;
+  return { log, cache: verified ? FOREVER : "public, max-age=5, s-maxage=10" };
 }
 
 export async function replayLog(match: Match, req: Request, deadline: number) {

@@ -7,7 +7,7 @@ import * as wasm from "../../wasm/node/oathlands.js";
 import { lobbyOptions } from "./input.ts";
 import { logMemo, memoText, step } from "./memo.ts";
 import { ix, matchAddress, type Order } from "./program.ts";
-import { memosOf, orderLog, replaysTo, stateHash } from "./replay.ts";
+import { memosOf, orderLog, replayEntries, stateHash } from "./replay.ts";
 
 process.env.PROGRAM_ID ??= "Hv4RYJm87qQbCvKkXm4CeJMbCwzfnoL6ebF6MmJ9nu3Z";
 const payer = Keypair.generate();
@@ -42,7 +42,8 @@ test("the log is put in block order and skips failed and unlogged transactions",
   const { entries, unlogged, failed } = orderLog(rows);
   assert.deepEqual(entries.map(e => e.signature), ["a", "c", "d"]);
   assert.deepEqual(entries.map(e => e.memo), ["oath1:BA", "oath1:Ag", "oath1:AQ"]);
-  assert.equal(entries[0].time, 1_010);
+  assert.equal(entries[0].blockTime, 1_010);
+  assert.equal(entries[0].time, null, "the clock comes from the parent block, filled in later");
   assert.equal(unlogged, 1);
   assert.equal(failed, 1);
 });
@@ -71,19 +72,20 @@ test("a log memo that cannot be encoded falls back to the revision memo", () => 
   assert.equal(memo.data.toString(), "generate:3");
 });
 
-test("a lobby log replays to the state the engine builds", () => {
+test("a lobby log replays to the state the engine builds, at the clock each transaction saw", () => {
   const cfg = lobbyOptions({ seats: "4", agents: "1" });
   const callsign = "Byte Relay Scout";
-  const created = memoText(0, [step.create(cfg, payer.publicKey), step.join(agent.publicKey, callsign)]);
-  const picked = memoText(9, [step.pick(0, 2)]);
-  const log = { seed: null, entries: [
-    { signature: "a", slot: 1, time: 1_795_000_000, memo: created },
-    { signature: "b", slot: 2, time: 1_795_000_004, memo: picked },
-  ] };
-  let state = wasm.simNew(JSON.stringify({ seats: 4, agents: 1 }), payer.publicKey.toBytes(), 1_795_000_000n);
-  state = wasm.simJoin(state, agent.publicKey.toBytes(), callsign, 1_795_000_000n);
+  const t = 1_795_000_000;
+  const entries = [
+    { signature: "a", slot: 5, time: t, blockTime: t + 1, memo: memoText(0, [step.create(cfg, payer.publicKey), step.join(agent.publicKey, callsign)]) },
+    { signature: "b", slot: 9, time: t + 4, blockTime: t + 4, memo: memoText(9, [step.pick(0, 2)]) },
+  ];
+  let state = wasm.simNew(JSON.stringify({ seats: 4, agents: 1 }), payer.publicKey.toBytes(), BigInt(t));
+  state = wasm.simJoin(state, agent.publicKey.toBytes(), callsign, BigInt(t));
   state = wasm.simPickRealm(state, 0, 2);
-  assert.equal(replaysTo(log, stateHash(state)), true);
-  assert.equal(replaysTo({ ...log, entries: log.entries.slice(0, 1) }, stateHash(state)), false);
-  assert.equal(replaysTo({ ...log, entries: [{ ...log.entries[0], time: null }] }, stateHash(state)), false);
+  assert.equal(stateHash(replayEntries(entries, null)!), stateHash(state));
+  const atBlockTime = entries.map(entry => ({ ...entry, time: entry.blockTime }));
+  assert.notEqual(stateHash(replayEntries(atBlockTime, null)!), stateHash(state), "the join stores its clock");
+  assert.equal(replayEntries(entries.slice(1), null), null);
+  assert.equal(replayEntries([{ ...entries[0], time: null }], null), null);
 });
