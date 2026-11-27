@@ -71,6 +71,15 @@ fn treaty(kind: u16) -> &'static str {
     }
 }
 
+/// The indefinite article for a name: "an" before a vowel sound, "a" otherwise.
+/// The names this precedes are plain nouns ("farm", "academy"), so the first letter decides.
+fn article(name: &str) -> &'static str {
+    match name.chars().next() {
+        Some('a' | 'e' | 'i' | 'o' | 'u' | 'A' | 'E' | 'I' | 'O' | 'U') => "an",
+        _ => "a",
+    }
+}
+
 fn city_at(state: &MatchState, t: u16) -> String {
     let slot = state.tiles.get(usize::from(t)).map_or(NONE, |x| x.city);
     if slot == NONE {
@@ -134,7 +143,10 @@ fn built(state: &MatchState, e: &Event, who: &str, at: &str) -> String {
         a if a == u16::from(WONDER) => {
             format!("{who} raised {} at {at}.", strings::get(&strings::WONDER_NAMES, usize::from(e.other)))
         }
-        a => format!("{who} built a {} at {at}.", strings::get(&strings::IMPROVEMENT_NAMES, usize::from(a))),
+        a => {
+            let name = strings::get(&strings::IMPROVEMENT_NAMES, usize::from(a));
+            format!("{who} built {} {name} at {at}.", article(name))
+        }
     }
 }
 

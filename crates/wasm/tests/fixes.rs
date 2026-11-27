@@ -189,6 +189,20 @@ fn a_pick_of_a_taken_realm_names_the_realm() {
 }
 
 #[test]
+fn a_built_sentence_puts_an_before_a_vowel() {
+    let state = new_match(2, NONE, 9);
+    let seat = 0u8;
+    let tile = state.cities[0].tile;
+    let text = |what: u8| {
+        let e = Event { seq: 1, round: state.header.round, seat, kind: event::BUILT, other: NONE, tile, a: u16::from(what) };
+        wasm::events::sentence(&state, &e, NONE)
+    };
+    assert!(text(ACADEMY).contains("built an academy"), "{}", text(ACADEMY));
+    assert!(text(FARM).contains("built a farm"), "{}", text(FARM));
+    assert!(text(MARKET).contains("built a market"), "{}", text(MARKET));
+}
+
+#[test]
 fn a_version_two_log_is_reported_as_earlier_rules() {
     assert_eq!(wasm::rules_version(), 3);
     let cfg = Config { mode: CROWN, team_size: 0, seats_total: 4, agents_required: 1, bots_fill: true, map_size: NONE, rounds_total: 12 };
