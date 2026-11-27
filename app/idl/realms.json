@@ -345,6 +345,12 @@
           "type": {
             "option": "u32"
           }
+        },
+        {
+          "name": "steward_seat",
+          "type": {
+            "option": "u8"
+          }
         }
       ]
     },

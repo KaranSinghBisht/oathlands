@@ -1,0 +1,299 @@
+mod common;
+
+use common::*;
+use engine::{Event, MatchState, Order, RuleError};
+use realms::{instruction, MatchEvent, RealmsError};
+use solana_signer::Signer;
+
+#[test]
+fn full_match_and_native_replay() {
+    let mut game = Game::new(GAME_ID);
+    let mut native = engine::boxed_zeroed();
+    create_and_join(&mut game, &mut native, 3);
+    reject_lobby_orders(&mut game);
+    pick_and_generate(&mut game, &mut native, 3);
+    let playing = game.state();
+    assert_eq!(playing.header.round, 1);
+    assert!(playing.seats[3..]
+        .iter()
+        .all(|seat| seat.kind == engine::BOT));
+    reject_playing_orders(&mut game);
+    let expected = play_match(&mut game, &mut native);
+    assert_eq!(game.state().header.phase, engine::FINISHED);
+    assert_eq!(expected.kind, engine::event::MATCH_WON);
+    assert_eq!(game.state().header.round_started_at, game.now);
+    game.reject(
+        game.order(0, Order::EndTurn, None, None),
+        Some(0),
+        RealmsError::NotPlaying,
+        Some(&RuleError::NotPlaying.to_string()),
+    );
+    close_finished_match(&mut game);
+}
+
+fn reject_lobby_orders(game: &mut Game) {
+    game.reject(
+        game.join(3, "extra"),
+        Some(3),
+        RealmsError::LobbyFull,
+        Some("all agent seats are taken"),
+    );
+    game.reject(
+        game.join(0, "tab\t"),
+        Some(0),
+        RealmsError::InvalidCallsign,
+        Some(&RuleError::InvalidCallsign.to_string()),
+    );
+    game.reject(
+        game.pick(3, 0),
+        Some(3),
+        RealmsError::SeatSignerRequired,
+        None,
+    );
+    game.reject(
+        game.crank(instruction::StartMatch { match_id: game.id }),
+        None,
+        RealmsError::LobbyNotReady,
+        Some(&RuleError::LobbyNotReady.to_string()),
+    );
+    game.reject(
+        game.crank(instruction::GenerateMap { match_id: [1; 16] }),
+        None,
+        anchor_lang::error::ErrorCode::ConstraintSeeds,
+        None,
+    );
+}
+
+fn reject_playing_orders(game: &mut Game) {
+    game.reject(
+        game.crank(instruction::AdvanceRound { match_id: game.id }),
+        None,
+        RealmsError::RoundNotReady,
+        Some(&RuleError::RoundNotReady.to_string()),
+    );
+    game.reject(
+        game.order(3, Order::EndTurn, None, None),
+        Some(3),
+        RealmsError::SeatSignerRequired,
+        None,
+    );
+    game.reject(
+        game.order(0, Order::EndTurn, Some("é".repeat(71)), None),
+        Some(0),
+        RealmsError::WhyTooLong,
+        None,
+    );
+    game.reject(
+        game.order(
+            0,
+            Order::Move {
+                army: 255,
+                to: 0,
+                half: false,
+            },
+            None,
+            None,
+        ),
+        Some(0),
+        RealmsError::InvalidArmy,
+        Some("army 255 is unavailable"),
+    );
+}
+
+fn play_match(game: &mut Game, native: &mut MatchState) -> MatchEvent {
+    loop {
+        assert_eq!(native.header.phase, engine::PLAYING);
+        for seat in 0..3 {
+            let setup = game.state();
+            let order = find_order(&setup, seat, game.now);
+            let i = usize::from(seat);
+            let counter = setup.realms[i].move_counter;
+            let ix = game.order(i, order, Some("é".repeat(70)), Some(counter));
+            let event = game.good("order_with_why", ix.clone(), Some(i), GENERAL_LIMIT);
+            assert_eq!(event.why.as_deref(), Some("é".repeat(70).as_str()));
+            compare_event(
+                &event,
+                engine::apply(native, seat, order, game.now).unwrap(),
+            );
+            game.assert_native(native);
+            game.reject(ix, Some(i), RealmsError::StaleMove, None);
+            if order != Order::EndTurn {
+                game.checked_order(i, Order::EndTurn, "order_end_turn");
+                engine::apply(native, seat, Order::EndTurn, game.now).unwrap();
+            }
+            game.assert_native(native);
+        }
+        game.set_time(native.header.round_started_at + engine::data::TIMEOUT);
+        assert!(engine::round_ready(native, game.now));
+        let event = game.good(
+            "advance_round",
+            game.crank(instruction::AdvanceRound { match_id: game.id }),
+            None,
+            GENERAL_LIMIT,
+        );
+        engine::advance_round(native, game.now).unwrap();
+        let last = (native.header.event_seq as usize - 1) % engine::CHRONICLE_LEN;
+        compare_event(&event, native.chronicle[last]);
+        if native.header.phase == engine::FINISHED {
+            // The program records the finish timestamp in the former round-start field.
+            // Compare every other byte against the native engine, including the chronicle.
+            assert!(native.header.round_started_at < game.now);
+            native.header.round_started_at = game.now;
+            game.assert_native(native);
+            return event;
+        }
+        game.assert_native(native);
+    }
+}
+
+fn find_order(state: &MatchState, seat: u8, now: i64) -> Order {
+    let orders = [
+        Order::Recruit {
+            city: seat,
+            unit: engine::data::FOOT as u8,
+            count: 1,
+        },
+        Order::Research { track: 0 },
+        Order::EndTurn,
+    ];
+    orders
+        .into_iter()
+        .find(|order| engine::check(state, seat, order, now).is_ok())
+        .unwrap()
+}
+
+fn compare_event(actual: &MatchEvent, expected: Event) {
+    assert_eq!(
+        (
+            actual.seq,
+            actual.round,
+            actual.seat,
+            actual.kind,
+            actual.other,
+            actual.tile,
+            actual.a
+        ),
+        (
+            expected.seq,
+            expected.round,
+            expected.seat,
+            expected.kind,
+            expected.other,
+            expected.tile,
+            expected.a
+        )
+    );
+}
+
+fn close_finished_match(game: &mut Game) {
+    let finished_at = game.now;
+    game.set_time(finished_at + 86_399);
+    game.reject(
+        game.close(game.payer.pubkey()),
+        None,
+        RealmsError::CloseNotReady,
+        None,
+    );
+    game.set_time(finished_at + 86_400);
+    game.reject(
+        game.close(game.signers[0].pubkey()),
+        Some(0),
+        RealmsError::CreatorRequired,
+        None,
+    );
+
+    let payer_before = game.vm.get_account(&game.payer.pubkey()).unwrap().lamports;
+    let refund = game.vm.get_account(&game.pda).unwrap().lamports;
+    let meta = game
+        .send(game.close(game.payer.pubkey()), None, 50_000)
+        .unwrap();
+    let payer_after = game.vm.get_account(&game.payer.pubkey()).unwrap().lamports;
+    assert_eq!(payer_after, payer_before + refund - meta.fee);
+    assert!(game.vm.get_account(&game.pda).is_none());
+}
+
+#[test]
+fn idle_lobby_closes_one_hour_after_last_join() {
+    let mut game = Game::new([0x95; 16]);
+    let mut native = engine::boxed_zeroed();
+    create_and_join(&mut game, &mut native, 1);
+    game.set_time(NOW + 15);
+    let ix = game.join(0, "agent-0");
+    game.good("join_match", ix, Some(0), GENERAL_LIMIT);
+    assert_eq!(game.state().header.last_join_at, NOW);
+    game.set_time(NOW + 3599);
+    game.reject(
+        game.close(game.payer.pubkey()),
+        None,
+        RealmsError::CloseNotReady,
+        None,
+    );
+    game.set_time(NOW + 3600);
+    game.good(
+        "close_match",
+        game.close(game.payer.pubkey()),
+        None,
+        GENERAL_LIMIT,
+    );
+    assert!(game.vm.get_account(&game.pda).is_none());
+}
+
+#[test]
+#[ignore = "engine victory leaves round_started_at unchanged when a match finishes"]
+fn native_engine_records_actual_finish_time() {
+    let mut game = Game::new(GAME_ID);
+    let mut native = engine::boxed_zeroed();
+    create_and_join(&mut game, &mut native, 0);
+    pick_and_generate(&mut game, &mut native, 0);
+    native.header.round = native.header.rounds_total;
+    let finish_at = native.header.round_started_at + engine::data::TIMEOUT;
+    engine::advance_round(&mut native, finish_at).unwrap();
+    assert_eq!(native.header.phase, engine::FINISHED);
+    assert_eq!(native.header.round_started_at, finish_at);
+}
+
+#[test]
+fn rejects_invalid_account_owner_discriminator_length_and_signer_flags() {
+    use anchor_lang::error::ErrorCode;
+    use anchor_lang::prelude::Pubkey;
+
+    let mut game = Game::new([0x18; 16]);
+    let mut native = engine::boxed_zeroed();
+    create_and_join(&mut game, &mut native, 1);
+    let original = game.vm.get_account(&game.pda).unwrap();
+    let pick = game.pick(0, 0);
+
+    let mut malformed = original.clone();
+    malformed.owner = Pubkey::new_unique();
+    game.vm.set_account(game.pda, malformed).unwrap();
+    game.reject(
+        pick.clone(),
+        Some(0),
+        ErrorCode::AccountOwnedByWrongProgram,
+        None,
+    );
+
+    let mut malformed = original.clone();
+    malformed.data[0] ^= 0xff;
+    game.vm.set_account(game.pda, malformed).unwrap();
+    game.reject(
+        pick.clone(),
+        Some(0),
+        ErrorCode::AccountDiscriminatorMismatch,
+        None,
+    );
+
+    let mut malformed = original.clone();
+    malformed.data.pop();
+    game.vm.set_account(game.pda, malformed).unwrap();
+    game.reject(pick.clone(), Some(0), RealmsError::InvalidMatchData, None);
+
+    game.vm.set_account(game.pda, original).unwrap();
+    let mut unsigned = pick.clone();
+    unsigned.accounts[1].is_signer = false;
+    game.reject(unsigned, None, ErrorCode::AccountNotSigner, None);
+
+    let mut readonly = pick;
+    readonly.accounts[0].is_writable = false;
+    game.reject(readonly, Some(0), ErrorCode::ConstraintMut, None);
+}

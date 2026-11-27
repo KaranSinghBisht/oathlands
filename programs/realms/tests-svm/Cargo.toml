@@ -1,0 +1,23 @@
+[package]
+name = "realms-svm-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dev-dependencies]
+anchor-lang = "=1.0.2"
+base64 = "0.22"
+bytemuck = "1"
+engine = { path = "../../../crates/engine", features = ["alloc"] }
+litesvm = "=0.10.0"
+realms = { path = "..", features = ["no-entrypoint"] }
+solana-compute-budget-interface = "3"
+solana-instruction = "3"
+solana-keypair = "3"
+solana-sha256-hasher = { version = "=3.1.0", features = ["sha2"] }
+solana-signer = "3"
+solana-sysvar = "=3.1.1"
+solana-transaction = "3"
+solana-transaction-error = "3"
