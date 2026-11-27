@@ -29,8 +29,8 @@ Each realm has **traits** (always on), one **unique unit** that replaces a stand
 
 ### Aurevane, the Gilded League
 - **Traits:** markets give +2 more gold. Each trade route gives +1 more. Tribute you receive is increased by 10%.
-- **Unique unit, Free Blades** (replaces Spears): cost 4 gold instead of 4 grain, and their upkeep is paid in gold.
-- **Start:** +6 gold; Markets (Coin 1) already known.
+- **Unique unit, Free Blades** (replaces Spears): cost 3 gold instead of 4 grain, and their upkeep is paid in gold.
+- **Start:** +8 gold; Markets (Coin 1) already known.
 
 ### Dunmarrow, the Iron Holds
 - **Traits:** mines give +1 iron. Forts and walls cost half and multiply defence by 1.75 instead of 1.5.
@@ -41,35 +41,35 @@ Each realm has **traits** (always on), one **unique unit** that replaces a stand
 - **Traits:** lumber camps give +1 timber. Armies in forest fight at ×1.25, attacking or defending.
   *Tier 2:* an army in forest is hidden from enemies that are not next to it.
 - **Unique unit, Yew Wardens** (replaces Archers): strength 4.
-- **Start:** +6 timber.
+- **Start:** +2 timber.
 
 ### Ashkar, the Windsworn
 - **Traits:** rider-only armies move 3 tiles and ignore supply attrition. Pillage loot is doubled again.
 - **Unique unit, Windriders** (replaces Riders): cost 4 grain and no gold.
-- **Start:** 2 Windriders added to the first army.
+- **Start:** 2 Windriders added to the first army; +4 grain.
 
 ### Vesperine, the Lamplit Order
-- **Traits:** +1 lore per city. Research costs 15% less. Ruins give double.
+- **Traits:** +1 lore per city. Research costs 5% less (at least 1 lore off each level). Ruins give double.
 - **Unique unit, Lamplighters** (replaces Archers): the army they are in sees 1 tile further.
 - **Start:** Schools (Lore 1) already known.
 
 ### Saltreach, the Tide Wardens
-- **Traits:** cities next to water give +2 gold. *Tier 2:* armies may move onto water tiles next to land; an army
+- **Traits:** cities next to water give +5 gold. *Tier 2:* armies may move onto water tiles next to land; an army
   on water can't be attacked by other realms and can't stay there more than one round.
-- **Unique unit, Tidemen** (replaces Spears): no defender bonus for the enemy from terrain when Tidemen attack out
+- **Unique unit, Tidemen** (replaces Spears): cost 3 grain; no defender bonus for the enemy from terrain when Tidemen attack out
   of water.
-- **Start:** everything within 3 tiles of the capital is already explored.
+- **Start:** everything within 4 tiles of the capital is already explored; +8 timber.
 
 ### Halloway, the Hearth Crowns
 - **Traits:** farms give +1 grain. City upgrades cost 30% less. City cap +1.
 - **Unique unit, Levy** (replaces Spears): cost 3 grain.
-- **Start:** +6 grain.
+- **Start:** +1 grain.
 
 ### Morrowveil, the Veiled Court
 - **Traits:** sees every treaty and offer in the world, and the stock and army sizes of every realm it has met.
   Sight +1. Oathbreaking costs 4 Renown and 1 round of Shaken instead of 8 and 2.
-- **Unique unit, Veilblades** (replaces Riders): ×1.25 when attacking an army that is not in a city or fort.
-- **Start:** knows the direction and distance of every capital.
+- **Unique unit, Veilblades** (replaces Riders): ×1.4 when attacking an army that is not in a city or fort.
+- **Start:** knows the direction and distance of every capital; +10 timber.
 
 ### How the realms pull on each other
 

@@ -1,0 +1,14 @@
+[package]
+name = "bots"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+description = "Oathlands house bots (warden, reaver, chancellor) and counsel lines"
+
+[features]
+default = ["std"]
+std = ["engine/std"]
+
+[dependencies]
+engine = { path = "../engine", features = ["alloc"] }
+strings = { path = "../strings" }

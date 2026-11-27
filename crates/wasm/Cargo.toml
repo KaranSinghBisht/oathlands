@@ -1,0 +1,21 @@
+[package]
+name = "wasm"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+description = "Oathlands WebAssembly views, action parsing and bot turns"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+engine = { path = "../engine", features = ["alloc"] }
+bots = { path = "../bots" }
+strings = { path = "../strings" }
+bytemuck = "1.24"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+wasm-bindgen = "0.2"
+
+[dev-dependencies]
+strings = { path = "../strings" }

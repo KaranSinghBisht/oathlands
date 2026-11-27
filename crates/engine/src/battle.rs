@@ -289,7 +289,9 @@ fn loser_loss(count: u16) -> u16 {
 
 fn winner_loss(count: u16, loser: u32, winner: u32) -> u16 {
     let denominator = 100 * u64::from(winner.max(1));
-    (u64::from(count) * WINNER_LOSS_PERCENT * u64::from(loser)).div_ceil(denominator) as u16
+    let loss = (u64::from(count) * WINNER_LOSS_PERCENT * u64::from(loser)).div_ceil(denominator) as u16;
+    // A winner always keeps at least one unit, so a victory never leaves an empty army.
+    loss.min(count.saturating_sub(1))
 }
 
 #[cfg(test)]

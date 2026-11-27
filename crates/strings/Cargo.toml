@@ -1,0 +1,8 @@
+[package]
+name = "strings"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+description = "Display names for Oathlands: the one strings table shared by bots and views"
+
+[dependencies]

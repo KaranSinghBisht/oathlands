@@ -135,10 +135,8 @@ fn play_match(game: &mut Game, native: &mut MatchState) -> MatchEvent {
         let last = (native.header.event_seq as usize - 1) % engine::CHRONICLE_LEN;
         compare_event(&event, native.chronicle[last]);
         if native.header.phase == engine::FINISHED {
-            // The program records the finish timestamp in the former round-start field.
-            // Compare every other byte against the native engine, including the chronicle.
-            assert!(native.header.round_started_at < game.now);
-            native.header.round_started_at = game.now;
+            // The engine records the finish timestamp in the former round-start field.
+            assert_eq!(native.header.round_started_at, game.now);
             game.assert_native(native);
             return event;
         }
@@ -239,7 +237,6 @@ fn idle_lobby_closes_one_hour_after_last_join() {
 }
 
 #[test]
-#[ignore = "engine victory leaves round_started_at unchanged when a match finishes"]
 fn native_engine_records_actual_finish_time() {
     let mut game = Game::new(GAME_ID);
     let mut native = engine::boxed_zeroed();

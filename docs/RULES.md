@@ -193,16 +193,16 @@ One Council action a round. A level needs the level below it on the same track.
 | Level | Lore cost |
 |---|---|
 | 1 | 4 |
-| 2 | 8 |
-| 3 | 14 |
-| 4 | 22 |
+| 2 | 6 |
+| 3 | 10 |
+| 4 | 28 |
 
 | Track | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
 | **War** | **Drill:** 4th army; army size 16; barracks | **Logistics:** no supply attrition; armies move +1 tile inside your borders | **Siegecraft:** enemy walls, forts and terrain bonuses halved | **Grand Host:** attackers ×1.2; armies 5 and 6; army size 20 |
 | **Crown** | **Charter:** 3rd city; founding costs 8 / 8 | **Masonry:** walls; militia ×1.5; 4th city | **Statecraft:** +1 Order; 5th city | **Dominion:** 6th city; Towns get radius 2 |
 | **Coin** | **Markets:** market; trade 2 for 1 | **Caravans:** trade routes | **Guilds:** farms, lumber camps and mines +1 | **Banking:** +1 gold per 10 gold held, up to +5 |
-| **Lore** | **Schools:** academy | **Cartography:** sight +1; ruins and rare nodes within 4 tiles of your borders are revealed | **Scholarship:** research costs −20% | **Illumination:** +6 Renown; the whole map's terrain is revealed |
+| **Lore** | **Schools:** academy | **Cartography:** sight +1; ruins and rare nodes within 4 tiles of your borders are revealed | **Scholarship:** research costs −20% | **Illumination:** +3 Renown; the whole map's terrain is revealed |
 
 | Age | Name | Needs | Cost | Gives |
 |---|---|---|---|---|
@@ -249,7 +249,7 @@ its city transfers it.
 A match ends the moment one of these is true at the end of a round:
 
 1. **Conquest:** one realm (or one team) is left.
-2. **Dominion:** a realm owns 45% of all land tiles (a team: 60% together).
+2. **Dominion:** a realm owns 30% of all land tiles (a team: 60% together).
 3. **Renown:** the final round ends. Highest Renown wins; ties go to more tiles, then to the lower seat number.
 
 | Renown from | Points |
@@ -259,10 +259,10 @@ A match ends the moment one of these is true at the end of a round:
 | Each tech level | 2 |
 | Each age above I | 5 |
 | Each wonder held | 8 |
-| Capturing a city | 5 (10 for a capital), once per capture |
-| Winning a battle | 1, up to 10 |
+| Capturing a city | 8 (15 for a capital), once per capture |
+| Winning a battle | 1, up to 16 |
 | Taking a ruin | 1 |
-| Illumination | 6 |
+| Illumination | 3 |
 | Each oath broken | −8 |
 
 **Pacing targets** these numbers were set against, for a Standard 18-round match:
@@ -298,3 +298,10 @@ frozen only when all of these hold over 10,000 Standard 8-realm Crown matches an
 | No rule violation, overflow or stuck round | 0 in all runs |
 
 If a realm fails, its numbers move, not its identity. The run's output table goes in the README.
+
+**First balance run, Fri Nov 27** (`sim --balance --matches 10000`, house bots in every seat; details in
+`progress/balance.md`). Changed by the run: tech costs 4/8/14/22 → 4/6/10/28 (still 192 in all), Illumination +6 → +3
+Renown, Dominion 45% → 30% of land, captures 5/10 → 8/15 Renown, battle Renown cap 10 → 16, and the realm numbers in
+`REALMS.md`. Passing: seat positions, decided early (15.9% over both runs: 0.0% at 8 realms, 31.7% at 4), lead changes
+(median 4), early eliminations (0.8%), zero violations. Still failing: Morrowveil 7.9% at 8 realms (band floor 8%),
+Vesperine 34.2% at 4 realms (ceiling 32%), and the median first battle (round 9 over both: 8 at 8 realms, 10 at 4).

@@ -9,7 +9,7 @@ pub const MAX_ARMIES: usize = 48;
 pub const MAX_COLS: usize = 19;
 pub const MAX_ROWS: usize = 15;
 pub const MAX_TILES: usize = MAX_COLS * MAX_ROWS;
-pub const CHRONICLE_LEN: usize = 32;
+pub const CHRONICLE_LEN: usize = 128;
 pub const MAX_RUINS: usize = MAX_SEATS * RUINS_PER_SEAT as usize;
 pub const NONE: u8 = u8::MAX;
 pub const NO_TILE: u16 = u16::MAX;
@@ -175,8 +175,8 @@ const _: () = {
     assert!(size_of::<City>() == 16 && align_of::<City>() <= 8);
     assert!(size_of::<Army>() == 8 && align_of::<Army>() <= 8);
     assert!(size_of::<Tile>() == 10 && align_of::<Tile>() <= 8);
-    assert!(size_of::<MatchState>() == 5968 && align_of::<MatchState>() <= 8);
-    assert!(size_of::<MatchState>() < 6000);
+    assert!(size_of::<MatchState>() == 7120 && align_of::<MatchState>() <= 8);
+    assert!(size_of::<MatchState>() < 7200);
 };
 
 impl MatchState {

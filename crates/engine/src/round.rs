@@ -41,6 +41,8 @@ pub(crate) fn tick(state: &mut MatchState, now: i64) {
         eliminate_if_empty(state, seat);
     }
     if victory::check_victory(state) {
+        // After the finish this field records when the match ended.
+        state.header.round_started_at = now.max(state.header.round_started_at);
         return;
     }
     state.header.round += 1;

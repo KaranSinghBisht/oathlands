@@ -143,7 +143,7 @@ const fn imp(
     }
 }
 
-pub const TECH_COST: [u16; 4] = [4, 8, 14, 22];
+pub const TECH_COST: [u16; 4] = [4, 6, 10, 28];
 pub const SCHOLARSHIP_PERCENT: u16 = 80;
 pub const AGE_TECHS: [u8; 3] = [2, 5, 9];
 pub const AGE_COST: [Cost; 3] = [[12, 0, 0, 8, 0], [25, 0, 0, 20, 0], [40, 0, 0, 40, 0]];
@@ -179,11 +179,11 @@ pub const TILES_PER_RENOWN: i32 = 4;
 pub const TECH_RENOWN: i32 = 2;
 pub const AGE_RENOWN: i32 = 5;
 pub const WONDER_RENOWN: i32 = 8;
-pub const CAPTURE_RENOWN: u16 = 5;
-pub const CAPITAL_RENOWN: u16 = 10;
-pub const BATTLE_RENOWN_LIMIT: u16 = 10;
-pub const ILLUMINATION_RENOWN: i32 = 6;
-pub const DOMINION_CROWN: u32 = 45;
+pub const CAPTURE_RENOWN: u16 = 8;
+pub const CAPITAL_RENOWN: u16 = 15;
+pub const BATTLE_RENOWN_LIMIT: u16 = 16;
+pub const ILLUMINATION_RENOWN: i32 = 3;
+pub const DOMINION_CROWN: u32 = 30;
 pub const DOMINION_BANNERS: u32 = 60;
 
 pub const REALM_0: u8 = 0;
@@ -223,8 +223,8 @@ const BASE_REALM: RealmData = RealmData {
 
 pub const REALMS: [RealmData; 8] = [
     RealmData {
-        unique_cost: [0, 0, 0, 4, 0],
-        starting_stock: Some((GOLD, 6)),
+        unique_cost: [0, 0, 0, 3, 0],
+        starting_stock: Some((GOLD, 8)),
         starting_tech: Some(COIN),
         ..BASE_REALM
     },
@@ -236,12 +236,13 @@ pub const REALMS: [RealmData; 8] = [
         unique_unit: BOW,
         unique_cost: UNIT_COST[BOW],
         strength_bonus: 1,
-        starting_stock: Some((TIMBER, 6)),
+        starting_stock: Some((TIMBER, 2)),
         ..BASE_REALM
     },
     RealmData {
         unique_unit: HORSE,
         unique_cost: [4, 0, 0, 0, 0],
+        starting_stock: Some((GRAIN, 4)),
         starting_riders: 2,
         ..BASE_REALM
     },
@@ -252,17 +253,20 @@ pub const REALMS: [RealmData; 8] = [
         ..BASE_REALM
     },
     RealmData {
-        starting_explore: 3,
+        unique_cost: [3, 0, 0, 0, 0],
+        starting_stock: Some((TIMBER, 8)),
+        starting_explore: 4,
         ..BASE_REALM
     },
     RealmData {
         unique_cost: [3, 0, 0, 0, 0],
-        starting_stock: Some((GRAIN, 6)),
+        starting_stock: Some((GRAIN, 1)),
         ..BASE_REALM
     },
     RealmData {
         unique_unit: HORSE,
         unique_cost: UNIT_COST[HORSE],
+        starting_stock: Some((TIMBER, 10)),
         oath_penalty: 4,
         shaken_rounds: 1,
         ..BASE_REALM
@@ -281,10 +285,10 @@ pub const REALM_2_FOREST_POWER: u32 = 1250;
 pub const REALM_3_RIDER_RANGE: u8 = 3;
 pub const REALM_3_PILLAGE: u16 = 2;
 pub const REALM_4_CITY_LORE: i32 = 1;
-pub const REALM_4_RESEARCH_PERCENT: u16 = 85;
+pub const REALM_4_RESEARCH_PERCENT: u16 = 95;
 pub const REALM_4_RUIN: u16 = 2;
-pub const REALM_5_COAST_GOLD: i32 = 2;
+pub const REALM_5_COAST_GOLD: i32 = 5;
 pub const REALM_6_FARM: i32 = 1;
 pub const REALM_6_UPGRADE_PERCENT: u16 = 70;
 pub const REALM_6_EXTRA_CITY: u8 = 1;
-pub const REALM_7_RIDER_POWER: u32 = 1250;
+pub const REALM_7_RIDER_POWER: u32 = 1400;

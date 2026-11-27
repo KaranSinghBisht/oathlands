@@ -1,0 +1,203 @@
+//! Council options, what the seat can see, what it remembers, and its chronicle.
+use engine::data::*;
+use engine::event::{ROUND_ADVANCED, TURN_ENDED};
+use engine::research::{next_age, research_cost};
+use engine::sight::{knows_capital_bearings, last_seen_city, last_seen_feature, last_seen_improvement, terrain_known};
+use engine::*;
+use serde_json::{json, Value};
+
+use crate::events;
+use crate::text::{self, tile};
+
+const CHRONICLE_LINES: usize = 8;
+
+pub fn council(state: &MatchState, seat: u8, now: i64) -> Value {
+    let realm = &state.realms[usize::from(seat)];
+    let research: Vec<Value> = (0..4u8)
+        .filter_map(|track| {
+            let cost = research_cost(state, seat, track)?;
+            let level = usize::from(realm.techs[usize::from(track)]);
+            Some(json!({
+                "track": strings::TRACK_IDS[usize::from(track)],
+                "tech": strings::TECH_IDS[usize::from(track)][level],
+                "name": strings::TECH_NAMES[usize::from(track)][level],
+                "cost": cost,
+                "affordable": check(state, seat, &Order::Research { track }, now).is_ok(),
+                "gives": strings::TECH_EFFECTS[usize::from(track)][level],
+            }))
+        })
+        .collect();
+    let next = next_age(state, seat).map_or(Value::Null, |(needed, cost)| {
+        let techs: u16 = realm.techs.iter().map(|&t| u16::from(t)).sum();
+        let age = usize::from(realm.age);
+        json!({
+            "age": age + 1,
+            "name": strings::get(&strings::AGE_NAMES, age),
+            "needsTechs": format!("{} of {needed}", techs.min(u16::from(needed))),
+            "cost": text::cost_text(&cost),
+            "ready": check(state, seat, &Order::AdvanceAge, now).is_ok(),
+            "gives": strings::get(&strings::AGE_GIVES, age),
+        })
+    });
+    json!({ "research": research, "nextAge": next })
+}
+
+pub fn sightings(state: &MatchState, seat: u8) -> Vec<Value> {
+    let sight = engine::sight(state, seat);
+    (0..MAX_ARMIES as u8)
+        .filter_map(|i| {
+            let a = &state.armies[usize::from(i)];
+            let units: u16 = a.units.iter().map(|&u| u16::from(u)).sum();
+            let visible = a.owner != seat
+                && a.owner != NONE
+                && units > 0
+                && sight.contains(a.tile)
+                && !engine::is_concealed(state, i, seat);
+            visible.then(|| {
+                json!({
+                    "tile": tile(state, a.tile),
+                    "what": format!("{} army", text::realm_of(state, a.owner)),
+                    "units": units,
+                    "mix": text::units_text(a.units),
+                })
+            })
+        })
+        .collect()
+}
+
+pub fn opportunities(state: &MatchState, seat: u8) -> Vec<Value> {
+    let mut out = Vec::new();
+    for t in 0..state.tile_count() as u16 {
+        let Some(feature) = last_seen_feature(state, seat, t) else {
+            continue;
+        };
+        if feature == RUIN {
+            out.push(json!({ "tile": tile(state, t), "what": "ruin" }));
+        } else if (FIRST_NODE..=RUNES).contains(&feature) && state.tiles[usize::from(t)].owner != seat {
+            let name = strings::get(&strings::FEATURE_NAMES, usize::from(feature));
+            let sight = engine::sight(state, seat);
+            let owner = state.tiles[usize::from(t)].owner;
+            let what = if !sight.contains(t) {
+                format!("{name} (last seen)")
+            } else if owner == NONE {
+                format!("{name} (unclaimed)")
+            } else {
+                format!("{name} (held by {})", text::realm_of(state, owner))
+            };
+            out.push(json!({ "tile": tile(state, t), "what": what }));
+        }
+    }
+    out
+}
+
+const TERRAIN_CHARS: [char; 6] = ['p', 'f', 'h', 'w', 'm', '~'];
+const IMPROVEMENT_CHARS: [char; 9] = ['.', 'F', 'L', 'M', 'T', 'K', 'A', 'B', 'W'];
+
+/// The explored map as row strings: terrain, current owners in sight, last-seen improvements, known cities.
+pub fn map(state: &MatchState, seat: u8) -> Value {
+    let sight = engine::sight(state, seat);
+    let cols = usize::from(state.header.cols);
+    let (mut terrain, mut owners, mut works) = (Vec::new(), Vec::new(), Vec::new());
+    for row in 0..usize::from(state.header.rows) {
+        let (mut a, mut b, mut c) = (String::new(), String::new(), String::new());
+        for col in 0..cols {
+            let t = (row * cols + col) as u16;
+            let entry = &state.tiles[usize::from(t)];
+            let known = terrain_known(state, seat, t);
+            a.push(if known { TERRAIN_CHARS[usize::from(entry.terrain.min(5))] } else { '.' });
+            b.push(match (sight.contains(t), entry.owner) {
+                (false, _) => '?',
+                (true, NONE) => '-',
+                (true, o) => char::from(b'0' + o.min(9)),
+            });
+            let seen = last_seen_improvement(state, seat, t).unwrap_or(0);
+            c.push(IMPROVEMENT_CHARS[usize::from(seen.min(8))]);
+        }
+        terrain.push(a);
+        owners.push(b);
+        works.push(c);
+    }
+    json!({
+        "legend": "p plains f forest h hills w wastes m mountain ~ water . unexplored | owners: seat, - none, ? unseen | F farm L lumber M mine T fort K market A academy B barracks W wonder",
+        "terrain": terrain,
+        "owners": owners,
+        "improvements": works,
+        "knownCities": known_cities(state, seat),
+    })
+}
+
+fn known_cities(state: &MatchState, seat: u8) -> Vec<Value> {
+    (0..MAX_CITIES as u8)
+        .filter(|&c| state.cities[usize::from(c)].owner != seat)
+        .filter_map(|c| {
+            let seen = last_seen_city(state, seat, c)?;
+            Some(json!({
+                "tile": tile(state, state.cities[usize::from(c)].tile),
+                "name": bots::names::city_name(state, c),
+                "realm": text::realm_of(state, seen.owner),
+                "level": seen.level,
+                "walls": seen.walls,
+            }))
+        })
+        .collect()
+}
+
+/// Morrowveil's knowledge of the direction and distance of every starting capital.
+pub fn capital_bearings(state: &MatchState, seat: u8) -> Option<Value> {
+    if state.header.phase < PLAYING || !knows_capital_bearings(state, seat) {
+        return None;
+    }
+    let home = state.header.gen_capitals[usize::from(seat)];
+    let cols = state.header.cols;
+    let list: Vec<Value> = (0..state.seat_count())
+        .filter(|&s| s != usize::from(seat) && state.header.gen_capitals[s] != NO_TILE)
+        .map(|s| {
+            let there = state.header.gen_capitals[s];
+            json!({
+                "realm": text::realm_of(state, s as u8),
+                "direction": bearing(cols, home, there),
+                "distance": engine::map::hex::distance(cols, home, there),
+            })
+        })
+        .collect();
+    Some(json!(list))
+}
+
+fn bearing(cols: u8, from: u16, to: u16) -> &'static str {
+    let w = i32::from(cols.max(1));
+    let (fx, fy) = (i32::from(from) % w, i32::from(from) / w);
+    let (tx, ty) = (i32::from(to) % w, i32::from(to) / w);
+    let (dx, dy) = (tx - fx, ty - fy);
+    let ns = if dy * 2 < -dx.abs() { "north" } else if dy * 2 > dx.abs() { "south" } else { "" };
+    let ew = if dx * 2 > dy.abs() { "east" } else if dx * 2 < -dy.abs() { "west" } else { "" };
+    match (ns, ew) {
+        ("north", "east") => "north-east",
+        ("north", "west") => "north-west",
+        ("south", "east") => "south-east",
+        ("south", "west") => "south-west",
+        ("north", _) => "north",
+        ("south", _) => "south",
+        (_, "east") => "east",
+        _ => "west",
+    }
+}
+
+/// Recent events that involve the seat or happened inside its sight, as sentences.
+pub fn chronicle(state: &MatchState, seat: u8) -> Vec<String> {
+    let sight = engine::sight(state, seat);
+    let mut lines: Vec<String> = events::ring(state)
+        .iter()
+        .rev()
+        .filter(|e| e.kind != TURN_ENDED && e.kind != ROUND_ADVANCED)
+        .filter(|e| {
+            e.seat == seat
+                || (events::other_is_seat(e.kind) && e.other == seat)
+                || (usize::from(e.tile) < state.tile_count() && !matches!(e.kind, engine::event::TRIBUTE_SENT) && sight.contains(e.tile))
+                || matches!(e.kind, engine::event::REALM_ELIMINATED | engine::event::MATCH_WON)
+        })
+        .take(CHRONICLE_LINES)
+        .map(|e| format!("Round {}: {}", e.round, events::sentence(state, e, seat)))
+        .collect();
+    lines.reverse();
+    lines
+}

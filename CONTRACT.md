@@ -221,6 +221,7 @@ moveCounter(state: Uint8Array, seat: number): number
 // Off-chain simulation, for tests and mocks only:
 simNew(configJson: string, creator: Uint8Array, now: bigint): Uint8Array
 simJoin(state: Uint8Array, authority: Uint8Array, callsign: string, now: bigint): Uint8Array
+simPickRealm(state: Uint8Array, seat: number, realm: number): Uint8Array         // lobby pick for mocks (added by the wasm package)
 simStart(state: Uint8Array, seed: Uint8Array, now: bigint): Uint8Array   // runs map generation to the end
 simApply(state: Uint8Array, seat: number, orderJson: string, now: bigint): Uint8Array   // throws the rule sentence
 simAdvance(state: Uint8Array, now: bigint): Uint8Array

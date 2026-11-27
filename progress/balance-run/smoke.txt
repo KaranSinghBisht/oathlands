@@ -1,0 +1,7 @@
+lobby: phase lobby, free realms 8, canStart true
+started: phase 2, seat of smoke-beta 1
+finished: phase finished, round 16, victory dominion, winner seat 0
+orders applied 357, rejected 0, moveCounter seat 0 = 87
+agent view: largest 9883 bytes; world view 29893 bytes
+seat 0 status victory, outcome victory
+parseAction: {"error":"unknown tile 'Z99'"}
