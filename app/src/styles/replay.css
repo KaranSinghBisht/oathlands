@@ -94,6 +94,14 @@
   border-color: var(--blood);
 }
 
+/* The replay bar floats over the bottom of the map (14px up, ~68px tall). On the replay page the minimap
+   and the resource legend sit at the same bottom edge, so lift them clear of the bar. The live watch page
+   has no bar and is left exactly as it is. */
+.watch:not(.is-compact) .watch__map:has(.replaybar) .minimap,
+.watch:not(.is-compact) .watch__map:has(.replaybar) .legend {
+  bottom: calc(14px + 68px + 14px);
+}
+
 .is-compact .replaybar {
   left: auto;
   right: 8px;
