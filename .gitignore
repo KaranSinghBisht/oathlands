@@ -1,0 +1,13 @@
+target/
+node_modules/
+dist/
+pkg/
+.env*
+!.env.example
+.secrets/
+assets-src/
+*keypair*.json
+.omc/
+.vercel
+.DS_Store
+test-ledger/
