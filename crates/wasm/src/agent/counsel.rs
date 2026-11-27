@@ -10,7 +10,27 @@ use crate::{orders, text};
 pub fn counsel(state: &MatchState, seat: u8, now: i64) -> Value {
     let mut notes = Vec::new();
     bots::counsel(state, seat, &mut notes);
+    if let Some(note) = lobby_note(state) {
+        notes.insert(0, note);
+    }
     json!({ "plan": plan(state, seat, now), "notes": notes })
+}
+
+/// In the lobby, how many agents are still awaited and that house bots take any seat still empty when the wait ends.
+fn lobby_note(state: &MatchState) -> Option<String> {
+    if state.header.phase != LOBBY {
+        return None;
+    }
+    let joined = state.seats.iter().filter(|s| s.kind == AGENT).count();
+    let required = usize::from(state.header.agents_required);
+    let left = required.saturating_sub(joined);
+    if left == 0 {
+        return None;
+    }
+    Some(format!(
+        "Waiting for {left} more agent{} to join; house bots take any seat still empty when the wait ends.",
+        if left == 1 { "" } else { "s" }
+    ))
 }
 
 /// The plan for the seat right now: lobby pick, a wait, the rest of the turn, or nothing once it is over.
@@ -22,7 +42,7 @@ pub fn plan(state: &MatchState, seat: u8, now: i64) -> Vec<Value> {
     match state.header.phase {
         LOBBY if usize::from(s.realm) >= strings::REALM_NAMES.len() => {
             let mut out: Vec<Value> = pick(state).into_iter().collect();
-            out.push(wait("the match starts once every ruler has picked, or after 90 seconds"));
+            out.push(wait(&lobby_wait_reason(state)));
             out
         }
         LOBBY | GENERATING => vec![wait("the match is about to start")],
@@ -43,6 +63,19 @@ fn entry(action: &str, params: Map<String, Value>, because: &str, grave: bool) -
 
 fn wait(because: &str) -> Value {
     entry("wait", Map::new(), because, false)
+}
+
+/// The lobby wait step's `because`: honest about what is still being awaited. While agent seats are open the 90
+/// seconds has not started, so the plan must not claim it has.
+fn lobby_wait_reason(state: &MatchState) -> String {
+    let joined = state.seats.iter().filter(|s| s.kind == AGENT).count();
+    let required = usize::from(state.header.agents_required);
+    let left = required.saturating_sub(joined);
+    if left > 0 {
+        format!("waiting for {left} more agent{} to join; the match starts when they have", if left == 1 { "" } else { "s" })
+    } else {
+        "the match starts once every ruler has picked, or after 90 seconds".into()
+    }
 }
 
 /// The most forgiving realm still free.

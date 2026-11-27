@@ -74,6 +74,18 @@ pub fn seat_of(state: &[u8], authority: &[u8]) -> i32 {
     decode(state).map_or(-1, |s| sim::seat_of(&s, authority))
 }
 
+/// The engine sentence a join would be refused with, or "" when a fresh caller with this callsign could still join.
+#[wasm_bindgen(js_name = joinError)]
+pub fn join_error(state: &[u8], callsign: &str, now: i64) -> String {
+    decode(state).map_or_else(|message| message, |s| sim::join_error(&s, callsign, now))
+}
+
+/// A named sentence when picking this realm would be refused ("" when it is free).
+#[wasm_bindgen(js_name = pickRealmError)]
+pub fn pick_realm_error(state: &[u8], seat: u8, realm: u8) -> String {
+    decode(state).map_or(String::new(), |s| sim::pick_realm_error(&s, seat, realm))
+}
+
 /// The seat this key may sign orders for directly, or -1 (an abdicated seat answers only to the steward).
 #[wasm_bindgen(js_name = signerSeat)]
 pub fn signer_seat(state: &[u8], authority: &[u8]) -> i32 {

@@ -48,9 +48,11 @@ pub fn agent_view(state: &MatchState, seat: u8, now: i64, match_id: &str) -> Val
     }
     let h = &state.header;
     let playing = h.phase >= PLAYING;
+    let joined = state.seats.iter().filter(|s| s.kind == AGENT).count();
     let mut view = json!({
         "matchId": match_id,
         "phase": text::phase_id(h.phase),
+        "seating": if h.phase == LOBBY && joined < usize::from(h.agents_required) { "open" } else { "closed" },
         "mode": text::mode_id(h.mode),
         "round": h.round,
         "roundsTotal": h.rounds_total,

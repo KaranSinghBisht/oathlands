@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use crate::text::{realm_of, seat_or_null, tile, tile_or_null};
 
-pub const KIND_IDS: [&str; 27] = [
+pub const KIND_IDS: [&str; 28] = [
     "moved",
     "explored",
     "battle_won",
@@ -34,6 +34,7 @@ pub const KIND_IDS: [&str; 27] = [
     "match_won",
     "abdicated",
     "turn_ended",
+    "silenced",
 ];
 
 /// Events still in the ring, oldest first.
@@ -155,6 +156,7 @@ fn diplomatic(state: &MatchState, e: &Event, names: &Names, who: &str, other: &s
         MATCH_WON => won(state, e, names),
         engine::event::ABDICATED => format!("{who} abdicated; a steward plays on."),
         TURN_ENDED => format!("{who} ended its turn."),
+        SILENCED => format!("{who}'s ruler fell silent; a steward rules in their name."),
         _ => format!("{who} acted."),
     }
 }

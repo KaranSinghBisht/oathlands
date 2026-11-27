@@ -24,7 +24,7 @@ fn agent_view_field_names_are_frozen() {
     let state = mid_game(6, NONE, 11, 8);
     let v = agent(&state, 0);
     let top = [
-        "matchId", "phase", "mode", "round", "roundsTotal", "roundEndsInSeconds", "moveNumber", "you", "cities",
+        "matchId", "phase", "seating", "mode", "round", "roundsTotal", "roundEndsInSeconds", "moveNumber", "you", "cities",
         "armies", "council", "realms", "offers", "treaties", "sightings", "opportunities", "map", "chronicle",
         "counsel", "error",
     ];

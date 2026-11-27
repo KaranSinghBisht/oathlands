@@ -1,5 +1,5 @@
 //! Off-chain helpers: bot turns, pending bots, seat lookup, and a local simulation for tests and mocks.
-use engine::data::LENGTHS;
+use engine::data::{FILL_WAIT, LENGTHS};
 use engine::*;
 use serde_json::{json, Value};
 
@@ -30,20 +30,54 @@ pub fn pending_bots(state: &MatchState) -> Vec<u8> {
 /// engine allows a start after `LOBBY_TIMEOUT`, but an agent's first narration can take longer than that).
 pub const LOBBY_WAIT: i64 = 90;
 
-/// Seconds until the relay starts the lobby: `None` while agent seats are still open, 0 when it can start now.
+/// Seconds until the relay starts the lobby: `None` while no agent has joined (nothing can start), 0 when it can
+/// start now. A full lobby counts down `LOBBY_WAIT` for picks; a lobby with seats still open counts down the
+/// engine's `FILL_WAIT`, after which empty seats become house bots.
 pub fn lobby_starts_in(state: &MatchState, now: i64) -> Option<i64> {
-    let agents = state.seats.iter().filter(|s| s.kind == AGENT);
-    if state.header.phase != LOBBY || agents.clone().count() != usize::from(state.header.agents_required) {
+    if state.header.phase != LOBBY {
         return None;
     }
-    if agents.clone().all(|s| s.realm != NONE) {
+    let joined = state.seats.iter().filter(|s| s.kind == AGENT).count();
+    if joined == 0 {
+        return if state.header.agents_required == 0 { Some(0) } else { None };
+    }
+    let full = joined >= usize::from(state.header.agents_required);
+    let all_picked = state.seats.iter().filter(|s| s.kind == AGENT).all(|s| s.realm != NONE);
+    if full && all_picked {
         return Some(0);
     }
-    Some((LOBBY_WAIT - now.saturating_sub(state.header.last_join_at)).clamp(0, LOBBY_WAIT))
+    let waited = now.saturating_sub(state.header.last_join_at);
+    let until = if full { LOBBY_WAIT } else { FILL_WAIT };
+    Some((until - waited).clamp(0, until))
 }
 
 pub fn lobby_ready(state: &MatchState, now: i64) -> bool {
     can_start(state, now) && lobby_starts_in(state, now) == Some(0)
+}
+
+/// A key that is never a real seat, used to probe whether a fresh caller could still join.
+const PROBE_AUTHORITY: [u8; 32] = [0xEE; 32];
+
+/// The engine sentence a join would be refused with, or "" when a fresh caller with this callsign could still join.
+pub fn join_error(state: &MatchState, callsign: &str, now: i64) -> String {
+    let mut probe = engine::boxed_zeroed();
+    *probe = *state;
+    match join(&mut probe, PROBE_AUTHORITY, callsign.as_bytes(), now) {
+        Ok(_) => String::new(),
+        Err(e) => e.to_string(),
+    }
+}
+
+/// A named sentence when picking this realm would be refused ("" when it is free). The engine only knows the realm
+/// by index, so the relay names it here.
+pub fn pick_realm_error(state: &MatchState, seat: u8, realm: u8) -> String {
+    let mut probe = engine::boxed_zeroed();
+    *probe = *state;
+    match pick_realm(&mut probe, seat, realm) {
+        Ok(()) => String::new(),
+        Err(RuleError::RealmTaken(i)) => format!("{} is already taken", strings::realm_name(i)),
+        Err(e) => e.to_string(),
+    }
 }
 
 pub fn seat_of(state: &MatchState, authority: &[u8]) -> i32 {

@@ -145,6 +145,61 @@ fn an_abdicated_key_signs_for_no_seat() {
 }
 
 #[test]
+fn the_agent_view_reports_seating_open_only_in_the_lobby_with_a_free_seat() {
+    let mut state = engine::boxed_zeroed();
+    let cfg = Config { mode: CROWN, team_size: 0, seats_total: 4, agents_required: 2, bots_fill: true, map_size: NONE, rounds_total: 12 };
+    init(&mut state, cfg, [1; 32], NOW).unwrap();
+    join(&mut state, [2; 32], b"a", NOW).unwrap();
+    assert_eq!(agent(&state, 0)["seating"], "open", "one of two seats free");
+    join(&mut state, [3; 32], b"b", NOW).unwrap();
+    assert_eq!(agent(&state, 0)["seating"], "closed", "the lobby is full");
+    pick_realm(&mut state, 0, 3).unwrap();
+    pick_realm(&mut state, 1, 4).unwrap();
+    start(&mut state, [5; 32], NOW + 1).unwrap();
+    assert_eq!(agent(&state, 0)["seating"], "closed", "generating is not joinable");
+}
+
+#[test]
+fn a_lobby_that_is_not_full_counts_down_the_fill_wait() {
+    let mut state = engine::boxed_zeroed();
+    let cfg = Config { mode: CROWN, team_size: 0, seats_total: 4, agents_required: 2, bots_fill: true, map_size: NONE, rounds_total: 12 };
+    init(&mut state, cfg, [1; 32], NOW).unwrap();
+    join(&mut state, [2; 32], b"a", NOW).unwrap();
+    let at = |state: &MatchState, t: i64| {
+        let v: Value = serde_json::from_str(&wasm::agent_view_json(engine::bytes(state), 0, t, "m1")).unwrap();
+        v["lobby"]["startsInSeconds"].as_i64()
+    };
+    assert_eq!(at(&state, NOW), Some(180), "one of two agents: the 180-second fill wait");
+    assert_eq!(at(&state, NOW + 120), Some(60));
+    assert_eq!(wasm::sim::lobby_starts_in(&state, NOW + 180), Some(0));
+    assert!(!wasm::lobby_ready(engine::bytes(&state), NOW + 120));
+    assert!(wasm::lobby_ready(engine::bytes(&state), NOW + 180));
+}
+
+#[test]
+fn a_pick_of_a_taken_realm_names_the_realm() {
+    let mut state = engine::boxed_zeroed();
+    let cfg = Config { mode: CROWN, team_size: 0, seats_total: 4, agents_required: 2, bots_fill: true, map_size: NONE, rounds_total: 12 };
+    init(&mut state, cfg, [1; 32], NOW).unwrap();
+    join(&mut state, [2; 32], b"a", NOW).unwrap();
+    join(&mut state, [3; 32], b"b", NOW).unwrap();
+    pick_realm(&mut state, 0, 0).unwrap();
+    assert_eq!(wasm::sim::pick_realm_error(&state, 1, 0), "Aurevane is already taken");
+    assert_eq!(wasm::sim::pick_realm_error(&state, 1, 1), "", "Dunmarrow is still free");
+}
+
+#[test]
+fn a_version_two_log_is_reported_as_earlier_rules() {
+    assert_eq!(wasm::rules_version(), 3);
+    let cfg = Config { mode: CROWN, team_size: 0, seats_total: 4, agents_required: 1, bots_fill: true, map_size: NONE, rounds_total: 12 };
+    let create = wasm::memo::Step::Create { cfg, creator: [1; 32], rules: 2 };
+    let memo = wasm::memo::encode(&wasm::memo::Memo { nonce: 0, steps: vec![create] }).unwrap();
+    assert_eq!(wasm::replay::memo_rules(&memo), Some(2));
+    let sentence = wasm::replay::outdated(2);
+    assert!(sentence.contains("earlier rules") && sentence.contains("version 3"), "{sentence}");
+}
+
+#[test]
 fn the_budget_left_this_round_is_spelled_out() {
     let mut state = mid_game(4, NONE, 21, 2);
     state.realms[0].council_used = 0;
