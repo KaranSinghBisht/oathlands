@@ -159,6 +159,21 @@ function eventSeq(state) {
 exports.eventSeq = eventSeq;
 
 /**
+ * Whether the relay should start this lobby now (`sim::LOBBY_WAIT`).
+ * @param {Uint8Array | number[]} state
+ * @param {bigint} now
+ * @returns {boolean}
+ */
+function lobbyReady(state, now) {
+    const val2 = BigInt.asIntN(64, now);
+    const ptr0 = passArray8ToWasm0(state, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.lobbyReady(ptr0, len0, val2);
+    return ret !== 0;
+}
+exports.lobbyReady = lobbyReady;
+
+/**
  * An `oath1:` memo to `{"nonce": n, "steps": [...]}`, or `{"error": "…"}`.
  * @param {string} memo
  * @returns {string}
@@ -207,6 +222,20 @@ function memoEncode(steps_json) {
 exports.memoEncode = memoEncode;
 
 /**
+ * The rules version a memo's create step records (1 for logs from before versions were recorded), or 0 when the
+ * memo does not create a match.
+ * @param {string} memo
+ * @returns {number}
+ */
+function memoRulesVersion(memo) {
+    const ptr0 = passStringToWasm0(memo, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.memoRulesVersion(ptr0, len0);
+    return ret;
+}
+exports.memoRulesVersion = memoRulesVersion;
+
+/**
  * @param {Uint8Array | number[]} state
  * @param {number} seat
  * @returns {number}
@@ -219,6 +248,25 @@ function moveCounter(state, seat) {
     return ret >>> 0;
 }
 exports.moveCounter = moveCounter;
+
+/**
+ * The sentence a replay shows for a log recorded under rules version `rules`.
+ * @param {number} rules
+ * @returns {string}
+ */
+function outdatedRules(rules) {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.outdatedRules(rules);
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+}
+exports.outdatedRules = outdatedRules;
 
 /**
  * @param {Uint8Array | number[]} state
@@ -365,6 +413,16 @@ function roundReady(state, now) {
 exports.roundReady = roundReady;
 
 /**
+ * The rules version of this build (`engine::RULES_VERSION`). A replay log recorded under another version is refused.
+ * @returns {number}
+ */
+function rulesVersion() {
+    const ret = wasm.rulesVersion();
+    return ret;
+}
+exports.rulesVersion = rulesVersion;
+
+/**
  * @param {Uint8Array | number[]} state
  * @param {Uint8Array | number[]} authority
  * @returns {number}
@@ -385,6 +443,29 @@ function seatOf(state, authority) {
     return ret;
 }
 exports.seatOf = seatOf;
+
+/**
+ * The seat this key may sign orders for directly, or -1 (an abdicated seat answers only to the steward).
+ * @param {Uint8Array | number[]} state
+ * @param {Uint8Array | number[]} authority
+ * @returns {number}
+ */
+function signerSeat(state, authority) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArray8ToWasm0(state, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray8ToWasm0(authority, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.signerSeat(ptr0, len0, ptr1, len1);
+    return ret;
+}
+exports.signerSeat = signerSeat;
 
 /**
  * @param {Uint8Array | number[]} state

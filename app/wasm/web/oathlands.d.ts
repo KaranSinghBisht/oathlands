@@ -23,6 +23,11 @@ export function checkOrder(state: Uint8Array | number[], seat: number, order_jso
 export function eventSeq(state: Uint8Array | number[]): number;
 
 /**
+ * Whether the relay should start this lobby now (`sim::LOBBY_WAIT`).
+ */
+export function lobbyReady(state: Uint8Array | number[], now: bigint): boolean;
+
+/**
  * An `oath1:` memo to `{"nonce": n, "steps": [...]}`, or `{"error": "…"}`.
  */
 export function memoDecode(memo: string): string;
@@ -32,7 +37,18 @@ export function memoDecode(memo: string): string;
  */
 export function memoEncode(steps_json: string): string;
 
+/**
+ * The rules version a memo's create step records (1 for logs from before versions were recorded), or 0 when the
+ * memo does not create a match.
+ */
+export function memoRulesVersion(memo: string): number;
+
 export function moveCounter(state: Uint8Array | number[], seat: number): number;
+
+/**
+ * The sentence a replay shows for a log recorded under rules version `rules`.
+ */
+export function outdatedRules(rules: number): string;
 
 export function parseAction(state: Uint8Array | number[], seat: number, action: string, params_json: string): string;
 
@@ -52,7 +68,17 @@ export function replayStep(state: Uint8Array | number[], memo: string, index: nu
 
 export function roundReady(state: Uint8Array | number[], now: bigint): boolean;
 
+/**
+ * The rules version of this build (`engine::RULES_VERSION`). A replay log recorded under another version is refused.
+ */
+export function rulesVersion(): number;
+
 export function seatOf(state: Uint8Array | number[], authority: Uint8Array | number[]): number;
+
+/**
+ * The seat this key may sign orders for directly, or -1 (an abdicated seat answers only to the steward).
+ */
+export function signerSeat(state: Uint8Array | number[], authority: Uint8Array | number[]): number;
 
 export function simAdvance(state: Uint8Array | number[], now: bigint): Uint8Array;
 
@@ -78,9 +104,12 @@ export interface InitOutput {
     readonly canStart: (a: number, b: number, c: bigint) => number;
     readonly checkOrder: (a: number, b: number, c: number, d: number, e: number, f: bigint) => [number, number];
     readonly eventSeq: (a: number, b: number) => number;
+    readonly lobbyReady: (a: number, b: number, c: bigint) => number;
     readonly memoDecode: (a: number, b: number) => [number, number];
     readonly memoEncode: (a: number, b: number) => [number, number, number, number];
+    readonly memoRulesVersion: (a: number, b: number) => number;
     readonly moveCounter: (a: number, b: number, c: number) => number;
+    readonly outdatedRules: (a: number) => [number, number];
     readonly parseAction: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly pendingBots: (a: number, b: number) => [number, number];
     readonly phase: (a: number, b: number) => number;
@@ -89,7 +118,9 @@ export interface InitOutput {
     readonly replaystep_seq: (a: number) => number;
     readonly replaystep_state: (a: number) => [number, number];
     readonly roundReady: (a: number, b: number, c: bigint) => number;
+    readonly rulesVersion: () => number;
     readonly seatOf: (a: number, b: number, c: number, d: number) => number;
+    readonly signerSeat: (a: number, b: number, c: number, d: number) => number;
     readonly simAdvance: (a: number, b: number, c: bigint) => [number, number, number, number];
     readonly simApply: (a: number, b: number, c: number, d: number, e: number, f: bigint) => [number, number, number, number];
     readonly simJoin: (a: number, b: number, c: number, d: number, e: number, f: number, g: bigint) => [number, number, number, number];
