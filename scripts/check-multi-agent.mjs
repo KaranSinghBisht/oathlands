@@ -48,9 +48,9 @@ async function http(method, path, { key, body } = {}) {
 function brief(view) {
   if (!view || typeof view !== "object") return view;
   return {
-    phase: view.phase, round: view.round, seat: view.you?.seat, callsign: view.you?.callsign, realm: view.you?.realm,
-    youStatus: view.you?.status, outcome: view.you?.outcome, renown: view.you?.renown, turnEnded: view.you?.turnEnded,
-    roundEndsInSeconds: view.roundEndsInSeconds, lobby: view.lobby, error: view.error,
+    phase: view.phase, round: view.round, seating: view.seating, seat: view.you?.seat, callsign: view.you?.callsign,
+    realm: view.you?.realm, youStatus: view.you?.status, outcome: view.you?.outcome, renown: view.you?.renown,
+    turnEnded: view.you?.turnEnded, roundEndsInSeconds: view.roundEndsInSeconds, lobby: view.lobby, error: view.error,
     counsel: view.counsel === undefined ? undefined : JSON.stringify(view.counsel).slice(0, 240),
   };
 }
@@ -212,10 +212,13 @@ async function scenario1() {
     distinctSeats: a.seat !== undefined && b.seat !== undefined && a.seat !== b.seat,
     distinctKeys: !!b.key && a.key !== b.key,
     lobbyHeldBeforeB: lobbyBeforeB.every(s => s.phase === "lobby"),
+    seatingOpenBeforeB: lobbyBeforeB.every(s => s.seating === "open"),
     bothInRoster: [a, b].every(x => aRoster.some(r => r.seat === x.seat) && bRoster.some(r => r.seat === x.seat)),
     isYouRight: aRoster.find(r => r.seat === a.seat)?.isYou === true && aRoster.find(r => r.seat === b.seat)?.isYou === false &&
       bRoster.find(r => r.seat === b.seat)?.isYou === true && bRoster.find(r => r.seat === a.seat)?.isYou === false,
-    takenRealmRefused: typeof taken.json?.error === "string",
+    fullLobbyRefused409: full.status === 409 && typeof full.json?.error === "string" && !full.json?.apiKey,
+    finishedMatchRefused409: finishedJoin.status === 409 && typeof finishedJoin.json?.error === "string" && !finishedJoin.json?.apiKey,
+    takenRealmNamed: /is already taken/.test(taken.json?.error ?? "") && !/realm \d/.test(taken.json?.error ?? ""),
     sameRoundTurned: !!sr.turned && sr.aAfter?.turnEnded === true && sr.aAfter?.round === sr.round,
     finished: a.done && b.done,
     finishPaths: ends.every(e => e.finish && e.renownIsNumber),
@@ -233,52 +236,46 @@ async function scenario1() {
   };
 }
 
-/** S2: the second agent arrives after 4 minutes; then a third tries to join once the match has started. */
+/** S2: a lobby with one agent fills at 180 s with house bots; a late joiner is refused 409. */
 async function scenario2() {
   const a = new Agent(`Patient-${tag}`);
-  const b = new Agent("Zoë-7");
-  const c = new Agent(`Too-Late-${tag}`);
+  const late = new Agent(`Too-Late-${tag}`);
   const open = await a.start(opener({ agents: 2, seats: 4, bots: true }));
   if (!a.key) return { scenario: "S2", pass: false, evidence: { open: shortCall(open) } };
   await a.pick();
-  const lobby = await watchLobby(a, 240_000);
-  const join = await b.start(joiner(a.matchId, "nulls"));
-  if (b.key) await b.pick([a.view?.you?.realm]);
-  const startWatch = [];
-  for (let i = 0; i < 12; i++) {
+  const watch = [];
+  let started = null;
+  const until = Date.now() + 220_000;
+  while (Date.now() < until) {
     const v = (await a.act("wait")).json;
-    startWatch.push({ t: secs(), phase: v?.phase, round: v?.round, startsIn: v?.lobby?.startsInSeconds });
-    if (v?.phase === "playing") break;
+    watch.push({ t: secs(), phase: v?.phase, round: v?.round, seating: v?.seating, startsIn: v?.lobby?.startsInSeconds, joined: v?.lobby?.agentsJoined });
+    if (v?.phase === "playing") { started = v; break; }
   }
-  const aPhaseAtLateJoin = (await a.state()).json?.phase;
-  const late = await c.start(joiner(a.matchId, "nulls"));
-  const lateState = await http("GET", "/api/state", { key: "x".repeat(64) });
-  const drained = await drain([a, b], a.matchId);
+  const tooLate = await late.start(joiner(a.matchId, "nulls"));
+  const drained = await drain([a], a.matchId);
   const checks = {
-    lobbyHeldForB: lobby.every(s => s.phase === "lobby"),
-    lateJoinerAdmitted: !!b.key,
-    startedAfterB: startWatch.some(s => s.phase === "playing"),
-    tooLateIsSentence: typeof late.json?.error === "string" && !late.json?.apiKey,
-    byteWouldHaveSeenStarted: aPhaseAtLateJoin !== "lobby" && aPhaseAtLateJoin !== "generating",
+    seatingOpenWhileWaiting: watch.some(s => s.seating === "open"),
+    startsInCountedDown: watch.some(s => typeof s.startsIn === "number" && s.startsIn > 0 && s.startsIn <= 180),
+    startedWithOneAgent: started !== null,
+    botsFillSeats: started !== null && roster(started).length === 4,
+    tooLateIs409: tooLate.status === 409 && typeof tooLate.json?.error === "string" && !tooLate.json?.apiKey,
   };
   return {
-    scenario: "S2 late joiner", pass: Object.values(checks).every(Boolean), checks,
-    evidence: {
-      matchId: a.matchId, lobby, join: shortCall(join), startWatch, aPhaseAtLateJoin, tooLateJoin: shortCall(late),
-      byteNextCallWithoutKey: shortCall(lateState), drained,
-    },
+    scenario: "S2 fill timeout", pass: Object.values(checks).every(Boolean), checks,
+    evidence: { matchId: a.matchId, watch, tooLateJoin: shortCall(tooLate), roster: started ? roster(started) : null, drained },
   };
 }
 
 /** S4 (+ S3 same callsign, two joiners in the same second, S5 callsigns): three agents, bots off. */
 async function scenario4() {
   const a = new Agent("Oathkeeper");
-  const b = new Agent("Oathkeeper");
+  const b = new Agent("Oathkeeper-2");
   const c1 = new Agent("Racer-1"), c2 = new Agent("Racer-2");
   const open = await a.start(opener({ agents: 3, seats: 3, bots: false }));
   if (!a.key) return { scenario: "S4", pass: false, evidence: { open: shortCall(open) } };
-  const sameName = await b.start(joiner(a.matchId, "literal"));
+  const second = await b.start(joiner(a.matchId, "literal"));
   const [r1, r2] = await Promise.all([c1.start(joiner(a.matchId, "literal")), c2.start(joiner(a.matchId, "literal"))]);
+  const duplicate = await http("POST", "/api/seats", { body: { callsign: "Oathkeeper", ...joiner(a.matchId, "literal") } });
   const players = [a, b, c1, c2].filter(x => x.key);
   for (const p of players) { await p.state(); await p.pick(players.filter(x => x !== p).map(x => x.view?.you?.realm)); }
   const startWatch = [];
@@ -296,14 +293,15 @@ async function scenario4() {
   const checks = {
     started: startWatch.some(s => s.phase === "playing"),
     roundTurned: !!turned,
-    raceOneWinnerOneSentence: [r1, r2].filter(r => r.json?.apiKey).length === 1 && [r1, r2].some(r => typeof r.json?.error === "string" && !r.json?.apiKey),
+    raceOneWinnerOne409: [r1, r2].filter(r => r.json?.apiKey).length === 1 && [r1, r2].some(r => r.status === 409 && typeof r.json?.error === "string" && !r.json?.apiKey),
+    duplicateCallsignRefused409: duplicate.status === 409 && !duplicate.json?.apiKey,
     oathkeeperExact: finalRoster.filter(r => r.callsign === "Oathkeeper").length >= 1,
   };
   return {
     scenario: "S4 three agents, bots off", pass: Object.values(checks).every(Boolean), checks,
     evidence: {
-      matchId: a.matchId, open: shortCall(open), sameCallsign: shortCall(sameName), race: [shortCall(r1), shortCall(r2)],
-      startWatch, turned, finalRoster, drained,
+      matchId: a.matchId, open: shortCall(open), secondJoin: shortCall(second), race: [shortCall(r1), shortCall(r2)],
+      duplicateCallsign: shortCall(duplicate), startWatch, turned, finalRoster, drained,
     },
   };
 }

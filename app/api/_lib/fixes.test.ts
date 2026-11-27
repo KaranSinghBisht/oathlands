@@ -203,9 +203,9 @@ test("C5: matches are created only above the balance floor, under the open-match
     (error: unknown) => error instanceof HttpError && error.status === 503 && /24 matches are already open/.test(error.message),
     "23 open in the listing, stale and finished ones left out, plus the one just created");
   assert.equal(openCount(0, Date.now() + 1), 0, "a newer listing already includes it");
-  for (let i = 0; i < 10; i++) checkCreateRate(request("10.0.0.9"), "seats");
-  assert.throws(() => checkCreateRate(request("10.0.0.9"), "seats"), (error: unknown) => error instanceof HttpError && error.status === 429);
-  checkCreateRate(request("10.0.0.10"), "seats");
+  for (let i = 0; i < 6; i++) checkCreateRate(request("10.0.0.9"), "demo");
+  assert.throws(() => checkCreateRate(request("10.0.0.9"), "demo"), (error: unknown) => error instanceof HttpError && error.status === 429);
+  checkCreateRate(request("10.0.0.10"), "demo");
 });
 
 test("26: create memos carry the rules version, and a log from earlier rules is named as such", () => {

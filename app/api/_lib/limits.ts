@@ -11,9 +11,11 @@ const REPLAYS_GLOBAL = 120;
 
 /** Creating a match costs the fee payer about 0.037 SOL of rent, so creation is the call worth limiting. */
 type Budget = { perIp: number; global: number; refusal: string };
+// Byte's servers make every call, so one shared IP stands for every operator. The per-IP budget therefore matches
+// the global one for seats, and the demo floor stays small enough to keep the landing page cheap.
 const BUDGETS = {
-  seats: { perIp: 10, global: 60, refusal: "This address has opened too many matches this hour. Join an open one or try later." },
-  demo: { perIp: 3, global: 12, refusal: "The hourly demo limit has been reached. Try again later." },
+  seats: { perIp: 60, global: 60, refusal: "This address has opened too many matches this hour. Join an open one or try later." },
+  demo: { perIp: 6, global: 12, refusal: "The hourly demo limit has been reached. Try again later." },
 } satisfies Record<string, Budget>;
 export type CreateKind = keyof typeof BUDGETS;
 

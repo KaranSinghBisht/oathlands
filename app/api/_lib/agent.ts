@@ -73,6 +73,8 @@ function planAction(ctx: Context, action: string, body: Params): Plan {
   if (result.error) throw new RuleError(result.error);
   if (result.pickRealm !== undefined) {
     if (wasm.phase(state) !== Phase.Lobby) throw new RuleError("Realms can only be picked in the lobby.");
+    const taken = wasm.pickRealmError(state, seat, result.pickRealm);
+    if (taken) throw new RuleError(taken);
     const memo = logMemo("pick", snapshot.slot, [step.pick(seat, result.pickRealm)]);
     return { instructions: [ix.pick(match, authority.publicKey, result.pickRealm), memo], units: 30_000 };
   }
