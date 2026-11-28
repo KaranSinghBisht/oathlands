@@ -121,6 +121,14 @@ export function staleRound(value: unknown, current: number): string | null {
     : `It is round ${current}, not round ${round}; read the state.`;
 }
 
+const NUMBERED = new Set(["army", "city"]);
+
+/** Agents write an army or city number as `army:0`, `Army #0` or `city 2`; the rules want the number alone. */
+function bareNumber(value: string): string {
+  const labelled = /^\s*(?:army|city)?\s*[:#]?\s*(\d{1,3})\s*$/i.exec(value);
+  return labelled ? labelled[1] : value;
+}
+
 /** Strings, numbers and booleans become text; null, unset and unfilled `{{placeholders}}` are left out. */
 export function actionParams(body: Params): Params {
   const params: Params = Object.create(null);
@@ -130,7 +138,7 @@ export function actionParams(body: Params): Params {
     if (typeof value !== "string" || value.length > 128 || /\p{Cc}/u.test(value)) {
       throw new RuleError(`The ${key.slice(0, 32)} parameter must be a short piece of text.`);
     }
-    params[key] = value;
+    params[key] = NUMBERED.has(key) ? bareNumber(value) : value;
   }
   return params;
 }

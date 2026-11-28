@@ -53,3 +53,10 @@ test("hold keeps idle Orders unspent, and is not passed to the rules as a parame
   assert.equal(holdsOrders("false"), false);
   assert.deepEqual({ ...actionParams({ round: "3", hold: "true" }) }, {});
 });
+
+test("army and city numbers are accepted with the labels agents put on them", () => {
+  assert.deepEqual({ ...actionParams({ army: "army:0", to: "H1", share: "all" }) }, { army: "0", to: "H1", share: "all" });
+  assert.deepEqual({ ...actionParams({ city: "City #2", unit: "spears", count: 3 }) }, { city: "2", unit: "spears", count: "3" });
+  assert.deepEqual({ ...actionParams({ army: 4 }) }, { army: "4" });
+  assert.deepEqual({ ...actionParams({ city: "Hearthstead" }) }, { city: "Hearthstead" });
+});
