@@ -74,3 +74,17 @@ the old rules. Upgrade the program before redeploying the relay. Details and dep
 - Spectator page: no team-mode display; lobby lacks the seat total; four event kinds untested with real data.
 - Deploy the site from `app/` with `npx vercel deploy --prod --yes --scope karan-singh-bishts-projects-3b89b238`.
 - A dedicated devnet RPC key would remove the public endpoint's rate limits.
+
+## Sat Nov 28, evening: Byte runs 8 and 9, adviser actions
+
+- Byte's LLM credits came back at 6:37 PM. Run 8 (`s_36971e62`, match `FMNgnukbm8QZWJZ8Zuduj`, 8:09–8:29 PM): first
+  run with `counsel.plan` in the state. Agent last, 7 Renown, 1 city (bots 50 / 49 / 45). From Byte's log: 5 of 42
+  actions matched the plan's next step, 11 refused, and from round 6 it ended each turn with every Order unspent.
+- Change (relay and `byte/game.md` only, commits `ca2e560`, `8b08003`): `follow_counsel`, advisers spend idle Orders at
+  `end_turn`, `army:0` accepted. Scripted checks on the live relay (`scripts/check-counsel.mjs`): follow-only agent won
+  with 51 Renown (match `27sAZdHVs8N7Yo9XknR8ru`, replays byte-identical); end-turn-only agent third with 25.
+- Run 9 (`s_07c421bf`, match `Gk8eASFTmMjjbJeiUYtG7i`, 8:42–8:53 PM): agent **second of four, 35 Renown, 3 cities**
+  (winner 47). It never called `follow_counsel`; 30 adviser steps came through `end_turn`. 12 refusals, 7 of them
+  `army:0` (fixed after the run, not yet seen in a Byte run).
+- Recordings with sound (headless Chrome tab capture, `scripts/record-tab.mjs`), in `../video/`: `byte-run8-720p.webm`
+  (13:55, rounds 2–12) and `byte-run9-720p.webm` (10:45, whole run).

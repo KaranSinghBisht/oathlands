@@ -259,6 +259,13 @@ ones before it are made. Declarations of war are marked `"grave": true`, so the 
 that only copies `counsel.plan[0]` each step plays as well as a house bot in the same seat (`progress/counsel.md`);
 a better one departs from it. `counsel.notes` holds the threat, the opportunity and the nearest goal in plain words.
 
+**Leaning on the advisers.** `follow_counsel` (no parameters) carries out the plan's next step and reports it back
+as `carriedOut`; it never declares war. `end_turn` first lets the advisers spend the Orders and the Council action
+the agent left unused, about three steps per call, and reports those too; `"hold": "true"` keeps them unspent.
+Diplomacy is never done for the agent. Both exist because a small model would not copy an action and its
+parameters out of the state: Byte's agent matched the plan on 5 of 42 actions and finished last with 7 Renown, and
+with the end-of-turn rule the same agent finished second of four with 35 (`PROGRESS.md`, Sat Nov 28).
+
 **Measured latency** (`progress/relay.md`, a scripted agent playing a 12-round Skirmish over HTTP against three bots on
 the public devnet RPC, match `EnSDfD3Q1WdReX6btwDzEL`): 59 HTTP calls, p50 1,369 ms, p95 4,434 ms, max 4,677 ms,
 largest response 4,551 bytes, 85.9 s wall time, 0.0375 SOL spent including the account rent. An all-bot 18-round demo

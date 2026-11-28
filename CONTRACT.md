@@ -176,6 +176,10 @@ Every successful instruction emits one Anchor event carrying the engine event fi
   before any agent has joined, counts down the 90-second pick wait once the lobby is full, and the 180-second fill
   wait while seats are still open). Once a match is finished, the winner (or every member of the winning team) has
   `rank` 1 in both views, then the rest by Renown.
+  **Adviser actions (Sat Nov 28, 8:40 PM, relay only):** `POST /api/act/follow_counsel` carries out the first
+  non-war entry of `counsel.plan`; `end_turn` first spends up to three unused Order or Council entries of the plan
+  unless the body has `"hold": "true"`. Both add `carriedOut: [{action, params, because}]` to the response. `army`
+  and `city` parameters also accept `army:0` / `City #2`.
   **`counsel` became an object (Fri Nov 27, late evening):** `{ "plan": [Step], "notes": [string] }`, where
   `Step` is `{ "action": "<manifest action>", "params": {<name>: "<string>"}, "because": "<under 90 chars>" }` plus
   `"grave": true` on `declare_war`. `plan` is the advisers' rest of the turn (`bots::advise`: the house planner,
