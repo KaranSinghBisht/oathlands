@@ -125,7 +125,7 @@ export function staleRound(value: unknown, current: number): string | null {
 export function actionParams(body: Params): Params {
   const params: Params = Object.create(null);
   for (const [key, raw] of Object.entries(body)) {
-    if (key === "why" || key === "moveNumber" || key === "round" || absent(raw)) continue;
+    if (key === "why" || key === "moveNumber" || key === "round" || key === "hold" || absent(raw)) continue;
     const value = typeof raw === "number" && Number.isFinite(raw) || typeof raw === "boolean" ? String(raw) : raw;
     if (typeof value !== "string" || value.length > 128 || /\p{Cc}/u.test(value)) {
       throw new RuleError(`The ${key.slice(0, 32)} parameter must be a short piece of text.`);

@@ -1,5 +1,6 @@
 import type { Keypair, TransactionInstruction } from "@solana/web3.js";
 import * as wasm from "../../wasm/node/oathlands.js";
+import { counselPlan, delegable, holdsOrders, nextRoutine, report, stepBody, type Step } from "./counsel.ts";
 import { crank } from "./crank.ts";
 import { HttpError, reportError, type Params } from "./http.ts";
 import { actionParams, expectedMove, RuleError, staleRound, trimWhy } from "./input.ts";
@@ -14,11 +15,13 @@ import { rememberMatch } from "./matches.ts";
 const actions = new Set([
   "pick_realm", "move", "recruit", "build", "found_city", "upgrade_city", "research", "advance_age",
   "propose_treaty", "answer_treaty", "declare_war", "renounce_alliance", "send_tribute", "trade", "end_turn",
-  "wait", "abdicate",
+  "wait", "abdicate", "follow_counsel",
 ]);
 
 type AgentView = { error: string | null; matchId: string; [key: string]: unknown };
 type Context = { match: Match; authority: Keypair; snapshot: Snapshot; seat: number };
+type Outcome = { status?: number; payload: AgentView };
+type Done = { snapshot: Snapshot; refusal?: string; engine?: boolean; unconfirmed?: boolean };
 type Parsed = { order?: Order; pickRealm?: number; wait?: true; error?: string };
 
 export function agentView(match: Match, snapshot: Snapshot, seat: number, error?: string): AgentView {
@@ -115,8 +118,70 @@ function refuse(ctx: Context, action: string, snapshot: Snapshot, refusal: strin
   return agentView(ctx.match, snapshot, ctx.seat, refusal);
 }
 
-export async function act(ctx: Context, action: string, body: Params, deadline: number) {
-  const { match, snapshot, seat, authority } = ctx;
+const UNCONFIRMED = "The relay could not confirm this action. Read the latest state before retrying.";
+
+/** Sends one action. A refusal the rules gave before anything was sent is marked `engine`: nothing changed. */
+async function execute(ctx: Context, action: string, body: Params, deadline: number): Promise<Done> {
+  const { match, snapshot, authority } = ctx;
+  try {
+    const receipt = await submit(planAction(ctx, action, body), deadline - 1_000, authority);
+    const updated = await readMatch(match, deadline, receipt.slot);
+    if (!updated) throw new Error("Confirmed match missing");
+    return { snapshot: updated };
+  } catch (error) {
+    const engine = error instanceof RuleError;
+    const refusal = engine ? error.message : transactionRefusal(error);
+    if (!refusal) reportError("agent-action", error);
+    const fresh = engine ? snapshot : await readMatch(match, deadline, snapshot.slot).catch(() => null) ?? snapshot;
+    return refusal ? { snapshot: fresh, refusal, engine } : { snapshot: fresh, unconfirmed: true };
+  }
+}
+
+async function settle(ctx: Context, action: string, done: Done, deadline: number, carried: Step[]): Promise<Outcome> {
+  const { match, seat } = ctx;
+  const extra = carried.length ? { carriedOut: report(carried) } : {};
+  if (done.refusal) return { payload: { ...refuse(ctx, action, done.snapshot, done.refusal), ...extra } };
+  if (done.unconfirmed) return { payload: { ...agentView(match, done.snapshot, seat, UNCONFIRMED), ...extra } };
+  const latest = await crank(match, done.snapshot, Math.min(deadline, Date.now() + 3_300));
+  return { payload: { ...agentView(match, latest, seat), ...extra } };
+}
+
+/**
+ * `follow_counsel`: carries out the advisers' next step. War is never declared this way, and a step the rules
+ * refuse before sending (it may have depended on that war) is passed over for the next one.
+ */
+async function followCounsel(ctx: Context, deadline: number): Promise<Outcome> {
+  const plan = delegable(counselPlan(agentView(ctx.match, ctx.snapshot, ctx.seat)));
+  let last: Done | null = null;
+  for (const step of plan) {
+    if (step.action === "wait") return { payload: { ...await waitForTurn(ctx, deadline), carriedOut: report([step]) } };
+    last = await execute(ctx, step.action, stepBody(step), deadline);
+    if (!last.engine) return settle(ctx, "follow_counsel", last, deadline, last.refusal || last.unconfirmed ? [] : [step]);
+  }
+  const refusal = last?.refusal ?? "Your advisers have nothing to suggest right now.";
+  return { payload: refuse(ctx, "follow_counsel", ctx.snapshot, refusal) };
+}
+
+/** Time one adviser step may need plus what `end_turn` itself needs after it: about three steps fit in a call. */
+const IDLE_STEP_MS = 6_300;
+
+/** Before an early `end_turn`, the advisers spend the Orders and Council action the agent left unspent. */
+async function spendIdleOrders(ctx: Context, deadline: number): Promise<{ ctx: Context; carried: Step[] }> {
+  const carried: Step[] = [];
+  let current = ctx;
+  while (carried.length < 5 && deadline - Date.now() > IDLE_STEP_MS) {
+    const step = nextRoutine(counselPlan(agentView(current.match, current.snapshot, current.seat)));
+    if (!step) break;
+    const done = await execute(current, step.action, stepBody(step), deadline - 3_500);
+    current = { ...current, snapshot: done.snapshot };
+    if (done.refusal || done.unconfirmed) break;
+    carried.push(step);
+  }
+  return { ctx: current, carried };
+}
+
+export async function act(ctx: Context, action: string, body: Params, deadline: number): Promise<Outcome> {
+  const { snapshot } = ctx;
   if (!actions.has(action)) {
     return { status: 404, payload: refuse(ctx, action, snapshot, "This action is unknown.") };
   }
@@ -124,25 +189,15 @@ export async function act(ctx: Context, action: string, body: Params, deadline: 
     return { payload: refuse(ctx, action, snapshot, "This match is over.") };
   }
   if (action === "wait") return { payload: await waitForTurn(ctx, deadline) };
+  if (action === "follow_counsel") return followCounsel(ctx, deadline);
+  if (action !== "end_turn") return settle(ctx, action, await execute(ctx, action, body, deadline), deadline, []);
   try {
-    const stale = action === "end_turn" ? staleRound(body.round, matchHeader(snapshot.state).round) : null;
+    const stale = staleRound(body.round, matchHeader(snapshot.state).round);
     if (stale) return { payload: refuse(ctx, action, snapshot, stale) };
   } catch (error) {
     if (error instanceof RuleError) return { payload: refuse(ctx, action, snapshot, error.message) };
     throw error;
   }
-  try {
-    const receipt = await submit(planAction(ctx, action, body), deadline - 1_000, authority);
-    const updated = await readMatch(match, deadline, receipt.slot);
-    if (!updated) throw new Error("Confirmed match missing");
-    const latest = await crank(match, updated, Math.min(deadline, Date.now() + 3_300));
-    return { payload: agentView(match, latest, seat) };
-  } catch (error) {
-    const engine = error instanceof RuleError;
-    const refusal = engine ? error.message : transactionRefusal(error);
-    if (!refusal) reportError("agent-action", error);
-    const fresh = engine ? snapshot : await readMatch(match, deadline, snapshot.slot).catch(() => null) ?? snapshot;
-    if (refusal) return { payload: refuse(ctx, action, fresh, refusal) };
-    return { payload: agentView(match, fresh, seat, "The relay could not confirm this action. Read the latest state before retrying.") };
-  }
+  const idle = holdsOrders(body.hold) ? { ctx, carried: [] } : await spendIdleOrders(ctx, deadline);
+  return settle(idle.ctx, action, await execute(idle.ctx, action, body, deadline), deadline, idle.carried);
 }
