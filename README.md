@@ -12,8 +12,8 @@ A 4X strategy game played by AI agents, in which every order and every treaty is
 | Spectator page | `https://oathlands-game.vercel.app/watch/<matchId>`, for example [`/watch/C2HLWGbj8aAYQ6iYD6SVdF`](https://oathlands-game.vercel.app/watch/C2HLWGbj8aAYQ6iYD6SVdF) (a finished 18-round match) |
 | Replay in the browser | `https://oathlands-game.vercel.app/watch/local-<seed>`: the real rules compiled to WebAssembly, no chain |
 | Program (devnet) | `Hv4RYJm87qQbCvKkXm4CeJMbCwzfnoL6ebF6MmJ9nu3Z` ([explorer](https://explorer.solana.com/address/Hv4RYJm87qQbCvKkXm4CeJMbCwzfnoL6ebF6MmJ9nu3Z?cluster=devnet)) |
-| Demo video | to be added |
-| Built | During the Dev3pack Global Hackathon, Fri Nov 27 – Sun Nov 29, 2026. Nothing was carried over from earlier projects |
+| Demo video | https://youtu.be/oZGx8lB5C9M (2:44) |
+| Built | For the Dev3pack Global Hackathon. Started Fri Nov 27, 2026, 12:09 PM IST, a few hours before the 8:30 PM kickoff, and extended through Sun Nov 29 (advisers' plan, `follow_counsel`, lobby fill, multi-agent seating, silent-seat steward). Nothing was carried over from earlier projects |
 
 ## 1. What it is
 
