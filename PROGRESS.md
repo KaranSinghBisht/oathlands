@@ -103,4 +103,9 @@ the old rules. Upgrade the program before redeploying the relay. Details and dep
   area Byte's overlay leaves visible (`?debugSafeArea=1` draws it).
 - **Verified:** `cd app && npm run test:relay` — 56 passed. Three live three-round runs through a local relay on
   devnet (`scripts/check-refusal-fallback.mjs` against `http://127.0.0.1:8788`). Stream-layout screenshots at
-  1280×720 and 1920×1080 (`scripts/capture-stream-shots.mjs`). Nothing is deployed yet.
+  1280×720 and 1920×1080 (`scripts/capture-stream-shots.mjs`).
+- **Live (Sat Dec 12, 2:10 AM IST):** site and relay redeployed from `4da0249`; no program upgrade. On the live
+  relay: the same three-round refusal run passed (match `PGTRny6XM2gVXPucxwGoYF`: each refused research became an
+  adviser step in 1.2–4.6 s, rounds took 6.0–8.8 s, a live order's reason and signature reached the world view); a
+  demo match played all 12 rounds and replays to its state hash (`6cRzD1GF91bGUoZVdLNqe1`); the stream and normal
+  watch pages loaded with no console errors and no failed requests.
