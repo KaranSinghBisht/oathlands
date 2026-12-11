@@ -2,6 +2,7 @@
 
 import { passable } from "./mapgen";
 import { buildSomething, foundCity, path, recruit, stepArmy } from "./sim";
+import { showcaseHolds } from "./showcase";
 import { armySize, dist, stance, type MArmy, type MState } from "./state";
 
 const ORDERS_PER_TICK = 2;
@@ -13,12 +14,21 @@ function cityCap(s: MState, seat: number): number {
 
 export function foes(s: MState, seat: number): number[] {
   return s.realms
-    .filter((r) => r.seat !== seat && r.status === "alive" && stance(s, seat, r.seat).stance === "war")
+    .filter(
+      (r) =>
+        r.seat !== seat &&
+        r.status === "alive" &&
+        stance(s, seat, r.seat).stance === "war",
+    )
     .map((r) => r.seat);
 }
 
 function settleSite(s: MState, army: MArmy): number | null {
-  const taken = new Set(s.armies.filter((a) => a.task.kind === "settle").map((a) => (a.task as { target: number }).target));
+  const taken = new Set(
+    s.armies
+      .filter((a) => a.task.kind === "settle")
+      .map((a) => (a.task as { target: number }).target),
+  );
   let best: number | null = null;
   let bestScore = -Infinity;
   s.tiles.forEach((t, i) => {
@@ -43,7 +53,8 @@ function exploreTarget(s: MState, army: MArmy): number | null {
     options.push({ i, d: dist(s, army.tile, i) + s.rng() * 2.5 });
   });
   options.sort((a, b) => a.d - b.d);
-  for (const o of options.slice(0, 6)) if (path(s, army, o.i).length > 0) return o.i;
+  for (const o of options.slice(0, 6))
+    if (path(s, army, o.i).length > 0) return o.i;
   return null;
 }
 
@@ -57,12 +68,21 @@ function cityWorth(s: MState, army: MArmy, cityId: number): number {
 
 type WarTarget = { target: number; foe: number; hunt?: boolean };
 
-function warTarget(s: MState, army: MArmy, enemies: number[]): WarTarget | null {
+function warTarget(
+  s: MState,
+  army: MArmy,
+  enemies: number[],
+): WarTarget | null {
   let best: WarTarget | null = null;
   let bestD = Infinity;
   s.tiles.forEach((t, i) => {
     if (t.owner === null || !enemies.includes(t.owner)) return;
-    const worth = t.city !== null ? cityWorth(s, army, t.city) : t.improvement !== "none" ? 1.5 : -99;
+    const worth =
+      t.city !== null
+        ? cityWorth(s, army, t.city)
+        : t.improvement !== "none"
+          ? 1.5
+          : -99;
     if (worth < 0) return;
     const d = dist(s, army.tile, i) - worth;
     if (d < bestD) {
@@ -71,7 +91,8 @@ function warTarget(s: MState, army: MArmy, enemies: number[]): WarTarget | null 
     }
   });
   for (const foe of s.armies) {
-    if (!enemies.includes(foe.owner) || armySize(foe) > armySize(army)) continue;
+    if (!enemies.includes(foe.owner) || armySize(foe) > armySize(army))
+      continue;
     const d = dist(s, army.tile, foe.tile) - 2.5;
     if (d < bestD && s.tiles[foe.tile].city === null) {
       bestD = d;
@@ -85,7 +106,8 @@ function assignTask(s: MState, army: MArmy, settlerTaken: boolean): void {
   const enemies = foes(s, army.owner);
   const realm = s.realms[army.owner];
   const huntingWeak = enemies.some((e) => s.flags.has(`starved-${e}`));
-  const aggressive = realm.temperament === "reaver" || armySize(army) >= 6 || huntingWeak;
+  const aggressive =
+    realm.temperament === "reaver" || armySize(army) >= 6 || huntingWeak;
   if (enemies.length && aggressive) {
     const w = warTarget(s, army, enemies);
     if (w) {
@@ -108,16 +130,23 @@ function assignTask(s: MState, army: MArmy, settlerTaken: boolean): void {
 function taskDone(s: MState, army: MArmy): boolean {
   const t = army.task;
   if (t.kind === "idle") return true;
-  if (t.kind === "explore") return (s.tiles[t.target].explored & (1 << army.owner)) !== 0;
+  if (t.kind === "explore")
+    return (s.tiles[t.target].explored & (1 << army.owner)) !== 0;
   if (t.kind === "attack" && t.hunt) {
     return !s.armies.some((a) => a.tile === t.target && a.owner === t.foe);
   }
   if (t.kind === "attack") {
     const tile = s.tiles[t.target];
-    return tile.owner !== t.foe || stance(s, army.owner, t.foe).stance !== "war" ||
-      (tile.city === null && tile.improvement === "none");
+    return (
+      tile.owner !== t.foe ||
+      stance(s, army.owner, t.foe).stance !== "war" ||
+      (tile.city === null && tile.improvement === "none")
+    );
   }
-  return s.tiles[t.target].city !== null || (s.tiles[t.target].owner ?? army.owner) !== army.owner;
+  return (
+    s.tiles[t.target].city !== null ||
+    (s.tiles[t.target].owner ?? army.owner) !== army.owner
+  );
 }
 
 function actWithArmy(s: MState, army: MArmy): boolean {
@@ -133,15 +162,20 @@ function actWithArmy(s: MState, army: MArmy): boolean {
 }
 
 export function realmTurn(s: MState, seat: number): void {
-  if (s.realms[seat].status !== "alive") return;
+  if (s.realms[seat].status !== "alive" || showcaseHolds(s, seat)) return;
   let orders = ORDERS_PER_TICK;
   const mine = () => s.armies.filter((a) => a.owner === seat);
-  let settlerTaken = mine().some((a) => a.task.kind === "settle" && !taskDone(s, a));
+  let settlerTaken = mine().some(
+    (a) => a.task.kind === "settle" && !taskDone(s, a),
+  );
   for (const army of mine()) {
     if (taskDone(s, army)) assignTask(s, army, settlerTaken);
     if (army.task.kind === "settle") settlerTaken = true;
   }
-  const order = mine().sort((a, b) => (b.task.kind === "attack" ? 1 : 0) - (a.task.kind === "attack" ? 1 : 0));
+  const order = mine().sort(
+    (a, b) =>
+      (b.task.kind === "attack" ? 1 : 0) - (a.task.kind === "attack" ? 1 : 0),
+  );
   for (const army of order) {
     if (orders === 0) break;
     if (!s.armies.includes(army)) continue;

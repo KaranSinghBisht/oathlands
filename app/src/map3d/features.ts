@@ -60,6 +60,7 @@ export class FeatureLayer {
   }
 
   dispose(): void {
+    this.badges.clear();
     this.materials.forEach((m) => m.dispose());
   }
 }

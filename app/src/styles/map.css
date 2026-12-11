@@ -200,24 +200,81 @@
   text-shadow: 0 0 12px var(--realm), 0 3px 0 rgba(0, 0, 0, 0.7);
   animation: callout 2.4s ease-out both;
 }
+.lbl-callout.is-long,
+.lbl-callout.is-plate {
+  animation-duration: 4.2s;
+  white-space: normal;
+  max-width: 280px;
+  text-align: center;
+  font-size: calc(var(--lbl) * 1.25);
+  line-height: 1.25;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(8, 12, 18, 0.88);
+  border: 1px solid color-mix(in srgb, var(--realm) 65%, #d9b468);
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+.lbl-callout.is-plate {
+  animation-duration: 3.4s;
+  white-space: nowrap;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: calc(var(--lbl) * 1.18);
+}
+
+.lbl-parcel,
+.lbl-market {
+  translate: -50% -100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 4px;
+  border-radius: 999px;
+  background: rgba(12, 16, 22, 0.9);
+  border: 1px solid rgba(255, 211, 107, 0.75);
+  color: #fff6df;
+  font-family: var(--font-title);
+  font-weight: 800;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.lbl-parcel {
+  translate: -50% -50%;
+  font-size: 20px;
+  padding: 4px 10px 4px 6px;
+  z-index: 100002 !important;
+}
+.lbl-parcel.is-cost {
+  border-color: rgba(255, 120, 90, 0.85);
+  color: #ffd0c4;
+}
+.lbl-market {
+  translate: -50% -50%;
+  color: color-mix(in srgb, var(--realm) 35%, #fff6df);
+}
+
+/* Animates translate/scale, not transform: the label layer positions with transform. */
 @keyframes callout {
   0% {
     opacity: 0;
-    transform: translateY(10px) scale(0.6);
+    scale: 0.6;
+    translate: -50% calc(-100% + 10px);
   }
   12% {
     opacity: 1;
-    transform: translateY(0) scale(1.12);
+    scale: 1.12;
+    translate: -50% -100%;
   }
   22% {
-    transform: scale(1);
+    scale: 1;
   }
   80% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: translateY(-28px);
+    translate: -50% calc(-100% - 28px);
   }
 }
 
@@ -306,6 +363,13 @@
   font-family: var(--font-title);
   font-style: normal;
   color: color-mix(in srgb, var(--realm) 70%, var(--ink-0));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lbl-callout {
+    animation: none;
+    opacity: 1;
+  }
 }
 
 /* Compact layout (the 960 × 540 iframe): smaller labels, and only Towns and Citadels show their level tag. */

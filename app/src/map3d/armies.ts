@@ -40,6 +40,7 @@ export class ArmyLayer {
   private poleMat = new THREE.MeshStandardMaterial({ color: "#4a3626", roughness: 0.8 });
   private finialMat = new THREE.MeshStandardMaterial({ color: "#e8c46a", roughness: 0.35, metalness: 0.6 });
   private clothMats = new Map<string, THREE.MeshStandardMaterial>();
+  private readonly dropped: Banner[] = [];
 
   constructor(private layout: Layout, private labels: LabelLayer, private reducedMotion: boolean) {}
 
@@ -143,10 +144,14 @@ export class ArmyLayer {
 
   tick(now: number): void {
     this.time.value = now / 1000;
-    for (const b of [...this.banners.values()]) this.animate(b, now);
+    this.dropped.length = 0;
+    for (const b of this.banners.values()) {
+      if (this.animate(b, now)) this.dropped.push(b);
+    }
+    for (let i = 0; i < this.dropped.length; i++) this.drop(this.dropped[i]);
   }
 
-  private animate(b: Banner, now: number): void {
+  private animate(b: Banner, now: number): boolean {
     const k = Math.min(1, (now - b.moveStart) / (this.reducedMotion ? 1 : MOVE_MS));
     const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
     b.pos.lerpVectors(b.from, b.to, e);
@@ -158,19 +163,17 @@ export class ArmyLayer {
     const grow = 0.85 + Math.min(b.size, 20) / 50;
     if (b.leaving !== null) {
       const t = (now - b.leaving) / 450;
-      if (t >= 1) return this.drop(b);
+      if (t >= 1) return true;
       b.obj.scale.setScalar(grow * (1 - t));
-      return;
+      return false;
     }
     const born = Math.min(1, (now - b.born) / 500);
     b.obj.scale.setScalar(grow * Math.max(0.01, easeOutBack(born)));
-  }
-
-  positionOf(armyId: number): THREE.Vector3 | null {
-    return this.banners.get(armyId)?.pos ?? null;
+    return false;
   }
 
   dispose(): void {
+    this.banners.clear();
     [this.clothGeo, this.poleGeo, this.baseGeo, this.finialGeo].forEach((g) => g.dispose());
     [this.poleMat, this.finialMat, ...this.clothMats.values()].forEach((m) => m.dispose());
   }

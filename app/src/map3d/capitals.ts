@@ -96,6 +96,7 @@ export class CapitalLayer {
   }
 
   dispose(): void {
+    this.standards.clear();
     [this.poleGeo, this.clothGeo, this.crownGeo].forEach((g) => g.dispose());
     [this.poleMat, this.goldMat, ...this.clothMats.values()].forEach((m) => m.dispose());
   }

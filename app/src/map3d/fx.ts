@@ -162,23 +162,33 @@ export class FxLayer {
 
   tick(now: number): boolean {
     if (this.effects.length === 0) return false;
-    this.effects = this.effects.filter((e) => {
+    let i = 0;
+    while (i < this.effects.length) {
+      const e = this.effects[i];
       const k = (now - e.start) / e.duration;
-      if (k < 0) return true;
-      if (k >= 1) {
-        e.objects.forEach((o) => this.group.remove(o));
-        e.dispose();
-        return false;
+      if (k < 0) {
+        i += 1;
+        continue;
       }
-      e.objects.forEach((o) => (o.visible = true));
+      if (k >= 1) {
+        for (let j = 0; j < e.objects.length; j++) this.group.remove(e.objects[j]);
+        e.dispose();
+        this.effects[i] = this.effects[this.effects.length - 1];
+        this.effects.pop();
+        continue;
+      }
+      for (let j = 0; j < e.objects.length; j++) e.objects[j].visible = true;
       e.step(k);
-      return true;
-    });
+      i += 1;
+    }
     return true;
   }
 
   dispose(): void {
-    this.effects.forEach((e) => e.dispose());
+    this.effects.forEach((e) => {
+      e.objects.forEach((o) => this.group.remove(o));
+      e.dispose();
+    });
     this.effects = [];
     this.lights.forEach((l) => l.dispose());
   }

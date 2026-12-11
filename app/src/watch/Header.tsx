@@ -4,13 +4,15 @@ import type { WorldView } from "../data/types";
 import type { SourceKind } from "../data/useWorld";
 import { EXPLORER_TX, GAME_TITLE, MODES, SOURCE_CHIP, TX_CAPTION } from "../strings";
 
-function useCountdown(seconds: number, receivedAt: number, round: number): { left: number; total: number } {
+function useCountdown(seconds: number, receivedAt: number, round: number, active: boolean): { left: number; total: number } {
   const [now, setNow] = useState(() => performance.now());
   const totals = useRef(new Map<number, number>());
   useEffect(() => {
+    if (!active) return;
+    setNow(performance.now());
     const id = window.setInterval(() => setNow(performance.now()), 250);
     return () => window.clearInterval(id);
-  }, []);
+  }, [active]);
   const seen = totals.current.get(round) ?? 0;
   if (seconds > seen) totals.current.set(round, seconds);
   const left = Math.max(0, seconds - (now - receivedAt) / 1000);
@@ -51,9 +53,9 @@ function RoundText({ world }: { world: WorldView }) {
 }
 
 export function Header({ world, receivedAt, reconnecting, source }: Props) {
-  const { left, total } = useCountdown(world.roundEndsInSeconds, receivedAt, world.round);
-  const sig = world.recentSignatures[0] ?? null;
   const showRing = world.phase === "playing" && source === "relay";
+  const { left, total } = useCountdown(world.roundEndsInSeconds, receivedAt, world.round, showRing);
+  const sig = world.recentSignatures[0] ?? null;
   const chip = SOURCE_CHIP[source];
   return (
     <header className="hud">

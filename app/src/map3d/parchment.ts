@@ -46,9 +46,11 @@ export class ParchmentLayer {
   private outlines: THREE.LineSegments;
   private glyphMeshes = new Map<GlyphName, THREE.InstancedMesh>();
   private glyphMaterials: THREE.MeshBasicMaterial[] = [];
+  private compass: THREE.Mesh | null = null;
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly v = new THREE.Vector3();
+  private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly one = new THREE.Vector3(1, 1, 1);
 
   constructor(assets: MapAssets, private layout: Layout, capacity: number) {
@@ -94,6 +96,7 @@ export class ParchmentLayer {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), mat);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(this.layout.width / 2 + 0.55, 0.005, this.layout.depth / 2 + 0.35);
+    this.compass = mesh;
     this.group.add(mesh);
   }
 
@@ -113,7 +116,7 @@ export class ParchmentLayer {
         const i = counts.get(glyph) ?? 0;
         counts.set(glyph, i + 1);
         const turn = ((tileHash(tile.col, tile.row, 4) % 30) - 15) * (Math.PI / 180);
-        this.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn);
+        this.q.setFromAxisAngle(this.up, turn);
         this.v.y = HEX_TOP + 0.004;
         this.m.compose(this.v, this.q, this.one);
         mesh.setMatrixAt(i, this.m);
@@ -147,7 +150,11 @@ export class ParchmentLayer {
     (this.sheet.material as THREE.Material).dispose();
     this.outlines.geometry.dispose();
     (this.outlines.material as THREE.Material).dispose();
-    this.glyphMeshes.forEach((m) => m.geometry.dispose());
+    this.compass?.geometry.dispose();
+    this.glyphMeshes.forEach((m) => {
+      m.geometry.dispose();
+      m.dispose();
+    });
     this.glyphMaterials.forEach((m) => m.dispose());
   }
 }

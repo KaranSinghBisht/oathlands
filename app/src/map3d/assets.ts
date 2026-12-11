@@ -104,10 +104,18 @@ function mergedGeometry(root: THREE.Object3D): THREE.BufferGeometry {
     for (const name of Object.keys(g.attributes)) {
       if (!["position", "normal", "uv"].includes(name)) g.deleteAttribute(name);
     }
-    parts.push(g.index ? g.toNonIndexed() : g);
+    if (g.index) {
+      const nonIdx = g.toNonIndexed();
+      g.dispose();
+      parts.push(nonIdx);
+    } else {
+      parts.push(g);
+    }
+    mesh.geometry.dispose();
   });
   if (parts.length === 1) return parts[0];
   const merged = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
   if (!merged) throw new Error("Could not merge model parts");
   return merged;
 }

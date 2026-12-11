@@ -1,0 +1,246 @@
+/* Stream layout. Byte's player covers the right 27% and the bottom 18% of the left 70%, so everything the
+   viewer needs sits in the left 70% × top 80%. The camera uses the same fractions (followCam.ts). */
+
+.watch.is-stream .watch__main {
+  grid-template-columns: minmax(0, 1fr);
+}
+.watch.is-stream .hud {
+  padding-right: 30vw;
+}
+.watch.is-stream .hud__sig-caption,
+.watch.is-stream .hud__tx {
+  display: none;
+}
+.watch.is-stream .announce {
+  top: 104px;
+  right: 30vw;
+  max-width: min(640px, calc(70vw - 36px));
+}
+.watch.is-stream .replaybar {
+  left: 35%;
+  bottom: calc(18vh + 12px);
+  width: min(560px, calc(70vw - 36px));
+}
+.watch.is-stream .final-btn,
+.watch.is-stream .flat-note {
+  right: calc(30vw + 12px);
+}
+
+.stream-top {
+  position: absolute;
+  z-index: 5;
+  top: 12px;
+  left: 12px;
+  right: calc(30vw + 12px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+.stream-top__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.stream-top .stream-standings,
+.stream-top .follow-chip,
+.stream-top .stock-strip {
+  position: static;
+  translate: none;
+  pointer-events: auto;
+}
+.stream-top .follow-chip {
+  margin-left: auto;
+}
+@media (max-width: 1380px) {
+  .watch.is-stream .hud .chip__long {
+    display: none;
+  }
+  .watch.is-stream .hud .chip__short {
+    display: inline;
+  }
+  .watch.is-stream .hud__round {
+    position: static;
+    translate: none;
+    margin: 0 auto;
+  }
+}
+
+.follow-chip {
+  position: absolute;
+  z-index: 5;
+  top: 14px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border: 1px solid rgba(217, 180, 104, 0.45);
+  border-radius: 999px;
+  background: rgba(10, 13, 18, 0.88);
+  color: var(--parch-0);
+  font-family: var(--font-title);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.follow-chip.is-on {
+  border-color: var(--gilt);
+}
+.watch.is-stream .follow-chip {
+  left: auto;
+  right: calc(30vw + 12px);
+  translate: none;
+}
+
+.stream-standings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stream-standings li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 8px 0 6px;
+  border-radius: 8px;
+  background: rgba(10, 13, 18, 0.86);
+  border: 1px solid color-mix(in srgb, var(--realm) 55%, transparent);
+  color: var(--parch-0);
+}
+.stream-standings .is-you {
+  box-shadow: 0 0 0 1px var(--gilt);
+}
+.stream-standings__rank,
+.stream-standings__renown {
+  font-family: var(--font-title);
+  font-weight: 800;
+  font-size: 14px;
+}
+.stream-standings__renown {
+  color: var(--gilt-hi);
+}
+
+.stock-strip {
+  position: absolute;
+  z-index: 5;
+  top: 56px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 5px 12px;
+  list-style: none;
+  border-radius: 999px;
+  background: rgba(10, 13, 18, 0.86);
+  border: 1px solid rgba(217, 180, 104, 0.35);
+  color: var(--parch-0);
+}
+.stock-strip li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-title);
+  font-weight: 800;
+  font-size: 15px;
+}
+.stock-strip .ico {
+  font-size: 16px;
+}
+.stock-strip__n.is-up {
+  color: #b6e3a8;
+}
+.stock-strip__n.is-down {
+  color: #ffb0a0;
+}
+.stock-strip__d {
+  font-size: 12px;
+}
+.stock-strip__d.is-up {
+  color: #b6e3a8;
+}
+.stock-strip__d.is-down {
+  color: #ffb0a0;
+}
+
+.action-cap {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: 96px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: min(560px, calc(100% - 48px));
+  padding: 8px 16px 8px 8px;
+  border-radius: 12px;
+  background: rgba(10, 13, 18, 0.9);
+  border: 1px solid color-mix(in srgb, var(--realm) 70%, #d9b468);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  color: var(--parch-0);
+}
+.watch:not(.is-stream) .action-cap {
+  left: auto;
+  right: 16px;
+  translate: none;
+  bottom: 16px;
+}
+.watch:not(.is-stream) .watch__map:has(.replaybar, .speed) .action-cap {
+  bottom: 92px;
+}
+.watch.is-stream .action-cap {
+  left: 16px;
+  translate: none;
+  bottom: calc(18vh + 28px);
+  max-width: min(560px, calc(70vw - 36px));
+}
+.action-cap__what {
+  font-family: var(--font-title);
+  font-weight: 800;
+  font-size: 18px;
+  line-height: 1.25;
+}
+.action-cap__why {
+  margin-top: 2px;
+  font-size: 15px;
+  line-height: 1.3;
+  color: #d9ccb0;
+}
+
+.safe-debug {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+.safe-debug__avatar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 27%;
+  height: 100%;
+  background: rgba(255, 64, 64, 0.28);
+}
+.safe-debug__subs {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 70%;
+  height: 18%;
+  background: rgba(64, 112, 255, 0.28);
+}

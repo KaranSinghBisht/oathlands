@@ -92,6 +92,7 @@
   font-size: 24px;
   color: var(--parch-0);
   letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 .hud__round-small {
   font-size: 16px;
@@ -129,6 +130,7 @@ a.hud__sig:hover {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: 13px;
   color: var(--gilt-hi);
+  white-space: nowrap;
 }
 .hud__sig-caption {
   grid-column: 1 / -1;
@@ -198,6 +200,37 @@ a.hud__sig:hover {
   font-size: 10px;
 }
 /* Byte embeds the page at phone-like sizes: the round title leaves the centre and the extras give way. */
+@media (max-width: 1140px) {
+  .hud__round {
+    position: static;
+    translate: none;
+    margin: 0 auto;
+    min-width: 0;
+  }
+}
+@media (max-width: 700px) {
+  .watch:not(.is-stream) .watch__main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(220px, 52%) minmax(0, 1fr);
+  }
+  .minimap {
+    display: none;
+  }
+  .viewtoggle {
+    max-width: calc(100% - 116px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .watch:not(.is-stream) .follow-chip {
+    top: 8px;
+    left: auto;
+    right: 8px;
+    translate: none;
+    height: 28px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+}
 @media (max-width: 700px), (max-height: 400px) {
   .hud .chip--mock,
   .hud__mode,
@@ -215,6 +248,17 @@ a.hud__sig:hover {
   }
 }
 @media (max-width: 420px) {
+  .hud {
+    gap: 6px;
+    padding: 0 8px;
+  }
+  .is-compact .hud__brand,
+  .is-compact .hud__round-big {
+    font-size: 15px;
+  }
+  .hud__sig-value {
+    font-size: 11px;
+  }
   .hud__sig-label,
   .hud__round-small {
     display: none;
@@ -396,7 +440,7 @@ a.hud__sig:hover {
   color: var(--ink-2);
 }
 .is-compact .announce {
-  top: 40px;
+  top: 48px;
   max-width: calc(100% - 16px);
   gap: 10px;
   padding: 6px 10px;

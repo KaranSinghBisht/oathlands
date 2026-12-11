@@ -5,6 +5,7 @@ import { tileId } from "../data/hex";
 import type { StanceKind, WorldView } from "../data/types";
 import { advanceRound, renownOf, tickDiplomacy } from "./beats";
 import { createState, idOf, type MState } from "./state";
+import { scriptShowcase } from "./showcase";
 import { realmTurn } from "./turns";
 
 export const TICKS_PER_ROUND = 3;
@@ -33,6 +34,7 @@ function tick(s: MState): void {
   const n = s.realms.length;
   for (let k = 0; k < n; k++) realmTurn(s, (k + s.tick) % n);
   tickDiplomacy(s);
+  scriptShowcase(s);
 }
 
 function stancesOf(s: MState): WorldView["stances"] {
@@ -41,7 +43,12 @@ function stancesOf(s: MState): WorldView["stances"] {
     for (let b = a + 1; b < s.realms.length; b++) {
       const st = s.stances[a][b];
       if (st.stance === "unmet") continue;
-      out.push({ a, b, stance: st.stance as StanceKind, endsRound: st.endsRound });
+      out.push({
+        a,
+        b,
+        stance: st.stance as StanceKind,
+        endsRound: st.endsRound,
+      });
     }
   }
   return out;
@@ -50,16 +57,30 @@ function stancesOf(s: MState): WorldView["stances"] {
 function realmsOf(s: MState): WorldView["realms"] {
   const scored = s.realms.map((r) => ({ r, renown: renownOf(s, r.seat) }));
   const ranked = scored.slice().sort((x, y) => {
-    const alive = (x.r.status === "alive" ? 0 : 1) - (y.r.status === "alive" ? 0 : 1);
+    const alive =
+      (x.r.status === "alive" ? 0 : 1) - (y.r.status === "alive" ? 0 : 1);
     return alive || y.renown - x.renown || x.r.seat - y.r.seat;
   });
   return scored.map(({ r, renown }) => ({
-    seat: r.seat, callsign: r.callsign, picked: true, realm: r.info.name, epithet: r.info.epithet, color: r.info.color,
-    emblem: r.info.emblem, temperament: r.temperament, kind: r.kind, status: r.status, team: null, age: r.age, renown,
+    seat: r.seat,
+    callsign: r.callsign,
+    picked: true,
+    realm: r.info.name,
+    epithet: r.info.epithet,
+    color: r.info.color,
+    emblem: r.info.emblem,
+    temperament: r.temperament,
+    kind: r.kind,
+    status: r.status,
+    team: null,
+    age: r.age,
+    renown,
     rank: ranked.findIndex((x) => x.r === r) + 1,
     cities: s.cities.filter((c) => c.owner === r.seat).length,
     tiles: s.tiles.filter((t) => t.owner === r.seat).length,
-    oathsBroken: r.oathsBroken, stock: { ...r.stock }, techs: { ...r.techs },
+    oathsBroken: r.oathsBroken,
+    stock: { ...r.stock },
+    techs: { ...r.techs },
   }));
 }
 
@@ -67,23 +88,57 @@ function realmsOf(s: MState): WorldView["realms"] {
 export function toWorldView(s: MState, eventWindow = 128): WorldView {
   const events = s.events.slice(-eventWindow);
   return {
-    matchId: s.matchId, programId: MOCK_PROGRAM_ID, phase: s.phase, mode: "crown", round: s.round,
+    matchId: s.matchId,
+    programId: MOCK_PROGRAM_ID,
+    phase: s.phase,
+    mode: "crown",
+    round: s.round,
     roundsTotal: s.roundsTotal,
-    roundEndsInSeconds: s.phase === "finished" ? 0 : (TICKS_PER_ROUND - (s.tick % TICKS_PER_ROUND)) * TICK_SECONDS,
+    roundEndsInSeconds:
+      s.phase === "finished"
+        ? 0
+        : (TICKS_PER_ROUND - (s.tick % TICKS_PER_ROUND)) * TICK_SECONDS,
     map: { cols: s.cols, rows: s.rows },
     tiles: s.tiles.map((t) => ({
-      id: tileId(t.col, t.row), col: t.col, row: t.row, terrain: t.terrain, owner: t.owner, city: t.city,
-      improvement: t.improvement, feature: t.feature,
-      exploredBy: s.realms.map((r) => r.seat).filter((seat) => (t.explored & (1 << seat)) !== 0),
+      id: tileId(t.col, t.row),
+      col: t.col,
+      row: t.row,
+      terrain: t.terrain,
+      owner: t.owner,
+      city: t.city,
+      improvement: t.improvement,
+      feature: t.feature,
+      exploredBy: s.realms
+        .map((r) => r.seat)
+        .filter((seat) => (t.explored & (1 << seat)) !== 0),
     })),
-    cities: s.cities.map((c) => ({ id: c.id, name: c.name, tile: idOf(s, c.tile), owner: c.owner, level: c.level, capital: c.capital, walls: c.walls })),
-    armies: s.armies.map((a) => ({ id: a.id, tile: idOf(s, a.tile), owner: a.owner, units: { ...a.units } })),
+    cities: s.cities.map((c) => ({
+      id: c.id,
+      name: c.name,
+      tile: idOf(s, c.tile),
+      owner: c.owner,
+      level: c.level,
+      capital: c.capital,
+      walls: c.walls,
+    })),
+    armies: s.armies.map((a) => ({
+      id: a.id,
+      tile: idOf(s, a.tile),
+      owner: a.owner,
+      units: { ...a.units },
+    })),
     realms: realmsOf(s),
     stances: stancesOf(s),
     offers: s.offers.map((o) => ({ ...o })),
     events: events.map((e) => ({ ...e })),
-    winner: s.winner, winnerTeam: null, victory: s.victory,
-    recentSignatures: events.filter((e) => e.signature).slice(-5).reverse().map((e) => e.signature as string),
+    winner: s.winner,
+    winnerTeam: null,
+    victory: s.victory,
+    recentSignatures: events
+      .filter((e) => e.signature)
+      .slice(-5)
+      .reverse()
+      .map((e) => e.signature as string),
   };
 }
 

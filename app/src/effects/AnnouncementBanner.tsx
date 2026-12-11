@@ -34,9 +34,10 @@ export function AnnouncementBanner({ items, world }: { items: Announcement[]; wo
   const [slot, setSlot] = useState<Slot>({ current: null, ticks: 0, shown: new Set() });
 
   useEffect(() => {
+    if (items.length === 0 && slot.current === null) return;
     const id = window.setInterval(() => setSlot((prev) => advance(prev, items, performance.now())), TICK_MS);
     return () => window.clearInterval(id);
-  }, [items]);
+  }, [items, slot.current]);
 
   const current = slot.current;
   if (!current) return null;

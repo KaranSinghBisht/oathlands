@@ -34,6 +34,8 @@ export class TileLayer {
   private readonly v = new THREE.Vector3();
   private readonly s = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
+  private readonly touched = new Set<THREE.InstancedMesh>();
+  private readonly animIds: string[] = [];
 
   constructor(private assets: MapAssets, private layout: Layout, private capacity: number) {
     this.goldMaterial = assets.baseMaterial.clone();
@@ -147,8 +149,11 @@ export class TileLayer {
   /** Advances running animations. Returns true while any is running. */
   tick(now: number): boolean {
     if (this.anims.size === 0) return false;
-    const touched = new Set<THREE.InstancedMesh>();
-    for (const id of [...this.anims.keys()]) {
+    this.touched.clear();
+    this.animIds.length = 0;
+    for (const id of this.anims.keys()) this.animIds.push(id);
+    for (let i = 0; i < this.animIds.length; i++) {
+      const id = this.animIds[i];
       const slots = this.slots.get(id);
       const tile = this.tiles.get(id);
       if (!slots || !tile) {
@@ -156,14 +161,19 @@ export class TileLayer {
         continue;
       }
       this.writeTile(tile, slots, now);
-      slots.forEach((s) => touched.add(s.mesh));
+      for (let j = 0; j < slots.length; j++) this.touched.add(slots[j].mesh);
     }
-    touched.forEach((mesh) => (mesh.instanceMatrix.needsUpdate = true));
+    this.touched.forEach((mesh) => (mesh.instanceMatrix.needsUpdate = true));
     return true;
   }
 
   dispose(): void {
     this.meshes.forEach((mesh) => mesh.dispose());
+    this.meshes.clear();
+    this.slots.clear();
+    this.signatures.clear();
+    this.anims.clear();
+    this.tiles.clear();
     this.goldMaterial.dispose();
   }
 }

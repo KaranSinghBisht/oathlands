@@ -82,6 +82,7 @@ interface Sink {
 
 function startRelay(matchId: string, sink: Sink): () => void {
   let stopped = false;
+  let finished = false;
   let timer = 0;
   let controller: AbortController | null = null;
   const poll = async () => {
@@ -89,13 +90,19 @@ function startRelay(matchId: string, sink: Sink): () => void {
     const abort = window.setTimeout(() => controller?.abort(), TIMEOUT_MS);
     try {
       const world = await fetchWorld(matchId, controller.signal);
-      if (!stopped) sink.world(world, POLL_MS);
+      if (!stopped) {
+        sink.world(world, POLL_MS);
+        if (world.phase === "finished") {
+          finished = true;
+          sink.done();
+        }
+      }
     } catch (err) {
       if (!stopped) sink.fail(err);
     } finally {
       window.clearTimeout(abort);
     }
-    if (!stopped) timer = window.setTimeout(() => void poll(), POLL_MS);
+    if (!stopped && !finished) timer = window.setTimeout(() => void poll(), POLL_MS);
   };
   void poll();
   return () => {

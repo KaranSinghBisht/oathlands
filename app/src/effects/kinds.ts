@@ -2,8 +2,28 @@
 // follow the engine's list (crates/wasm/src/events.rs). An unknown kind gets a plain chronicle line and no effect.
 
 export type CueKind =
-  | "battle" | "repulse" | "pillage" | "capture" | "founded" | "upgrade" | "age" | "contact" | "ruin" | "treaty"
-  | "oath" | "war" | "renounce" | "tribute" | "eliminated" | "built" | "walls" | "wonder" | "recruit";
+  | "battle"
+  | "repulse"
+  | "pillage"
+  | "capture"
+  | "founded"
+  | "upgrade"
+  | "age"
+  | "contact"
+  | "ruin"
+  | "treaty"
+  | "oath"
+  | "war"
+  | "renounce"
+  | "tribute"
+  | "eliminated"
+  | "built"
+  | "walls"
+  | "wonder"
+  | "recruit"
+  | "market"
+  | "research"
+  | "trade";
 
 export type Loudness = "loud" | "normal" | "quiet" | "hidden" | "divider";
 
@@ -25,7 +45,7 @@ const KINDS: Record<string, Treatment> = {
   built: { cue: "built", chronicle: "normal" },
   city_founded: { cue: "founded", chronicle: "loud" },
   city_upgraded: { cue: "upgrade", chronicle: "normal" },
-  researched: { cue: null, chronicle: "quiet" },
+  researched: { cue: "research", chronicle: "quiet" },
   age_advanced: { cue: "age", chronicle: "loud" },
   treaty_offered: { cue: null, chronicle: "quiet" },
   treaty_signed: { cue: "treaty", chronicle: "loud" },
@@ -34,7 +54,7 @@ const KINDS: Record<string, Treatment> = {
   oath_broken: { cue: "oath", chronicle: "loud", blood: true },
   alliance_renounced: { cue: "renounce", chronicle: "loud" },
   tribute_sent: { cue: "tribute", chronicle: "normal" },
-  traded: { cue: null, chronicle: "quiet" },
+  traded: { cue: "trade", chronicle: "quiet" },
   ruin_taken: { cue: "ruin", chronicle: "normal" },
   first_contact: { cue: "contact", chronicle: "loud" },
   realm_eliminated: { cue: "eliminated", chronicle: "loud", blood: true },
@@ -51,14 +71,21 @@ export function treatmentOf(kind: string): Treatment {
 }
 
 /** `built` covers improvements, walls and wonders; the sentence tells them apart. */
-export function builtCue(text: string, improvement: string | undefined): CueKind {
+export function builtCue(
+  text: string,
+  improvement: string | undefined,
+): CueKind {
+  if (improvement === "market" || /\bmarket\b/i.test(text)) return "market";
   if (/\braised walls\b/i.test(text)) return "walls";
-  if (improvement === "wonder" || /\braised (the|a wonder)\b/i.test(text)) return "wonder";
+  if (improvement === "wonder" || /\braised (the|a wonder)\b/i.test(text))
+    return "wonder";
   return "built";
 }
 
 /** "X defeated Y at H6, losing 3 and killing 2." → { lost: 3, killed: 2 } */
-export function battleLosses(text: string): { lost: number; killed: number } | null {
+export function battleLosses(
+  text: string,
+): { lost: number; killed: number } | null {
   const m = /losing (\d{1,4}) and killing (\d{1,4})/i.exec(text);
   return m ? { lost: Number(m[1]), killed: Number(m[2]) } : null;
 }

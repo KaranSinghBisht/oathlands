@@ -127,6 +127,13 @@
   gap: 0;
   padding: 6px 6px 6px 2px;
 }
+@media (max-width: 700px) {
+  .rail {
+    border-left: 0;
+    border-top: 1px solid #000;
+    padding: 6px;
+  }
+}
 .rail__tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
