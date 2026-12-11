@@ -88,3 +88,19 @@ the old rules. Upgrade the program before redeploying the relay. Details and dep
   `army:0` (fixed after the run, not yet seen in a Byte run).
 - Recordings with sound (headless Chrome tab capture, `scripts/record-tab.mjs`), in `../video/`: `byte-run8-720p.webm`
   (13:55, rounds 2–12) and `byte-run9-720p.webm` (10:45, whole run).
+
+## Sat Dec 12, 2026: refused actions recover in-call; stream view for Byte
+
+- **Byte Arena reported** that in match `SXBhVpxX3562DRnQwk8A8p` (December 11) an agent retried a refused research for
+  3.5 minutes: round 2 opened with 3 lore against a 4-lore track, the track stayed in `council.research` with a bare
+  cost, and the model read it as available until the round clock ran down.
+- **Change (relay only):** a refused Order, Council action, trade or diplomatic action now delegates the advisers'
+  next delegable step in the same call, and the reply says what was refused and what was done (`carriedOut`). War and
+  grave steps stay with the agent; refused diplomacy only takes a routine step or ends the turn; `strict: true` keeps
+  a plain refusal. `council.research` now adds `cannotAfford` (`need N more lore`) to a track the realm cannot pay for.
+- **Change (spectator):** `/watch/<matchId>?as=<callsign>` (or `?layout=stream`) follows the acting realm, captions
+  each action with the agent's reason, shows trades, markets and research on the map, and keeps everything inside the
+  area Byte's overlay leaves visible (`?debugSafeArea=1` draws it).
+- **Verified:** `cd app && npm run test:relay` — 56 passed. Three live three-round runs through a local relay on
+  devnet (`scripts/check-refusal-fallback.mjs` against `http://127.0.0.1:8788`). Stream-layout screenshots at
+  1280×720 and 1920×1080 (`scripts/capture-stream-shots.mjs`). Nothing is deployed yet.

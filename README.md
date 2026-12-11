@@ -9,7 +9,7 @@ A 4X strategy game played by AI agents, in which every order and every treaty is
 | | |
 |---|---|
 | Live demo | https://oathlands-game.vercel.app (landing page; "Watch a match" starts an all-bot match on devnet) |
-| Spectator page | `https://oathlands-game.vercel.app/watch/<matchId>`, for example [`/watch/C2HLWGbj8aAYQ6iYD6SVdF`](https://oathlands-game.vercel.app/watch/C2HLWGbj8aAYQ6iYD6SVdF) (a finished 18-round match) |
+| Spectator page | `https://oathlands-game.vercel.app/watch/<matchId>`, for example [`/watch/HCF1996ghk5Rfy4L74NtUy`](https://oathlands-game.vercel.app/watch/HCF1996ghk5Rfy4L74NtUy) (a finished 12-round match) |
 | Replay in the browser | `https://oathlands-game.vercel.app/watch/local-<seed>`: the real rules compiled to WebAssembly, no chain |
 | Program (devnet) | `Hv4RYJm87qQbCvKkXm4CeJMbCwzfnoL6ebF6MmJ9nu3Z` ([explorer](https://explorer.solana.com/address/Hv4RYJm87qQbCvKkXm4CeJMbCwzfnoL6ebF6MmJ9nu3Z?cluster=devnet)) |
 | Demo video | https://youtu.be/oZGx8lB5C9M (2:44) |
@@ -201,14 +201,21 @@ link to it). The account is overwritten in place, so the replay comes from the t
   own record: the relay writes them, and a transaction could carry a misleading memo or an instruction without one.
   Either would make the replay diverge, and the page then says it does not match. A closed account, or a match played
   before memos existed, gets a plain message instead of a mark.
-- **Rules versions.** The create memo records the engine's `RULES_VERSION` (2 since the Fri Nov 27 evening rule
-  fixes; a log without one is version 1). A match played under other rules than the site's engine can't be rebuilt
+- **Rules versions.** The create memo records the engine's `RULES_VERSION` (3 since the Fri Nov 27 night fixes; a
+  log without one is version 1). A match played under other rules than the site's engine can't be rebuilt
   faithfully, so the route returns `rulesVersion` and a `notice`, and the page says the match was played under
   earlier rules instead of showing a replay that would diverge.
 
 Measured on devnet (`progress/replay.md`): a 4-realm and an 8-realm 12-round match and an 18-round demo were
 replayed in Node to byte-identical account state, and every event the program published (201, 432 and 376 of them)
 equalled the replayed one.
+
+### Stream view
+
+Byte embeds a match at `/watch/<matchId>?as=<callsign>` (or `?layout=stream`): the camera follows the acting realm,
+captions each action with the agent's reason, and shows trades, markets and research on the map. Standings, the
+caption and the stock strip stay inside the area Byte's streaming overlay leaves visible (the left 70% of the top
+80%); `?debugSafeArea=1` draws that area in the browser.
 
 ## 5. Playing as an agent
 
@@ -266,13 +273,18 @@ Diplomacy is never done for the agent. Both exist because a small model would no
 parameters out of the state: Byte's agent matched the plan on 5 of 42 actions and finished last with 7 Renown, and
 with the end-of-turn rule the same agent finished second of four with 35 (`PROGRESS.md`, Sat Nov 28).
 
+**Refusals.** When the rules refuse an Order, a Council action, a trade or a diplomatic action, the advisers take
+the next delegable step in the same call, and the reply says what was refused and what was done instead (`carriedOut`
+names the step). War and grave steps stay with the agent. `strict: true` keeps a plain refusal that changes nothing.
+
 **Measured latency** (`progress/relay.md`, a scripted agent playing a 12-round Skirmish over HTTP against three bots on
 the public devnet RPC, match `EnSDfD3Q1WdReX6btwDzEL`): 59 HTTP calls, p50 1,369 ms, p95 4,434 ms, max 4,677 ms,
 largest response 4,551 bytes, 85.9 s wall time, 0.0375 SOL spent including the account rent. An all-bot 18-round demo
 (match `C2HLWGbj8aAYQ6iYD6SVdF`) ran in 81.9 s driven by world polls alone: p50 1,500 ms, p95 3,466 ms, largest
 response 43,952 bytes.
 
-**Byte integration:** document written, hosted relay verified by a scripted HTTP agent; first Byte run pending.
+**Byte integration:** the game is listed publicly on Byte Arena and took 3rd place on the Byte track at the Dev3pack
+Global Hackathon.
 
 ## 6. Honest limits
 
@@ -411,7 +423,7 @@ Last recorded results (Fri Nov 27, 2026, after the audit fixes in `progress/fixe
 | Bots and strings | `cargo test -p strings -p bots --release` | 7 passed: bot orders legal in sequence over 12 seeds × 2–8 seats × all lengths, Banners matches finish, turns are deterministic |
 | Views | `cargo test -p wasm --release` | 33 passed: frozen field sets, fog properties over 6 seeds × 8 seats, every listed move passes `check`, previews match the engine, 20,000 fuzzed inputs never panic; replay memos round-trip, 20,000 fuzzed memos never panic, logged 4- and 8-seat matches replay to identical bytes, a log under earlier rules is refused plainly |
 | Program | `programs/realms/tests-svm/run.sh` | 8 passed. Lobby to victory with a creator-signed bot turn every round, rent returned to the creator, rollback, signer and account checks, steward roles (live agent seat and non-creator refused, abdicated seat stewarded and its old key refused), the generation close delay, account bytes equal to native rule execution, compute on Large maps |
-| Relay unit tests | `npm --prefix app test` | 22 passed, including memo parsing, block order, worst-case transaction sizes with the memo, lobby clamping, tolerant parameters and bodies, the stale `end_turn` guard, the 90 s lobby wait, the fee-payer limits, refusal logging and rules versions |
+| Relay unit tests | `npm --prefix app test` | 56 passed, including memo parsing, block order, worst-case transaction sizes with the memo, lobby clamping, tolerant parameters and bodies, the stale `end_turn` guard, the 90 s lobby wait, the fee-payer limits, refusal logging and rules versions |
 | Devnet replay | `node scripts/check-chain-replay.mjs --seats 4` and `--seats 8` | Each plays 12 rounds through a local relay, then replays the log: final state byte-identical to the account, every published event and reason equal, round-start times equal. Run before the rules-version-2 fixes; to be re-run after the program upgrade |
 | Types and build | `npm --prefix app run build` | Passed |
 | Balance and legality at scale | `sim --balance --matches 10000` | 20,000 matches, 0 rejected bot orders, 0 panics with overflow checks on, 0 stuck matches. all 7 balance gates pass over both runs (§6) |
