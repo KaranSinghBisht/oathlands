@@ -30,12 +30,14 @@ export class TxTooLarge extends Error {}
 
 function blockhash(deadline: number): Promise<Blockhash> {
   if (cached && cached.expires > Date.now()) return Promise.resolve(cached.blockhash);
-  if (loading) return loading;
-  loading = rpc(deadline, conn => conn.getLatestBlockhash()).then(blockhash => {
+  loading ??= rpc(deadline, conn => conn.getLatestBlockhash()).then(blockhash => {
     cached = { blockhash, expires: Date.now() + 20_000 };
     return blockhash;
   }).finally(() => { loading = undefined; });
-  return loading;
+  return within(loading, deadline, null).then(hash => {
+    if (!hash) throw new RpcDeadline();
+    return hash;
+  });
 }
 
 function build(instructions: TransactionInstruction[], units: number, hash: string, signer?: Keypair) {
@@ -80,7 +82,7 @@ async function submit(wire: Uint8Array, deadline: number): Promise<void> {
   try {
     await rpc(deadline, conn => conn.sendRawTransaction(wire, {
       preflightCommitment: "confirmed", maxRetries: 2,
-    }));
+    }), "submit");
     const metrics = rpcMetrics();
     if (metrics) metrics.submitted++;
   } catch (error) {
@@ -111,7 +113,7 @@ async function confirm(signature: string, deadline: number): Promise<Receipt> {
 
     if (confirmed || attempt === 1 || attempt % 3 === 2) {
       const tx = await lookup(signature, Math.min(deadline, Date.now() + 900));
-      if (tx && !tx.meta?.err) return { signature, slot: tx.slot };
+      if (tx?.meta && !tx.meta.err && !status?.err) return { signature, slot: tx.slot };
       if (tx?.meta?.err || (confirmed && status.err)) {
         throw new TxFailure(tx?.meta?.err ?? status?.err, tx?.meta?.logMessages ?? []);
       }
@@ -141,12 +143,13 @@ export async function send(
     const signature = bs58.encode(tx.signatures[0]);
     try {
       await submit(wire, deadline);
-      return await confirm(signature, deadline);
     } catch (error) {
-      if (!blockhashExpired(error) || attempt >= 1) throw error;
+      if (!(error instanceof SendTransactionError) || !blockhashExpired(error) || attempt >= 1) throw error;
       if (cached?.blockhash.blockhash === hash) cached = undefined;
       await delay(100, deadline);
+      continue;
     }
+    return confirm(signature, deadline);
   }
 }
 

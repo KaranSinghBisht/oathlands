@@ -2,7 +2,8 @@ import * as wasm from "../../wasm/node/oathlands.js";
 import { feePayer } from "./config.ts";
 import { reportError } from "./http.ts";
 import { logMemo, step } from "./memo.ts";
-import { ix, matchHeader, matchSeed, Phase, readMatch, type Match, type Order, type Snapshot } from "./program.ts";
+import { ix, matchHeader, matchSeed, Phase, readMatch, STALE_MOVE, type Match, type Order, type Snapshot } from "./program.ts";
+import { transactionRefusal } from "./refusals.ts";
 import { RpcDeadline, secondsNow, within } from "./rpc.ts";
 import { computeExceeded, send, simulate, TxFailure, TxTooLarge } from "./solana.ts";
 
@@ -18,7 +19,7 @@ export function crank(match: Match, snapshot: Snapshot, deadline: number) {
     work = runCrank(match, snapshot, deadline).finally(() => inFlight.delete(match.text));
     inFlight.set(match.text, work);
   }
-  return within(work, deadline + 20, snapshot).then(result => result.slot >= snapshot.slot ? result : snapshot);
+  return within(work, deadline, snapshot).then(result => result.slot >= snapshot.slot ? result : snapshot);
 }
 
 async function runCrank(match: Match, initial: Snapshot, deadline: number): Promise<Snapshot> {
@@ -101,11 +102,6 @@ function failedOrder(error: TxFailure): number | undefined {
   return undefined;
 }
 
-function stale(error: unknown) {
-  return error instanceof TxFailure && /\bStaleMove\b|\b6062\b|0x17ae/i
-    .test([JSON.stringify(error.code), ...error.logs].join(" "));
-}
-
 async function playBot(match: Match, snapshot: Snapshot, seat: number, deadline: number) {
   const plan = JSON.parse(wasm.botTurn(snapshot.state, seat, secondsNow())) as Order[];
   const orders = [...plan.filter(order => !("endTurn" in order)), END_TURN];
@@ -122,7 +118,7 @@ async function sendPlan(turn: BotTurn, orders: Order[], expected: number): Promi
     const memo = logMemo("bot", expected, orders.map(order => step.order(seat, true, order, null)));
     return (await send([...instructions, memo], 1_400_000, deadline)).slot;
   } catch (error) {
-    if (stale(error)) return null;
+    if (transactionRefusal(error) === STALE_MOVE) return null;
     if (error instanceof TxTooLarge || computeExceeded(error)) {
       if (orders.length === 1) {
         if ("endTurn" in orders[0]) throw error;

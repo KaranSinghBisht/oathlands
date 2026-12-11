@@ -49,3 +49,23 @@ export function logMemo(purpose: string, nonce: number, steps: LogStep[]): Trans
     return revisionMemo(purpose, nonce);
   }
 }
+
+/** The RPC joins memos as `[length] text; [length] text`, with the length in UTF-8 bytes. */
+export function memosOf(field: string | null | undefined): string[] {
+  if (!field) return [];
+  const bytes = Buffer.from(field, "utf8");
+  const scan = () => field.match(/oath1:[A-Za-z0-9_-]+/g) ?? [];
+  const out: string[] = [];
+  for (let at = 0; at < bytes.length;) {
+    const head = /^\[(\d{1,5})\] /.exec(bytes.subarray(at, at + 8).toString("latin1"));
+    if (!head) return scan();
+    const start = at + head[0].length;
+    const end = start + Number(head[1]);
+    if (end > bytes.length || (end < bytes.length && bytes.subarray(end, end + 2).toString("latin1") !== "; ")) {
+      return scan();
+    }
+    out.push(bytes.subarray(start, end).toString("utf8"));
+    at = end + 2;
+  }
+  return out;
+}

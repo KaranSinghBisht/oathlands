@@ -9,7 +9,7 @@ import { delay, rpc, rpcMetrics } from "./rpc.ts";
 const blockTimes = new Map<number, number>();
 const parents = new Map<number, number>();
 const WINDOW_GAP = 5_000;
-const LOOKBACK = 64;
+const MAX_RANGE = 30_000;
 const BATCH = 100;
 
 type RpcReply = { id: number; result?: number | null; error?: { message?: string } };
@@ -23,7 +23,7 @@ function windows(slots: number[]): [number, number][] {
   const out: [number, number][] = [];
   for (const slot of slots) {
     const last = out.at(-1);
-    if (last && slot - last[1] <= WINDOW_GAP) last[1] = slot;
+    if (last && slot - last[1] <= WINDOW_GAP && slot - last[0] <= MAX_RANGE) last[1] = slot;
     else out.push([slot, slot]);
   }
   return out;
@@ -31,16 +31,15 @@ function windows(slots: number[]): [number, number][] {
 
 async function findParents(slots: number[], deadline: number) {
   const wanted = slots.filter(slot => !parents.has(slot));
+  const needed = new Set(wanted);
   for (const [first, last] of windows(wanted)) {
-    const blocks = await rpc(deadline, conn => conn.getBlocks(Math.max(0, first - LOOKBACK), last, "confirmed"));
-    for (let i = 1; i < blocks.length; i++) remember(parents, blocks[i], blocks[i - 1]);
+    // One wider lookback covers a sparse stretch for all adjacent requested slots.
+    const blocks = await rpc(deadline, conn => conn.getBlocks(Math.max(0, first - WINDOW_GAP), last, "confirmed"));
+    for (let i = 1; i < blocks.length; i++) {
+      if (needed.delete(blocks[i])) remember(parents, blocks[i], blocks[i - 1]);
+    }
   }
-  for (const slot of wanted.filter(slot => !parents.has(slot))) {
-    const blocks = await rpc(deadline, conn => conn.getBlocks(Math.max(0, slot - WINDOW_GAP), slot - 1, "confirmed"));
-    const parent = blocks.at(-1);
-    if (parent === undefined) throw new HttpError(503, "A block in this match's history could not be found.");
-    remember(parents, slot, parent);
-  }
+  if (needed.size) throw new HttpError(503, "A parent block is unavailable. Call the replay route later.");
 }
 
 async function postBatch(slots: number[], deadline: number): Promise<RpcReply[]> {

@@ -169,16 +169,20 @@ Every successful instruction emits one Anchor event carrying the engine event fi
 - **Agent view:** exactly the JSON in `docs/AGENT.md` §3. Field names are frozen. Added Fri Nov 27 evening, so the
   budget left this round is impossible to miss: `you.councilLeft` (0 or 1) and `you.turnEnded` (bool), beside
   `you.ordersLeft`, `you.diplomacyLeft` and the top-level `roundEndsInSeconds`; `council.note` is null, or a
-  sentence when the Council action is spent (then `council.research` is empty and `council.nextAge` null). A
-  top-level `seating` is `"open"` while the match is in the lobby and at least one agent seat is free, `"closed"`
+  sentence when the Council action is spent (then `council.research` is empty and `council.nextAge` null).
+  `council.research` lists the next level of every track, including one the realm cannot pay for: `affordable` is
+  false then, and when the gap is lore the relay adds `cannotAfford` (`need N more lore`). `canBuild` and
+  `canRecruit` list only options the realm can pay for now. A top-level `seating` is `"open"` while the match is in
+  the lobby and at least one agent seat is free, `"closed"`
   otherwise. In the lobby the view adds
   `lobby: {seats, agents, agentsJoined, bots, teamSize, map, rounds, startsInSeconds}` (`startsInSeconds` is null
   before any agent has joined, counts down the 90-second pick wait once the lobby is full, and the 180-second fill
   wait while seats are still open). Once a match is finished, the winner (or every member of the winning team) has
   `rank` 1 in both views, then the rest by Renown.
   **Adviser actions (Sat Nov 28, 8:40 PM, relay only):** `POST /api/act/follow_counsel` carries out the first
-  non-war entry of `counsel.plan`; `end_turn` first spends up to three unused Order or Council entries of the plan
-  unless the body has `"hold": "true"`. Both add `carriedOut: [{action, params, because}]` to the response. `army`
+  delegable entry of `counsel.plan`. An explicit `end_turn` can include one routine Order or Council action
+  immediately before the turn ending in the same transaction. Each instruction checks its expected move counter.
+  `"hold": true` spends zero adviser actions. Confirmed adviser steps appear in `carriedOut: [{action, params, because}]`. `army`
   and `city` parameters also accept `army:0` / `City #2`.
   **`counsel` became an object (Fri Nov 27, late evening):** `{ "plan": [Step], "notes": [string] }`, where
   `Step` is `{ "action": "<manifest action>", "params": {<name>: "<string>"}, "because": "<under 90 chars>" }` plus
@@ -238,6 +242,30 @@ seat admission can return an error without a view because it has no seat. Unknow
 Send the current `moveNumber` with an order to let the program reject a replay. Without it, the relay uses the
 latest counter from its preflight account read, so a later identical request may be another valid order.
 
+During play, a locally refused Order, Council action, trade or diplomatic action delegates one step from
+`counsel.plan`. War and grave steps stay with the agent. A refused diplomatic action delegates only a routine
+Order, a Council action or the turn ending. If the plan is exhausted, the advisers end the turn. A call after the
+turn ended holds like `wait`. The reply includes the refusal reason, what happened, and the next call.
+`carriedOut` identifies a confirmed step or a wait. With less than 2.2 seconds available for submission and
+confirmation, the plain refusal ends with “Call follow_counsel now. Do not send this action again this round.”
+`"strict": true` (also `"yes"` or `"1"`) keeps a refusal side-effect free.
+
+The relay checks the signer, optional `round` and optional `moveNumber` before delegation. Stale inputs direct
+the agent to `GET /api/state` to choose a fresh action. An abdicated key can read that view. Every recognized action from
+that seat, including `wait` and `follow_counsel`, returns the abdication notice. The program checks the signer and
+move number when an order lands. The round comparison uses the relay's confirmed snapshot.
+
+After uncertain submission the relay checks the original signature. An unconfirmed reply directs the caller to
+`GET /api/state`. If the receipt is confirmed but its snapshot is unavailable, the reply says the action
+confirmed, includes any confirmed adviser step, and directs the caller to the same GET.
+
+Creates and joins share the per-instance seat limit of 60 admissions attempted per hour. Only creates check the
+balance floor and open-match cap. An unavailable safeguard read permits creation to proceed. Once admission is
+confirmed, a delayed view returns HTTP 200 with `{apiKey, matchId, error: null, notice}`. Use that key on
+`GET /api/state` to obtain the view. All routes answer CORS preflight with 204 and their allowed methods and
+headers. If both submission confirmation and recovery are unavailable, the 503 carries the same key and ID
+so the agent can check `GET /api/state`. GET routes also accept HEAD and return the GET status and headers with an empty body.
+
 ## 7. WebAssembly API (`crates/wasm`, wasm-bindgen)
 
 Built twice with `wasm-bindgen`: `--target nodejs` into `app/wasm/node/` (relay) and `--target web` into
@@ -260,7 +288,7 @@ canStart(state: Uint8Array, now: bigint): boolean
 lobbyReady(state: Uint8Array, now: bigint): boolean   // the relay's start rule: every agent picked, or 90 s after the last join
 roundReady(state: Uint8Array, now: bigint): boolean
 moveCounter(state: Uint8Array, seat: number): number
-// Off-chain simulation, for tests and mocks only:
+// Off-chain simulation. The relay also uses simApply to check an optional order before bundling end_turn:
 simNew(configJson: string, creator: Uint8Array, now: bigint): Uint8Array
 simJoin(state: Uint8Array, authority: Uint8Array, callsign: string, now: bigint): Uint8Array
 simPickRealm(state: Uint8Array, seat: number, realm: number): Uint8Array         // lobby pick for mocks (added by the wasm package)
@@ -276,12 +304,12 @@ replayStep(state: Uint8Array, memo: string, index: number, now: bigint, seed: Ui
    // returns {state: Uint8Array, seq: number} (seq: the event the program published, 0 for lifecycle steps;
    // call .free()); throws the rule sentence
 replayApply(state: Uint8Array, memo: string, now: bigint, seed: Uint8Array): Uint8Array    // every step, all or none
-rulesVersion(): number                                 // engine::RULES_VERSION (2 since Fri Nov 27 evening)
+rulesVersion(): number                                 // engine::RULES_VERSION (currently 3)
 memoRulesVersion(memo: string): number                 // the version a memo's create step records (1 if unrecorded); 0 if it creates nothing
 outdatedRules(version: number): string                 // the sentence a replay shows for a log under other rules
 ```
 
-`Step` JSON (one key each): `{"create":{"cfg":<ConfigArgs, snake_case as in the IDL>,"creator":"<hex32>","rulesVersion":2}}`
+`Step` JSON (one key each): `{"create":{"cfg":<ConfigArgs, snake_case as in the IDL>,"creator":"<hex32>","rulesVersion":3}}`
 (`rulesVersion` missing means 1),
 `{"join":{"authority":"<hex32>","callsign":"…"}}`, `{"pick":{"seat":0,"realm":3}}`, `{"start":{}}`,
 `{"generate":{"maxSteps":32,"seed":"<hex32>"}}`,
@@ -315,8 +343,12 @@ names (realms, epithets, colours, city names, unit and tech names) live in one s
   events between two polls.
 - `GET /api/world/<matchId>` returns the chronicle entries exposed by WASM, which omits routine end-turn entries.
   For unusually large views the relay clears oldest signature/reason annotations and then drops oldest entries
-  as needed to stay under 64 KB. The page plays each `seq` once. Transaction annotations are best effort and
-  some secondary engine events have no corresponding log.
+  as needed to stay under 64 KB. A poll spends at most one second on the signature index and logs together.
+  Warm polls request signatures since the last known signature, keeping a 24-signature window per match.
+  A batch of up to four unseen transactions prioritizes memos carrying a reason. Concurrent polls share the
+  archival read. The instance retains up to 128 event annotations per match for up to 120 matches. Rows match
+  on match ID and event sequence, and links use the signature inside the transaction. An unavailable archive
+  leaves cached reasons visible. A pending log or a secondary event with no program log can have null fields.
 - Match accounts omit their raw IDs. `GET /api/matches` reads the account header slice and recovers IDs for
   recent, uncached addresses from transaction history. An RPC refusal yields an empty list.
 - The relay adds its dependencies to `app/package.json` and its function settings to `app/vercel.json` (shared files;
@@ -347,7 +379,8 @@ The match account is overwritten in place, so a finished match is replayed from 
 - **Clock.** A transaction reads the `Clock` as it was when its block began: on devnet that is the block time of the
   **parent** block, not the transaction's own `blockTime` (18 of 18 stored timestamps; 23 of 75 entries in one match
   differ). The relay finds each entry's parent with `getBlocks` and reads the parent block times with one JSON-RPC
-  batch of `getBlockTime`, and sends that value as the entry's `time`.
+  batch of `getBlockTime`, and sends that value as the entry's `time`. Cold loads read the account and history
+  concurrently, allow up to four seconds for an RPC read, and group nearby slots into bounded parent lookups.
 - **Route.** `GET /api/replay/<matchId>` returns
   `{ matchId, programId, finished, account: "open"|"closed", stateHash, seed, entries: [{signature, slot, time,
   blockTime, memo}], unlogged, failed, rulesVersion, engineRulesVersion, notice }`. `rulesVersion` is the first

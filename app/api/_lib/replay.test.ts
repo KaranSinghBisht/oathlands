@@ -5,9 +5,9 @@ import {
 } from "@solana/web3.js";
 import * as wasm from "../../wasm/node/oathlands.js";
 import { lobbyOptions } from "./input.ts";
-import { logMemo, memoText, step } from "./memo.ts";
+import { logMemo, memosOf, memoText, step } from "./memo.ts";
 import { ix, matchAddress, type Order } from "./program.ts";
-import { memosOf, orderLog, replayEntries, stateHash } from "./replay.ts";
+import { orderLog, replayEntries, stateHash } from "./replay.ts";
 
 process.env.PROGRAM_ID ??= "Hv4RYJm87qQbCvKkXm4CeJMbCwzfnoL6ebF6MmJ9nu3Z";
 const payer = Keypair.generate();

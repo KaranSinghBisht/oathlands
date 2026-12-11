@@ -5,9 +5,9 @@ import { rpcUrl } from "./config.ts";
 
 type Metrics = { calls: number; submitted: number; rateLimited: number };
 export const localMetrics = new AsyncLocalStorage<Metrics>();
-const rpcScope = new AsyncLocalStorage<number>();
+const rpcScope = new AsyncLocalStorage<{ deadline: number; archive: boolean }>();
 let connection: Connection | undefined;
-let cooldownUntil = 0;
+const cooldowns = { primary: 0, archive: 0 };
 
 export const rpcMetrics = () => localMetrics.getStore();
 
@@ -18,21 +18,24 @@ export function secondsNow(): bigint {
 }
 
 async function fetchRpc(url: Parameters<typeof fetch>[0], options?: Parameters<typeof fetch>[1]) {
-  const deadline = rpcScope.getStore() ?? Date.now() + 2_000;
-  while (cooldownUntil > Date.now()) {
-    if (cooldownUntil >= deadline) throw new RpcDeadline();
-    await delay(cooldownUntil - Date.now(), deadline);
+  const scope = rpcScope.getStore();
+  const deadline = scope?.deadline ?? Date.now() + 4_000;
+  const traffic = scope?.archive ? "archive" : "primary";
+  const cooldownUntil = () => Math.max(cooldowns.primary, cooldowns[traffic]);
+  while (cooldownUntil() > Date.now()) {
+    if (cooldownUntil() >= deadline) throw new RpcDeadline();
+    await delay(cooldownUntil() - Date.now(), deadline);
   }
   const remaining = deadline - Date.now();
   if (remaining <= 0) throw new RpcDeadline();
   const metrics = rpcMetrics();
   if (metrics) metrics.calls++;
-  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(Math.min(remaining, 2_000)) });
+  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(Math.min(remaining, 4_000)) });
   if (response.status === 429) {
     if (metrics) metrics.rateLimited++;
     const retryAfter = Number(response.headers.get("retry-after") ?? 1);
     const cooldown = Number.isFinite(retryAfter) ? Math.max(1, Math.min(5, retryAfter)) : 1;
-    cooldownUntil = Math.max(cooldownUntil, Date.now() + cooldown * 1_000);
+    cooldowns[traffic] = Math.max(cooldowns[traffic], Date.now() + cooldown * 1_000);
   }
   return response;
 }
@@ -65,12 +68,14 @@ export function rpcProblem(error: unknown): string | undefined {
   return undefined;
 }
 
-export async function rpc<T>(deadline: number, call: (rpc: Connection) => Promise<T>): Promise<T> {
+export async function rpc<T>(deadline: number, call: (rpc: Connection) => Promise<T>,
+  mode: "read" | "submit" | "archive" = "read"): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     if (Date.now() >= deadline) throw new RpcDeadline();
     try {
-      return await rpcScope.run(deadline, () => call(solana()));
+      return await rpcScope.run({ deadline, archive: mode === "archive" }, () => call(solana()));
     } catch (error) {
+      if (mode !== "read") throw error;
       const problem = rpcProblem(error);
       if (problem === "method-rate-limited" && attempt < 1) {
         await delay(650, deadline);

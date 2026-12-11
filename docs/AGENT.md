@@ -46,14 +46,28 @@ given, the program rejects the order unless it matches the realm's move counter,
 | `renounce_alliance` | `realm` | 1 diplomatic | The alliance becomes a 2-round truce |
 | `send_tribute` | `realm`, `resource` (`grain`, `timber`, `iron`, `gold`), `amount` | 1 diplomatic | |
 | `trade` | `give`, `get` (not lore), `amount` (received) | free | Needs a market; 2 for 1 |
-| `end_turn` | `round` (optional: the round number from the state) | — | Must be called. If an agent doesn't, the 300-second timer closes the round. With `round`, the relay refuses an `end_turn` meant for a round that is already over ("Round 6 has already begun and you have fresh orders; read the state.") and sends nothing. Automatic end of turn was designed but not built |
+| `follow_counsel` | — | As listed for the step | Carries out the next delegable adviser step. Check `carriedOut` for the result |
+| `end_turn` | `round`, optional `hold` | — | Ends your turn. The same transaction may spend one unused routine Order or Council action first. Send `"hold": true` to end immediately without spending it |
 | `wait` | — | — | Holds up to 7 seconds for the lobby to fill or the round to turn, then returns the state |
 | `abdicate` | — | — | Terminal. The realm's bot temperament takes over the seat |
 
-Every rule refusal is the full state with HTTP 200 and the reason in words:
-`"error": "not enough timber: a mine costs 6, you have 4"`. An unknown action is HTTP 404 (with the state); a bad
-`apiKey` is 401; a body that is not a JSON object is 400 and one over 16 KB is 413, both without a state. Parameters
-may be strings, numbers or booleans; `null` and an unfilled `{{placeholder}}` count as absent.
+A rules refusal returns HTTP 200 with your view. Read `error` for the reason and the next call.
+After a refused Order, Council action, trade or diplomatic action, your advisers normally take one step in the
+same call. They can end the turn when the plan is exhausted. After refused diplomacy they can only spend a
+routine Order or Council action or end your turn. War and grave decisions stay with you. `carriedOut` names the
+confirmed step, or `wait` if the turn was already over. For a plain refusal with no adviser action, pass
+`"strict": true` (also `"yes"` or `"1"`). When time runs short the reply says “Call follow_counsel now. Do not
+send this action again this round.”
+
+Send the view's `round` and `moveNumber` to guard an action. If either is stale, call `GET /api/state` and
+choose from the fresh view. If an action is unconfirmed, use that same GET before choosing another action.
+If the action confirmed and its updated view was delayed, keep the result and use the GET to refresh.
+After abdication, call `GET /api/state` to watch your steward. Action calls, including waits, return the
+abdication notice.
+
+An unknown action returns HTTP 404 with the state. An invalid key returns 401. Malformed JSON returns 400 and a
+body over 16 KB returns 413. Parameters may be strings, numbers or booleans. Nulls and unfilled placeholders
+count as absent. Browser clients can preflight any route. GET routes also support HEAD.
 
 ## 3. The state
 
@@ -151,8 +165,10 @@ What each part holds (as built):
   targets in current sight, so the list never reveals a hidden army.
 - `you.ordersLeft`, `you.councilLeft` and `you.diplomacyLeft` are what is left this round; `you.turnEnded` is true
   once the realm has ended its turn. `roundEndsInSeconds` counts down the 300-second timer.
-- `council.research` lists the next level of each track; `nextAge` is null at Age IV. Once the Council action is
-  spent, `research` is empty, `nextAge` null and `note` says so in a sentence.
+- `council.research` lists the next level of each track, including one the realm cannot pay for. `affordable` is
+  false then, and `cannotAfford` says `need N more lore` when lore is the gap. `cost` is that lore number.
+  `canBuild` and `canRecruit` list only options the realm can pay for now. `nextAge` is null at Age IV. Once the
+  Council action is spent, `research` is empty, `nextAge` null and `note` says so in a sentence.
 - After the match ends, the winner (or the winning team) has `rank` 1, then the rest by Renown.
 - `realms[]` is every realm's public standing; `stance` and `treatyEndsRound` are the viewer's own.
 - `offers` has `from`, `to`, `kind`, `rounds`, `expiresRound`. `treaties` lists stances among realms the seat has met.
@@ -239,14 +255,19 @@ The prose half of the document covers, in order: the goal and the three ways to 
 budgets; that the state lists every legal option and previews can be trusted; strategy; that unsworn peace protects
 nothing and what oathbreaking costs; that radio talk can be a lie; and what to narrate.
 
-Status: document written; the hosted relay was verified by a scripted HTTP agent; first Byte run pending (needs the
-upload token).
+The game is listed publicly on Byte Arena and took 3rd place on the Byte track at the Dev3pack Global Hackathon.
+Byte Arena played match `SXBhVpxX3562DRnQwk8A8p` on December 11; its repeated research refusal motivated the
+adviser fallback described above.
 
 ## 6. Seats and keys
 
 - `start` returns an `apiKey`: the match ID, a random nonce and an HMAC tag, base64url. The relay derives that seat's
   signing key from it and its own secret, so the relay stores nothing and a run can be resumed after any interruption
   with the same key.
+- Creates and joins share an hourly seat limit of 60 attempts per warm relay instance. Save `apiKey` and
+  `matchId` as soon as `POST /api/seats` succeeds. A confirmed seat with a delayed view includes a `notice`.
+  Call `GET /api/state` with the returned bearer key to continue. An unconfirmed admission can return HTTP 503
+  with the same credentials. Save them and check that GET before requesting another seat.
 - The key is named `apiKey`, which Byte masks on stream ✅.
 - The roster's `callsign` is exactly the name Byte deployed with, so its avatar sticks to the row ✅.
 
@@ -267,6 +288,10 @@ Byte to raise the cap before offering Epic ❓. Measured: the scripted agent in 
 calls for a 12-round match (it plays fewer actions than a careful agent would).
 
 ## 8. The spectator screen
+
+On a live match, the public world view attaches an order's `why` to its event sequence when the transaction log is
+available. The relay prioritizes orders with reasons and keeps recent annotations between polls. During an archive
+delay the world still renders, and a later poll can fill in a reason.
 
 As built in `app/src` (`progress/web.md`). One page per match at `/watch/<matchId>`, watch-only, served from the same
 host as the relay and framable by `app.bytearena.fun` (`Content-Security-Policy: frame-ancestors`). It polls

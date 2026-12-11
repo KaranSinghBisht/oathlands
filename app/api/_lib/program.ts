@@ -106,7 +106,14 @@ export function decodeEvents(logs: string[]): ChainEvent[] {
   return [...parser.parseLogs(logs)].filter(event => event.name === "MatchEvent").map(event => event.data as ChainEvent);
 }
 
+export const STALE_MOVE = "That move number is stale. Call GET /api/state and choose a fresh action.";
+
+export function programCode(name: string) {
+  return idl.errors.find(error => error.name === name)?.code;
+}
+
 export function codeSentence(code: string): string | undefined {
-  return idl.errors.find(error => error.name === code && error.code < 6059)?.msg ??
-    (code === "StaleMove" ? "That move number is stale. Read the latest state before trying again." : undefined);
+  if (code === "StaleMove") return STALE_MOVE;
+  if (code === "SeatSignerRequired") return "This key no longer controls this seat.";
+  return undefined;
 }

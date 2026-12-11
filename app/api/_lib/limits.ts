@@ -14,7 +14,7 @@ type Budget = { perIp: number; global: number; refusal: string };
 // Byte's servers make every call, so one shared IP stands for every operator. The per-IP budget therefore matches
 // the global one for seats, and the demo floor stays small enough to keep the landing page cheap.
 const BUDGETS = {
-  seats: { perIp: 60, global: 60, refusal: "This address has opened too many matches this hour. Join an open one or try later." },
+  seats: { perIp: 60, global: 60, refusal: "The hourly seat limit has been reached. Call POST /api/seats after the hour resets." },
   demo: { perIp: 6, global: 12, refusal: "The hourly demo limit has been reached. Try again later." },
 } satisfies Record<string, Budget>;
 export type CreateKind = keyof typeof BUDGETS;
@@ -72,7 +72,14 @@ export function checkCreateRate(req: Request, kind: CreateKind, now = Date.now()
 
 async function checkFunds(deadline: number) {
   const floor = balanceFloor();
-  const balance = await rpc(deadline, conn => conn.getBalance(feePayer().publicKey));
+  const payer = feePayer().publicKey;
+  let balance: number;
+  try {
+    balance = await rpc(deadline, conn => conn.getBalance(payer));
+  } catch (error) {
+    reportError("balance-check", error);
+    return;
+  }
   if (balance < floor * LAMPORTS_PER_SOL) {
     throw new HttpError(503, `The relay's wallet is below ${floor} SOL, so it cannot open new matches right now. Joining an open match still works.`);
   }
@@ -103,8 +110,8 @@ export function openCount(listed: number, fetchedAt: number) {
 export async function checkCreateLimits(req: Request, kind: CreateKind, deadline: number) {
   const attempt = checkCreateRate(req, kind);
   try {
-    await checkFunds(deadline);
-    await checkOpenMatches(deadline);
+    const until = Math.min(deadline, Date.now() + 1_500);
+    await Promise.all([checkFunds(until), checkOpenMatches(until)]);
   } catch (error) {
     recent = recent.filter(entry => entry !== attempt);
     throw error;

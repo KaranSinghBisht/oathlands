@@ -4,9 +4,10 @@ import * as wasm from "../../wasm/node/oathlands.js";
 import { slotClocks } from "./clock.ts";
 import { programId } from "./config.ts";
 import { HttpError, reportError, type Request } from "./http.ts";
+import { memosOf } from "./memo.ts";
 import { checkReplayLimits } from "./limits.ts";
 import { matchHeader, matchSeed, readMatch, type Match, type Snapshot } from "./program.ts";
-import { rpc } from "./rpc.ts";
+import { rpc, rpcProblem } from "./rpc.ts";
 
 const PREFIX = "oath1:";
 const PAGE = 1_000;
@@ -41,26 +42,6 @@ type Row = ConfirmedSignatureInfo & { transactionIndex?: number };
 type Cached = { expires: number; value: Promise<{ log: ReplayLog; cache: string }> };
 
 const cache = new Map<string, Cached>();
-
-/** The RPC joins memos as `[length] text; [length] text`, with the length in UTF-8 bytes. */
-export function memosOf(field: string | null | undefined): string[] {
-  if (!field) return [];
-  const bytes = Buffer.from(field, "utf8");
-  const scan = () => field.match(/oath1:[A-Za-z0-9_-]+/g) ?? [];
-  const out: string[] = [];
-  for (let at = 0; at < bytes.length;) {
-    const head = /^\[(\d{1,5})\] /.exec(bytes.subarray(at, at + 8).toString("latin1"));
-    if (!head) return scan();
-    const start = at + head[0].length;
-    const end = start + Number(head[1]);
-    if (end > bytes.length || (end < bytes.length && bytes.subarray(end, end + 2).toString("latin1") !== "; ")) {
-      return scan();
-    }
-    out.push(bytes.subarray(start, end).toString("utf8"));
-    at = end + 2;
-  }
-  return out;
-}
 
 async function history(match: Match, deadline: number): Promise<Row[]> {
   const rows: Row[] = [];
@@ -138,8 +119,7 @@ export function replayEntries(entries: LogEntry[], seed: string | null): Uint8Ar
 }
 
 async function load(match: Match, deadline: number) {
-  const snapshot = await readMatch(match, deadline);
-  const rows = await history(match, deadline);
+  const [snapshot, rows] = await Promise.all([readMatch(match, deadline), history(match, deadline)]);
   if (!snapshot && !rows.length) throw new HttpError(404, "This match could not be found.");
   const { entries, unlogged, failed } = orderLog(rows);
   const known = new Map(rows.flatMap(row => typeof row.blockTime === "number" ? [[row.slot, row.blockTime]] : []));
@@ -160,12 +140,22 @@ async function load(match: Match, deadline: number) {
   return { log, cache: verified ? FOREVER : "public, max-age=5, s-maxage=10" };
 }
 
+/** A cold archive connection can time out once while the HTTP request still has several seconds left. */
+async function coldLoad(match: Match, deadline: number) {
+  try {
+    return await load(match, deadline);
+  } catch (error) {
+    if (rpcProblem(error) !== "timeout" || deadline - Date.now() < 1_000) throw error;
+    return load(match, deadline);
+  }
+}
+
 export async function replayLog(match: Match, req: Request, deadline: number) {
   const hit = cache.get(match.text);
   let work = hit && hit.expires > Date.now() ? hit.value : undefined;
   if (!work) {
     checkReplayLimits(req);
-    work = load(match, deadline);
+    work = coldLoad(match, deadline);
     const entry: Cached = { expires: Date.now() + 4_000, value: work };
     cache.delete(match.text);
     cache.set(match.text, entry);

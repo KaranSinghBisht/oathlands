@@ -6,7 +6,6 @@ import { matchAddress } from "../_lib/program.ts";
 export default handler("POST", async (req, deadline) => {
   const { matchId, authority } = authenticate(req);
   const action = pathParam(req, "action", "/api/act/");
-  const params = await body(req);
-  const context = await agentContext(matchAddress(matchId), authority, deadline);
+  const [params, context] = await Promise.all([body(req), agentContext(matchAddress(matchId), authority, deadline)]);
   return act(context, action, params, deadline);
 });

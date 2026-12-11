@@ -15,10 +15,10 @@ export function encodeMatchId(bytes: Uint8Array): string {
 
 export function decodeMatchId(text: string): Buffer {
   if (!/^[1-9A-HJ-NP-Za-km-z]{16,22}$/.test(text)) {
-    throw new HttpError(404, "The match ID was not found.");
+    throw new HttpError(404, "Unknown match ID. Call GET /api/matches.");
   }
   const bytes = Buffer.from(bs58.decode(text));
-  if (bytes.length !== ID_SIZE) throw new HttpError(404, "The match ID was not found.");
+  if (bytes.length !== ID_SIZE) throw new HttpError(404, "Unknown match ID. Call GET /api/matches.");
   return bytes;
 }
 
@@ -56,6 +56,6 @@ export function verifyKey(secret: Buffer, token: string) {
 export function authenticate(req: Request) {
   const match = /^Bearer ([A-Za-z0-9_-]{64})$/i.exec(req.headers.authorization ?? "");
   const seat = match && verifyKey(relaySecret(), match[1]);
-  if (!seat) throw new HttpError(401, "The bearer key is missing or invalid.");
+  if (!seat) throw new HttpError(401, "Invalid bearer key. Call this route with the apiKey issued for your seat.");
   return seat;
 }

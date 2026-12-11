@@ -6,7 +6,7 @@ import * as wasm from "../../wasm/node/oathlands.js";
 import { cleanCallsign, expectedMove, lobbyOptions, trimWhy } from "./input.ts";
 import { decodeMatchId, encodeMatchId, issueKey, verifyKey } from "./keys.ts";
 import { matchHeader, validAccount } from "./program.ts";
-import { errorSentence } from "./refusals.ts";
+import { errorSentence, transactionRefusal } from "./refusals.ts";
 import { computeExceeded, TxFailure } from "./solana.ts";
 
 const secret = Buffer.alloc(32, 0x11);
@@ -88,4 +88,11 @@ test("the account header layout agrees with the packaged engine", () => {
   const acct = Buffer.concat([Buffer.from([235, 36, 243, 39, 81, 16, 144, 87]), state]);
   assert.equal(validAccount(acct), true);
   assert.deepEqual(matchHeader(state), { creator: secret, eventSeq: 0, cursor: 0, phase: "lobby", seats: 6, roundsTotal: 24, round: 0 });
+});
+
+test("logless rule refusals identify the current program's stale-move code", () => {
+  assert.match(transactionRefusal(new TxFailure({ InstructionError: [1, { Custom: 6063 }] })) ?? "", /Call GET \/api\/state/);
+  assert.equal(transactionRefusal(new TxFailure({ InstructionError: [1, { Custom: 6062 }] })), undefined);
+  assert.equal(errorSentence(["Program log: not enough lore", "Program log: AnchorError in x. Error Code: Stock. Error Number: 6059."]),
+    "not enough lore");
 });
