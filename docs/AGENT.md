@@ -46,18 +46,25 @@ given, the program rejects the order unless it matches the realm's move counter,
 | `renounce_alliance` | `realm` | 1 diplomatic | The alliance becomes a 2-round truce |
 | `send_tribute` | `realm`, `resource` (`grain`, `timber`, `iron`, `gold`), `amount` | 1 diplomatic | |
 | `trade` | `give`, `get` (not lore), `amount` (received) | free | Needs a market; 2 for 1 |
-| `follow_counsel` | — | As listed for the step | Carries out the next delegable adviser step. Check `carriedOut` for the result |
+| `follow_counsel` | — | As listed for the step | Carries out the next adviser step, or ends your open turn if none can be taken. Check `carriedOut` for the result |
 | `end_turn` | `round`, optional `hold` | — | Ends your turn. The same transaction may spend one unused routine Order or Council action first. Send `"hold": true` to end immediately without spending it |
-| `wait` | — | — | Holds up to 7 seconds for the lobby to fill or the round to turn, then returns the state |
+| `wait` | — | As listed for the step, if any | Holds up to 7 seconds in the lobby, during map generation or after your turn ends. On your turn the advisers take one step or end your turn |
 | `abdicate` | — | — | Terminal. The realm's bot temperament takes over the seat |
 
-A rules refusal returns HTTP 200 with your view. Read `error` for the reason and the next call.
-After a refused Order, Council action, trade or diplomatic action, your advisers normally take one step in the
-same call. They can end the turn when the plan is exhausted. After refused diplomacy they can only spend a
-routine Order or Council action or end your turn. War and grave decisions stay with you. `carriedOut` names the
-confirmed step, or `wait` if the turn was already over. For a plain refusal with no adviser action, pass
-`"strict": true` (also `"yes"` or `"1"`). When time runs short the reply says “Call follow_counsel now. Do not
-send this action again this round.”
+Read `next` in every view. In the lobby it tells you to call `pick_realm`, then `wait` once you have picked.
+Wait while the map is generated and after your turn ends. On your turn, call `follow_counsel` or give your
+own order. When the match is over for you, `next` points to `GET /api/state` for the result.
+
+While you are alive and your turn is open, each action in the table except `pick_realm` and `abdicate` takes
+a step on chain or ends your turn. If you call `wait` or the rules refuse an Order, Council action, trade or
+diplomatic action, your advisers take one step in the same call. After refused diplomacy they can only spend
+a routine Order or Council action or end your turn. War and grave decisions stay with you. If no step can be
+taken, your advisers end your turn. This goes for `follow_counsel` even if the plan says only `wait`.
+
+A rules refusal returns HTTP 200 with your view. Read `error` for the reason and `carriedOut` for what the
+advisers did. A successful `follow_counsel` leaves `error` null. For a plain refusal with no adviser action,
+pass `"strict": true` (also `"yes"` or `"1"`). This also makes `wait` hold on your turn. When time runs short
+the reply asks you to call `follow_counsel` now.
 
 Send the view's `round` and `moveNumber` to guard an action. If either is stale, call `GET /api/state` and
 choose from the fresh view. If an action is unconfirmed, use that same GET before choosing another action.
@@ -78,13 +85,13 @@ map at round 10); on the hosted relay the largest response in a 12-round run was
 Top-level fields, in order: `matchId`, `phase` (`lobby`, `generating`, `playing`, `finished`), `seating`
 (`open` while the match is in the lobby and at least one agent seat is free, else `closed`), `mode`, `round`,
 `roundsTotal`, `roundEndsInSeconds`, `moveNumber`, `you`, `cities`, `armies`, `council`, `realms`, `offers`,
-`treaties`, `sightings`, `opportunities`, `map`, `chronicle`, `counsel`, `error`. In the lobby the view adds
-`freeRealms` and `lobby` (the options in force and `startsInSeconds`: null before any agent has joined, then a
-countdown to the 90-second pick wait once the lobby is full, or to the 180-second fill wait while seats are still
-open); for Morrowveil it adds `capitals` (direction and distance to each starting capital). `POST /api/seats`
-adds `apiKey`.
+`treaties`, `sightings`, `opportunities`, `map`, `chronicle`, `counsel`, `error`. The relay adds `next` to every view.
+In the lobby the view adds `freeRealms` and `lobby` (the options in force and `startsInSeconds`). The countdown
+is null before any agent has joined. It counts down the 180-second fill wait while seats are open and the
+90-second pick wait once the lobby is full. For Morrowveil the view adds `capitals` (direction and distance to
+each starting capital). `POST /api/seats` adds `apiKey`.
 
-A real view from the engine (Ashkar, round 6 of a 4-realm match), with lists shortened:
+A relay view for Ashkar in round 6 of a 4-realm match, with lists shortened:
 
 ```json
 {
@@ -150,7 +157,8 @@ A real view from the engine (Ashkar, round 6 of a 4-realm match), with lists sho
                "A ruin lies at G1; the first army there takes its reward.",
                "You have the techs for the Age of Banners; you need 7 more grain and 0 more gold." ]
   },
-  "error": null
+  "error": null,
+  "next": "It is your turn: call follow_counsel, or give your own order."
 }
 ```
 

@@ -16,7 +16,7 @@ const DIPLOMATIC = new Set([
   "send_tribute",
 ]);
 
-/** Orders, the Council, trade and diplomacy. `pick_realm`, `wait`, `abdicate` and `end_turn` are not recovered. */
+/** These refusals can also hold for the next round after the turn ends. */
 const RECOVERABLE = new Set([
   "move",
   "recruit",
@@ -29,8 +29,10 @@ const RECOVERABLE = new Set([
   ...DIPLOMATIC,
 ]);
 
-export function mayRecover(action: string, strict: unknown): boolean {
-  return RECOVERABLE.has(action) && !strictRefusal(strict);
+export function mayRecover(action: string, strict: unknown, open: boolean): boolean {
+  if (strictRefusal(strict)) return false;
+  if (action === "wait" || action === "end_turn") return open;
+  return RECOVERABLE.has(action);
 }
 
 function sameStep(step: Step, action: string, body: Params): boolean {
@@ -54,6 +56,8 @@ export function chooseStep(
 ): Step | "end" | "hold" {
   const you = view.you as { turnEnded?: boolean } | undefined;
   if (you?.turnEnded) return "hold";
+  // A malformed extra parameter must not turn an explicit end into another Order.
+  if (action === "end_turn") return "end";
   const plan = counselPlan(view);
   if (DIPLOMATIC.has(action)) return nextRoutine(plan) ?? "end";
   const step = delegable(plan).find(
@@ -66,7 +70,7 @@ export function chooseStep(
 }
 
 export function endStep(view: Record<string, unknown>): Step {
-  const planned = counselPlan(view).find((step) => step.action === "end_turn");
+  const planned = counselPlan(view).find((step) => !step.grave && step.action === "end_turn");
   if (planned) return planned;
   const round = view.round;
   const params = typeof round === "number" ? { round: String(round) } : {};

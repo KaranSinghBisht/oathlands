@@ -1,7 +1,9 @@
 import * as wasm from "../../wasm/node/oathlands.js";
 import { execute, type Result } from "./agent-orders.ts";
-import { agentView, waitForTurn, type AgentView, type Context, type Outcome } from "./agent-view.ts";
-import { counselPlan, delegable, report, stepBody, type Step } from "./counsel.ts";
+import {
+  agentView, nextCall, STATE, turnOpen, waitForTurn, type AgentView, type Context, type Outcome,
+} from "./agent-view.ts";
+import { counselPlan, delegable, report, stepBody, strictRefusal, type Step } from "./counsel.ts";
 import { crank } from "./crank.ts";
 import { chooseStep, endStep, holdStep, mayRecover, phrase } from "./fallback.ts";
 import type { Params } from "./http.ts";
@@ -18,18 +20,11 @@ const actions = new Set([
   "end_turn", "wait", "abdicate", "follow_counsel",
 ]);
 const STEP_MS = 2_200; // One submission, confirmation and account refresh, with no second transaction reserved.
-const COUNSEL = "Call follow_counsel now. Do not send this action again this round.";
-const STATE = "Call GET /api/state.";
+const COUNSEL = "Call follow_counsel now.";
 const ABDICATED = "You have abdicated. A steward controls this realm. Call GET /api/state to watch.";
 
 function viewOf(ctx: Context) {
   return agentView(ctx.match, ctx.snapshot, ctx.seat);
-}
-
-function nextCall(view: AgentView) {
-  if (view.phase === "finished" || view.you?.status !== "alive") return STATE;
-  if (view.you?.turnEnded || view.phase === "generating") return "Call wait.";
-  return "Call follow_counsel.";
 }
 
 function refused(ctx: Context, action: string, view: AgentView, reason: string, next: string, instead?: Step): Outcome {
@@ -76,11 +71,18 @@ async function finish(action: string, result: Result, deadline: number, adviser?
   return { payload };
 }
 
-async function followCounsel(ctx: Context, deadline: number): Promise<Outcome> {
+async function followCounsel(ctx: Context, body: Params, deadline: number): Promise<Outcome> {
   const view = viewOf(ctx);
+  const mustAct = turnOpen(view) && !strictRefusal(body.strict);
+  const plan = delegable(counselPlan(view));
+  // The planner can return a lone wait. Keep one turn ending behind all usable steps.
+  const steps = mustAct ? plan.filter(s => s.action !== "wait" && s.action !== "end_turn") : plan;
+  if (mustAct) steps.push(endStep(view));
   let reason = "Your advisers have no available step.";
-  for (const step of delegable(counselPlan(view))) {
+  for (const step of steps) {
     if (step.action === "wait") return { payload: { ...await waitForTurn(ctx, deadline), carriedOut: report([step]) } };
+    if (mustAct && deadline - Date.now() < STEP_MS)
+      return refused(ctx, "follow_counsel", view, "There is too little time to confirm a step.", COUNSEL);
     const result = await execute(ctx, step.action, stepBody(step), deadline);
     if (result.kind !== "local") return finish("follow_counsel", result, deadline, step);
     reason = result.reason;
@@ -90,7 +92,9 @@ async function followCounsel(ctx: Context, deadline: number): Promise<Outcome> {
 
 async function recover(ctx: Context, action: string, body: Params, reason: string, deadline: number): Promise<Outcome> {
   const view = viewOf(ctx);
-  if (view.phase !== "playing" || view.you?.status !== "alive" || !mayRecover(action, body.strict)) {
+  const allowed = mayRecover(action, body.strict, turnOpen(view));
+  if (action === "wait" && !allowed) return { payload: await waitForTurn(ctx, deadline) };
+  if (view.phase !== "playing" || view.you?.status !== "alive" || !allowed) {
     return refused(ctx, action, view, reason, nextCall(view));
   }
   const choice = chooseStep(action, body, view);
@@ -98,7 +102,10 @@ async function recover(ctx: Context, action: string, body: Params, reason: strin
     const held = await waitForTurn(ctx, deadline);
     return refused(ctx, action, held, reason, nextCall(held), holdStep(view));
   }
-  if (deadline - Date.now() < STEP_MS) return refused(ctx, action, view, reason, COUNSEL);
+  if (deadline - Date.now() < STEP_MS) {
+    const next = action === "wait" ? COUNSEL : `${COUNSEL} Do not send this action again this round.`;
+    return refused(ctx, action, view, reason, next);
+  }
   let step = choice === "end" ? endStep(view) : choice;
   let result = await execute(ctx, step.action, stepBody(step), deadline);
   const sameTurn = result.kind === "local" || (result.kind === "rejected" && result.ctx !== ctx &&
@@ -116,7 +123,8 @@ async function recover(ctx: Context, action: string, body: Params, reason: strin
   }
   const { payload } = await finish(action, result, deadline);
   const next = result.fresh ? nextCall(payload) : "Call GET /api/state for the updated view.";
-  return refused(ctx, action, payload, reason, `Do not send the refused action again this round. ${next}`, step);
+  const advice = action === "wait" ? next : `Do not send the refused action again this round. ${next}`;
+  return refused(ctx, action, payload, reason, advice, step);
 }
 
 export async function act(ctx: Context, action: string, body: Params, deadline: number): Promise<Outcome> {
@@ -126,8 +134,8 @@ export async function act(ctx: Context, action: string, body: Params, deadline: 
   }
   const blocked = guard(ctx, body);
   if (blocked) return refused(ctx, action, viewOf(ctx), blocked, "");
-  if (action === "wait") return { payload: await waitForTurn(ctx, deadline) };
-  if (action === "follow_counsel") return followCounsel(ctx, deadline);
+  if (action === "wait") return recover(ctx, action, body, "It is your turn, so there is nothing to wait for.", deadline);
+  if (action === "follow_counsel") return followCounsel(ctx, body, deadline);
   // Below the measured transaction p95, keep even the optional instruction out of the turn ending.
   const spend = action === "end_turn" && deadline - Date.now() >= 4_850;
   const result = await execute(ctx, action, body, deadline, spend);

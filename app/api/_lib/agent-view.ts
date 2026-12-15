@@ -1,5 +1,5 @@
 import type { Keypair } from "@solana/web3.js";
-import * as wasm from "../../wasm/node/oathlands.js";
+import wasm from "../../wasm/node/oathlands.js";
 import { crank } from "./crank.ts";
 import { HttpError, reportError } from "./http.ts";
 import { rememberMatch } from "./matches.ts";
@@ -8,7 +8,8 @@ import { delay, secondsNow } from "./rpc.ts";
 
 export type AgentView = {
   error: string | null;
-  you?: { status?: string; turnEnded?: boolean; stock?: { lore?: number } };
+  next: string;
+  you?: { realm?: string | null; status?: string; turnEnded?: boolean; stock?: { lore?: number } };
   realms?: { seat: number; realm: string | null }[];
   matchId: string;
   [key: string]: unknown;
@@ -20,6 +21,24 @@ export type Context = {
   seat: number;
 };
 export type Outcome = { status?: number; payload: AgentView };
+
+export const STATE = "Call GET /api/state.";
+export const WAIT = "Call wait.";
+
+export function turnOpen(view: AgentView): boolean {
+  return view.phase === "playing" && view.you?.status === "alive" && view.you.turnEnded === false;
+}
+
+/** Refusals end with just the call. The view also explains when the agent can give its own order. */
+export function nextCall(view: AgentView, format: "short" | "full" = "short"): string {
+  if (view.phase === "finished" || view.you?.status !== "alive")
+    return format === "short" ? STATE : "The match is over for you. Call GET /api/state to see the result.";
+  if (view.phase === "lobby" && !view.you.realm) return "Call pick_realm.";
+  if (turnOpen(view))
+    return format === "short" ? "Call follow_counsel." : "It is your turn: call follow_counsel, or give your own order.";
+  return WAIT;
+}
+
 /** A track the realm cannot buy stays listed, with a bare lore cost. Name the gap so it is not read as available. */
 function noteAffordability(view: AgentView): AgentView {
   const council = view.council as
@@ -44,11 +63,9 @@ export function agentView(
   snapshot: Snapshot,
   seat: number,
 ): AgentView {
-  return noteAffordability(
-    JSON.parse(
-      wasm.agentView(snapshot.state, seat, secondsNow(), match.text),
-    ) as AgentView,
-  );
+  const view = JSON.parse(wasm.agentView(snapshot.state, seat, secondsNow(), match.text)) as AgentView;
+  view.next = nextCall(view, "full");
+  return noteAffordability(view);
 }
 
 export async function agentContext(

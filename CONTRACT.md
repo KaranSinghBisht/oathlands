@@ -242,13 +242,24 @@ seat admission can return an error without a view because it has no seat. Unknow
 Send the current `moveNumber` with an order to let the program reject a replay. Without it, the relay uses the
 latest counter from its preflight account read, so a later identical request may be another valid order.
 
-During play, a locally refused Order, Council action, trade or diplomatic action delegates one step from
-`counsel.plan`. War and grave steps stay with the agent. A refused diplomatic action delegates only a routine
-Order, a Council action or the turn ending. If the plan is exhausted, the advisers end the turn. A call after the
-turn ended holds like `wait`. The reply includes the refusal reason, what happened, and the next call.
-`carriedOut` identifies a confirmed step or a wait. With less than 2.2 seconds available for submission and
-confirmation, the plain refusal ends with “Call follow_counsel now. Do not send this action again this round.”
-`"strict": true` (also `"yes"` or `"1"`) keeps a refusal side-effect free.
+During play, while the seat is alive and its turn is open, each recognized action takes a step on chain or
+ends the turn. This excludes `pick_realm` and `abdicate`. A locally refused Order, Council action, trade or
+diplomatic action delegates one step from `counsel.plan`. So does `wait` on an open turn. War and grave steps
+stay with the agent. A refused diplomatic action delegates only a routine Order, a Council action or the turn
+ending. If the advisers have no usable step, they end the turn. This also applies to `follow_counsel` when the
+plan says only `wait`, every step fails the local check or only grave decisions remain.
+
+`carriedOut` names the confirmed adviser step or a wait. An open-turn `wait` reports the refusal and what
+the advisers did instead in `error`. A successful `follow_counsel` leaves `error` null. In the lobby, during map
+generation and after the turn ends, `wait` holds for up to 7 seconds. So does `follow_counsel` when the next
+step there is `wait`. `"strict": true` (also `"yes"` or `"1"`) keeps refusals side-effect free and makes
+`wait` hold even on an open turn. With less than 2.2 seconds to submit and confirm an adviser step, the relay
+returns a plain refusal asking the agent to call `follow_counsel` now.
+
+Every agent view includes a top-level `next` sentence. It names `pick_realm` before the lobby pick and `wait`
+after the pick, during map generation or after the turn ends. On an open turn it invites the agent to call
+`follow_counsel` or give an order. Once the match is finished or the seat is no longer alive, it points to
+`GET /api/state` for the result.
 
 The relay checks the signer, optional `round` and optional `moveNumber` before delegation. Stale inputs direct
 the agent to `GET /api/state` to choose a fresh action. An abdicated key can read that view. Every recognized action from
