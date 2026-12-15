@@ -23,7 +23,7 @@ pub fn choose(state: &MatchState, ctx: &Ctx) -> Option<Order> {
         .map(|(_, track)| Order::Research { track })
 }
 
-fn age_ready(state: &MatchState, ctx: &Ctx) -> bool {
+pub(crate) fn age_ready(state: &MatchState, ctx: &Ctx) -> bool {
     let Some((needed, cost)) = next_age(state, ctx.seat) else {
         return false;
     };

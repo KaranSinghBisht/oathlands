@@ -28,7 +28,7 @@ fn found(state: &MatchState, ctx: &Ctx, out: &mut Vec<Cand>) {
     for &army in &ctx.armies {
         let tile = state.armies[usize::from(army)].tile;
         if let Some(value) = sites::site_value(state, ctx, tile) {
-            if value >= 12 {
+            if value >= sites::found_floor(ctx) {
                 out.push(Cand::new(130 + value, Order::FoundCity { army }));
             }
         }
@@ -40,7 +40,7 @@ fn upgrade_score(ctx: &Ctx) -> i32 {
 }
 
 /// Resources held back for a city the settler is about to found.
-fn reserved(state: &MatchState, ctx: &Ctx, goals: &Goals) -> [u32; 5] {
+pub(crate) fn reserved(state: &MatchState, ctx: &Ctx, goals: &Goals) -> [u32; 5] {
     let Some(army) = goals.settler else {
         return [0; 5];
     };
@@ -57,7 +57,7 @@ fn reserved(state: &MatchState, ctx: &Ctx, goals: &Goals) -> [u32; 5] {
 }
 
 /// Grain and gold held back for the next age once the realm has, or nearly has, the techs for it.
-fn age_reserve(state: &MatchState, ctx: &Ctx) -> [u32; 5] {
+pub(crate) fn age_reserve(state: &MatchState, ctx: &Ctx) -> [u32; 5] {
     let Some((needed, cost)) = engine::research::next_age(state, ctx.seat) else {
         return [0; 5];
     };
@@ -68,7 +68,7 @@ fn age_reserve(state: &MatchState, ctx: &Ctx) -> [u32; 5] {
     [u32::from(cost[GRAIN]) + ctx.upkeep[GRAIN], 0, 0, u32::from(cost[GOLD]), 0]
 }
 
-fn eats_reserve(ctx: &Ctx, reserve: &[u32; 5], cost: Cost) -> bool {
+pub(crate) fn eats_reserve(ctx: &Ctx, reserve: &[u32; 5], cost: Cost) -> bool {
     (0..5).any(|r| reserve[r] > 0 && cost[r] > 0 && ctx.stock[r] < reserve[r] + u32::from(cost[r]))
 }
 
@@ -225,7 +225,7 @@ fn recruit(state: &MatchState, ctx: &Ctx, goals: &Goals, city: u8, now: i64, out
     }
 }
 
-fn unit_cost(ctx: &Ctx, unit: usize) -> Cost {
+pub(crate) fn unit_cost(ctx: &Ctx, unit: usize) -> Cost {
     let realm = &REALMS[usize::from(ctx.realm.min(7))];
     if realm.unique_unit == unit {
         realm.unique_cost
@@ -235,7 +235,7 @@ fn unit_cost(ctx: &Ctx, unit: usize) -> Cost {
 }
 
 /// Whether the realm can still feed its armies after recruiting: no deficit, unless a city is threatened.
-fn feedable(ctx: &Ctx, state: &MatchState, unit: usize, count: u8, threatened: bool) -> bool {
+pub(crate) fn feedable(ctx: &Ctx, state: &MatchState, unit: usize, count: u8, threatened: bool) -> bool {
     let gold_eater = ctx.realm == REALM_0 && unit == FOOT;
     let resource = if gold_eater { GOLD } else { GRAIN };
     let units: u32 = ctx

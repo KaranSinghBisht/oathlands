@@ -66,7 +66,7 @@ impl Goals {
         };
         goals.defend = defend(state, ctx, &goals.wanted);
         goals.peril = ctx.cities.iter().any(|&c| outmatched(state, ctx, c));
-        let mark = betrayal_mark(state, ctx);
+        let mark = betrayal_mark(state, ctx).or_else(|| crate::boxed::way_out(state, ctx).map(|(_, tile)| tile));
         let toward = mark.map(|t| fields::build(state, ctx.seat, &[t]));
         goals.staging = mark.is_some();
         goals.muster = muster(state, ctx, toward.as_ref().unwrap_or(&goals.enemy), goals.staging);

@@ -21,6 +21,10 @@ pub struct Ctx {
     pub seat: u8,
     pub realm: u8,
     pub temper: u8,
+    /// The seat is planned by an agent's advisers (`profile::ADVISER`), not a house bot.
+    pub adviser: bool,
+    /// Advisers only: the realm cannot grow in peace (`boxed::detect`).
+    pub boxed: bool,
     pub round: u8,
     pub last_round: u8,
     pub cols: u8,
@@ -44,10 +48,14 @@ impl Ctx {
         let i = usize::from(seat);
         let sight = engine::sight(state, seat);
         let (foes, strangers) = visible_armies(state, seat, &sight);
-        Self {
+        let temperament = state.seats[i].temperament;
+        let adviser = temperament == crate::profile::ADVISER;
+        let mut ctx = Self {
             seat,
             realm: state.seats[i].realm,
-            temper: state.seats[i].temperament.min(2),
+            temper: if adviser { crate::profile::adviser_temper(state.seats[i].realm) } else { temperament.min(2) },
+            adviser,
+            boxed: false,
             round: state.header.round,
             last_round: state.header.rounds_total,
             cols: state.header.cols,
@@ -62,7 +70,9 @@ impl Ctx {
             stock: state.realms[i].stock,
             foes,
             strangers,
-        }
+        };
+        ctx.boxed = adviser && crate::boxed::detect(state, &ctx);
+        ctx
     }
 
     /// Change in stock per round after upkeep.
@@ -224,4 +234,16 @@ fn visible_armies(state: &MatchState, seat: u8, sight: &TileSet) -> (Vec<Foe>, V
         }
     }
     (foes, strangers)
+}
+
+/// Whether an army on `tile` would be in supply at the round's start: own or allied land within `SUPPLY_RANGE`, or
+/// Logistics (`engine::round::supplied`).
+pub fn supplied_at(state: &MatchState, seat: u8, tile: u16) -> bool {
+    let cols = state.header.cols;
+    state.realms[usize::from(seat)].techs[engine::data::WAR] >= 2
+        || (0..state.tile_count() as u16).any(|t| {
+            let owner = state.tiles[usize::from(t)].owner;
+            let ours = owner == seat || crate::ctx::stance_of(state, seat, owner) == engine::data::ALLIANCE;
+            ours && engine::map::hex::distance(cols, tile, t) <= engine::data::SUPPLY_RANGE
+        })
 }

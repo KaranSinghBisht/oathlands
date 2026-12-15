@@ -199,7 +199,9 @@ fn outgoing(state: &MatchState, ctx: &Ctx, other: u8) -> bool {
 }
 
 fn proposals(state: &MatchState, ctx: &Ctx, target: Option<u8>, orders: &mut Vec<Order>) {
-    if let Some(order) = alliance_offer(state, ctx, target, orders) {
+    let offer = alliance_offer(state, ctx, target, orders);
+    let spurned = |o: &Order| matches!(*o, Order::ProposeTreaty { realm_seat, .. } if ctx.adviser && refused_lately(state, ctx, realm_seat, ALLIANCE));
+    if let Some(order) = offer.filter(|o| !spurned(o)) {
         orders.push(order);
     }
     for other in others(state, ctx.seat) {
@@ -210,6 +212,9 @@ fn proposals(state: &MatchState, ctx: &Ctx, target: Option<u8>, orders: &mut Vec
         let Some(order) = truce_offer(state, ctx, other, stance) else {
             continue;
         };
+        if ctx.adviser && refused_lately(state, ctx, other, TRUCE) {
+            continue;
+        }
         if stance == AT_WAR && rivals::losing_to(state, ctx, other) && ctx.round % 3 == 0 {
             if let Some(gift) = tribute(ctx, other) {
                 orders.push(gift);
@@ -217,6 +222,21 @@ fn proposals(state: &MatchState, ctx: &Ctx, target: Option<u8>, orders: &mut Vec
         }
         orders.push(order);
     }
+}
+
+/// Rounds an adviser waits before offering again a treaty a realm refused (the refusal stays in the chronicle).
+const REFUSAL_ROUNDS: u8 = 3;
+
+/// Whether `other` refused the seat's offer of `kind` within the last `REFUSAL_ROUNDS` rounds.
+fn refused_lately(state: &MatchState, ctx: &Ctx, other: u8, kind: u8) -> bool {
+    state.chronicle.iter().any(|e| {
+        e.seq != 0
+            && e.kind == engine::event::TREATY_REFUSED
+            && e.seat == other
+            && e.other == ctx.seat
+            && e.a == u16::from(kind)
+            && e.round + REFUSAL_ROUNDS > ctx.round
+    })
 }
 
 fn mentioned(orders: &[Order], other: u8) -> bool {

@@ -71,7 +71,7 @@ fn short(text: String) -> String {
 fn reason(step: &Step, order: Order) -> String {
     match order {
         Order::Move { army, to, half } => move_reason(step, army, to, half),
-        Order::Recruit { city, .. } => recruit_reason(step, city),
+        Order::Recruit { city, unit, count } => recruit_reason(step, city, unit, count),
         Order::Build { what, tile } => build_reason(step, what, tile),
         Order::FoundCity { .. } => "found a city here: new land, more yield and Renown".into(),
         Order::UpgradeCity { city } => upgrade_reason(step, city),
@@ -119,6 +119,11 @@ fn travel_reason(step: &Step, army: u8, to: u16) -> String {
     let ctx = Ctx::new(step.sim, step.seat);
     let goals = Goals::new(step.sim, &ctx);
     let a = step.sim.armies[usize::from(army)];
+    let serves_goal = crate::military::army_goal(step.sim, &ctx, &goals, army, &a)
+        .is_some_and(|(field, _)| field.progress(step.sim, a.tile, to) > 0);
+    if !serves_goal && !engine::round::supplied(step.sim, army) && crate::ctx::supplied_at(step.sim, step.seat, to) {
+        return "back into supply: an army left out here loses a unit each round".into();
+    }
     match crate::military::goal_name(step.sim, &ctx, &goals, army, &a) {
         Some("settle") => match goals.site.map(|(s, _)| s).filter(|&s| step.tile_known(s)) {
             Some(site) if site == to => format!("reach {}, a good site for your next city", step.tile(site)),
@@ -139,9 +144,30 @@ fn travel_reason(step: &Step, army: u8, to: u16) -> String {
             None => "gather your field army".into(),
         },
         Some("join") => "join your main army before it strikes".into(),
+        None => home_reason(step, &ctx, &goals, army),
+        Some("explore") if goals.frontier.progress(step.sim, a.tile, to) <= 0 => home_reason(step, &ctx, &goals, army),
         _ if !step.tile_known(to) => "explore: new land, ruins and city sites lie in the fog".into(),
         _ => "scout toward unexplored land".into(),
     }
+}
+
+/// An army with no goal of its own heads for `spare::destination`; the reason names that city and why the army is idle:
+/// at war it is too small to strike and has no camp to gather at; at peace nothing is left to settle or explore.
+fn home_reason(step: &Step, ctx: &Ctx, goals: &Goals, army: u8) -> String {
+    let a = step.sim.armies[usize::from(army)];
+    let Some((city, _)) = crate::spare::destination(step.sim, ctx, goals, a.tile) else {
+        return "bring the army home: nothing is left to settle or explore nearby".into();
+    };
+    let name = city_name(step.sim, city);
+    let tile = step.sim.cities[usize::from(city)].tile;
+    let short = goals.wanted_at(step.sim, tile).saturating_sub(garrison_units(step.sim, step.seat, tile));
+    if short > 0 {
+        return format!("return to {name}, which needs {short} more defenders");
+    }
+    if crate::military::in_war_reach(step.sim, ctx, goals, army, &a) {
+        return format!("return to {name}: the army is too small to strike yet");
+    }
+    format!("return to {name}: nothing is left to settle or explore nearby")
 }
 
 fn war_march(step: &Step) -> String {
@@ -173,17 +199,36 @@ fn nearest_city(step: &Step, ctx: &Ctx, to: u16) -> Option<u8> {
         .min_by_key(|&c| (ctx.dist(step.sim.cities[usize::from(c)].tile, to), c))
 }
 
-fn recruit_reason(step: &Step, city: u8) -> String {
+/// Names the garrison the city has and the one the planner wants, so the sentence matches the view and the batch
+/// (the planner raises at least two or three at a time, which can top a garrison past what it wants).
+fn recruit_reason(step: &Step, city: u8, unit: u8, count: u8) -> String {
     let ctx = Ctx::new(step.sim, step.seat);
     let goals = Goals::new(step.sim, &ctx);
     let tile = step.sim.cities[usize::from(city)].tile;
-    let name = city_name(step.sim, city);
-    let short = goals.wanted_at(step.sim, tile).saturating_sub(garrison_units(step.sim, step.seat, tile));
-    match (short, ctx.threat_to(tile) > 0) {
-        (0, _) if ctx.at_war_with_anyone(step.sim) => "raise a field army for the war".into(),
-        (0, _) => "raise a field army to guard your land and strike later".into(),
-        (n, true) => format!("{name} needs {n} more defenders; enemies are near"),
-        (n, false) => format!("{name} needs {n} more defenders to hold"),
+    let realm = step.sim.seats[usize::from(step.seat)].realm;
+    let units = if count == 1 { strings::unit_name_one(realm, usize::from(unit)) } else { strings::unit_name(realm, usize::from(unit)) };
+    let raise = format!("raise {count} {units}");
+    let here = garrison_units(step.sim, step.seat, tile);
+    let wanted = goals.wanted_at(step.sim, tile);
+    if here >= wanted {
+        return field_reason(&raise, ctx.at_war_with_anyone(step.sim));
+    }
+    garrison_reason(city_name(step.sim, city), here, wanted, &raise, ctx.threat_to(tile) > 0)
+}
+
+fn field_reason(raise: &str, war: bool) -> String {
+    let why = if war { "for the war" } else { "to guard your land and strike later" };
+    format!("{raise} as a field army {why}")
+}
+
+/// "X holds 3 of the 5 defenders it wants; raise 3 Spears", with "; enemies are near" only when it fits whole.
+fn garrison_reason(name: &str, here: u16, wanted: u16, raise: &str, threat: bool) -> String {
+    let base = format!("{name} holds {here} of the {wanted} defenders it wants; {raise}");
+    let near = format!("{base}; enemies are near");
+    if threat && near.len() <= MAX_REASON {
+        near
+    } else {
+        base
     }
 }
 
@@ -221,4 +266,81 @@ fn research_reason(step: &Step, track: u8) -> String {
 fn age_reason(step: &Step) -> String {
     let age = usize::from(step.sim.realms[usize::from(step.seat)].age);
     format!("enter the {}: {}", strings::get(&strings::AGE_NAMES, age), strings::get(&strings::AGE_GIVES, age))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::profile::ADVISER;
+    use crate::testkit::generated;
+
+    fn unit_names() -> Vec<&'static str> {
+        let unique = strings::UNIQUE_UNITS.iter().chain(&strings::UNIQUE_UNITS_ONE).map(|&(_, name)| name);
+        strings::UNIT_NAMES.iter().chain(&strings::UNIT_NAMES_ONE).copied().chain(unique).collect()
+    }
+
+    #[test]
+    fn recruit_reasons_fit_whole_with_the_longest_names_and_two_digit_counts() {
+        let cities = strings::CITY_NAMES.iter().flatten().copied().chain(["a city"]);
+        for name in cities {
+            for unit in unit_names() {
+                for count in [1u8, 9, 16, 99] {
+                    let raise = format!("raise {count} {unit}");
+                    for text in [garrison_reason(name, 99, 99, &raise, true), field_reason(&raise, false), field_reason(&raise, true)] {
+                        assert!(text.len() <= MAX_REASON, "{} bytes: {text}", text.len());
+                        assert!(!text.contains("enemies") || text.ends_with("; enemies are near"), "{text}");
+                        assert!(text.contains(&raise), "{text}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// Seat 0 founds a second city, its capital is fully garrisoned, the new city is empty, and an army with nothing
+    /// to do stands beside the capital: it heads for the new city, and its reason must say so.
+    fn two_cities(seed: u32) -> Option<(Box<MatchState>, u8, u8, u8)> {
+        let mut state = generated(seed);
+        state.seats[0].temperament = ADVISER;
+        state.header.round = 6;
+        state.realms[0].stock = [60, 60, 20, 20, 0];
+        let ctx = Ctx::new(&state, 0);
+        let capital = *ctx.cities.first()?;
+        let home = state.cities[usize::from(capital)].tile;
+        let army = *ctx.armies.first()?;
+        let site = (0..state.tile_count() as u16)
+            .find(|&t| (3..=5).contains(&ctx.dist(home, t)) && crate::sites::site_value(&state, &ctx, t).is_some())?;
+        state.armies[usize::from(army)].tile = site;
+        let now = state.header.round_started_at;
+        engine::apply(&mut state, 0, Order::FoundCity { army }, now).ok()?;
+        let new = state.tiles[usize::from(site)].city;
+        let beside = crate::fields::neighbours(&state, home).find(|&t| {
+            let tile = &state.tiles[usize::from(t)];
+            tile.terrain <= WASTES && tile.city == NONE && ctx.dist(t, site) >= 2
+        })?;
+        state.armies[usize::from(army)].tile = beside;
+        let free = state.armies.iter().position(|a| a.units == [0; 3])?;
+        state.armies[free].owner = 0;
+        state.armies[free].tile = home;
+        state.armies[free].units = [10, 0, 0];
+        Some((state, army, capital, new))
+    }
+
+    #[test]
+    fn the_return_reason_names_the_city_the_army_is_sent_to() {
+        for seed in 0..50 {
+            let Some((state, army, capital, new)) = two_cities(seed) else {
+                continue;
+            };
+            let ctx = Ctx::new(&state, 0);
+            let goals = Goals::new(&state, &ctx);
+            let tile = state.armies[usize::from(army)].tile;
+            let sent = crate::spare::destination(&state, &ctx, &goals, tile).map(|(city, _)| city);
+            assert_eq!(sent, Some(new), "seed {seed}: the empty new city is short of defenders, the capital is not");
+            let because = home_reason(&Step { known: &state, sim: &state, seat: 0 }, &ctx, &goals, army);
+            assert!(because.contains(city_name(&state, new)), "seed {seed}: {because}");
+            assert!(!because.contains(city_name(&state, capital)), "seed {seed}: {because}");
+            return;
+        }
+        panic!("no map in 50 seeds gave seat 0 a second city to test");
+    }
 }

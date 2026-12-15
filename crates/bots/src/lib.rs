@@ -10,12 +10,15 @@ use alloc::vec::Vec;
 
 use engine::*;
 
+mod boxed;
 mod council;
 mod ctx;
 mod diplomacy;
 mod economy;
 mod fields;
 mod goals;
+mod guard;
+mod hold;
 pub mod knowledge;
 mod military;
 pub mod names;
@@ -35,7 +38,11 @@ mod reasons;
 #[cfg(feature = "std")]
 mod reasons_diplomacy;
 #[cfg(feature = "std")]
-pub use advice::{advise, Advice};
+mod spare;
+#[cfg(test)]
+mod testkit;
+#[cfg(feature = "std")]
+pub use advice::{advise, is_decision, Advice};
 #[cfg(feature = "std")]
 pub use counsel::counsel;
 #[cfg(feature = "std")]
@@ -79,13 +86,15 @@ pub fn plan_turn(state: &MatchState, seat: u8, now: i64, out: &mut [Order; MAX_O
     planner.finish(out)
 }
 
-/// Plans the seat's turn while refusing the `banned` orders, ending with `Order::EndTurn`.
+/// The advisers' turn for the seat while refusing the `banned` orders, ending with `Order::EndTurn`: the house
+/// plan, then what the advisers do with any Orders it leaves (`spare`).
 #[cfg(feature = "std")]
 pub(crate) fn plan_without(state: &MatchState, seat: u8, now: i64, banned: &[Order]) -> Vec<Order> {
     let mut planner = Planner::new(state, seat, now);
     planner.banned.extend_from_slice(banned);
     if planner.active() {
         planner.play();
+        spare::spend(&mut planner);
     }
     let mut orders = planner.orders;
     orders.truncate(MAX_ORDERS - 1);
@@ -191,6 +200,8 @@ pub fn ranked_candidates(state: &MatchState, seat: u8, now: i64) -> Vec<Cand> {
     let mut list = Vec::new();
     economy::candidates(state, &ctx, &goals, now, &mut list);
     military::candidates(state, &ctx, &goals, now, &mut list);
+    hold::filter(state, &ctx, &goals, &mut list);
+    guard::filter(state, &ctx, &goals, &mut list);
     let salt = tie_salt(state, seat);
     for (i, cand) in list.iter_mut().enumerate() {
         cand.score = cand.score * 8 + ((salt ^ (i as u32).wrapping_mul(0x9E37_79B9)) >> 29) as i32;

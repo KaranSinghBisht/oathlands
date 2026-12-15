@@ -4,6 +4,14 @@ use std::process::ExitCode;
 use rayon::prelude::*;
 use serde::Serialize;
 
+mod advised;
+mod advised_checks;
+mod advised_gates;
+mod advised_left;
+mod advised_log;
+mod advised_report;
+mod advised_trace;
+mod replayed;
 mod cli;
 mod gates;
 mod report;
@@ -58,6 +66,36 @@ fn main() -> ExitCode {
     if options.balance {
         return balance(&options);
     }
+    if let (Some(path), true) = (&options.replay, options.adviser) {
+        return match replayed::opening(path) {
+            Ok(state) => {
+                let log = advised::play_from(state, &options, advised::Lead::Advisers, true);
+                println!("{}", serde_json::to_string(&log).unwrap_or_default());
+                ExitCode::SUCCESS
+            }
+            Err(message) => {
+                eprintln!("{message}");
+                ExitCode::from(1)
+            }
+        };
+    }
+    if let Some(path) = &options.replay {
+        return match replayed::run(path, 0) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(message) => {
+                eprintln!("{message}");
+                ExitCode::from(1)
+            }
+        };
+    }
+    if let Some(index) = options.adviser_trace {
+        let log = advised::play(&options, index, advised::Lead::Advisers, true);
+        println!("{}", serde_json::to_string(&log).unwrap_or_default());
+        return ExitCode::SUCCESS;
+    }
+    if options.adviser {
+        return adviser(&options);
+    }
     let started = std::time::Instant::now();
     let results = run_all(&options);
     let elapsed = started.elapsed().as_secs_f64();
@@ -81,6 +119,31 @@ fn main() -> ExitCode {
         }
     }
     match evaluated {
+        Some(list) if list.iter().any(|g| !g.pass) => ExitCode::from(1),
+        _ => ExitCode::SUCCESS,
+    }
+}
+
+/// `--adviser`: seat 0 led by its advisers against the same seeds with a house bot in seat 0.
+fn adviser(options: &cli::Options) -> ExitCode {
+    let started = std::time::Instant::now();
+    let rows = advised::run_all(options);
+    print!("{}", advised_report::markdown(&rows, options.seats));
+    println!("\n{} matches, each played three ways, in {:.1}s", rows.len(), started.elapsed().as_secs_f64());
+    let gates = options.gates.then(|| advised_gates::evaluate(&rows));
+    if let Some(list) = &gates {
+        print!("{}", advised_gates::markdown(list));
+    }
+    if let Some(path) = &options.json {
+        let written = serde_json::to_string(&rows)
+            .map_err(|e| e.to_string())
+            .and_then(|text| std::fs::write(path, text).map_err(|e| e.to_string()));
+        if let Err(message) = written {
+            eprintln!("could not write {path}: {message}");
+            return ExitCode::from(1);
+        }
+    }
+    match gates {
         Some(list) if list.iter().any(|g| !g.pass) => ExitCode::from(1),
         _ => ExitCode::SUCCESS,
     }

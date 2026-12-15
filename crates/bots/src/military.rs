@@ -172,14 +172,18 @@ pub(crate) fn goal_name(state: &MatchState, ctx: &Ctx, goals: &Goals, army: u8, 
     if goals.staging && goals.spare(state, ctx, army) > 0 && goals.gather.from(state, a.tile) != FAR {
         return (goals.gather.from(state, a.tile) > 0).then_some("gather");
     }
-    let war = ctx.at_war_with_anyone(state) && goals.enemy.from(state, a.tile) <= 16;
-    if war && goals.spare(state, ctx, army) > 0 {
+    if in_war_reach(state, ctx, goals, army, a) {
         return war_goal(state, ctx, goals, army, a);
     }
     if goals.ruins.from(state, a.tile) <= 6 {
         return Some("ruin");
     }
     (goals.frontier.from(state, a.tile) != FAR).then_some("explore")
+}
+
+/// At war, with units to spare and an enemy target within reach: the army's goal is the war's (`war_goal`).
+pub(crate) fn in_war_reach(state: &MatchState, ctx: &Ctx, goals: &Goals, army: u8, a: &Army) -> bool {
+    ctx.at_war_with_anyone(state) && goals.enemy.from(state, a.tile) <= 16 && goals.spare(state, ctx, army) > 0
 }
 
 /// A field army at war: the main army marches once it has the power the target needs, and otherwise waits at

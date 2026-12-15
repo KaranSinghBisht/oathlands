@@ -72,6 +72,9 @@ fn war(step: &Step, other: u8) -> String {
     match stance_of(step.sim, step.seat, other) {
         TRUCE | ALLIANCE => format!("breaks your oath to {name}: Oathbreaker, lost Renown; your call"),
         _ if ally_at_war => format!("your ally fights {name}; join its war if you choose"),
+        _ if crate::ctx::Ctx::new(step.sim, step.seat).boxed => {
+            format!("your land is shut in and {name} is in the way; war is how you grow, your call")
+        }
         _ => format!("your advisers see a chance against {name}; war is your call"),
     }
 }

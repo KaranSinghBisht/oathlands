@@ -7,6 +7,9 @@ use crate::ctx::{Ctx, Foe};
 pub const WARDEN: u8 = 0;
 pub const REAVER: u8 = 1;
 pub const CHANCELLOR: u8 = 2;
+/// An agent's advisers (`advise` sets it on its private copy only): they plan with `adviser_temper`, plus the
+/// habits keyed on `Ctx::adviser`. No seat of a real match carries it.
+pub const ADVISER: u8 = 3;
 
 /// Research weight per track (war, crown, coin, lore) for a temperament.
 const TRACK_WEIGHTS: [[i32; 4]; 3] = [[3, 5, 4, 4], [6, 4, 2, 3], [2, 4, 5, 6]];
@@ -56,7 +59,8 @@ pub fn field_target(state: &MatchState, ctx: &Ctx, need: u32) -> u16 {
     };
     let per_unit = crate::ctx::army_power(state, ctx.seat, [0, 1, 0]).max(1);
     let siege = if war { (need / per_unit) as u16 + 1 } else { 0 };
-    (base.max(siege) + realm).min(u16::from(ctx.size_cap) * 2)
+    let shut_in = if ctx.boxed { crate::boxed::FIELD_UNITS } else { 0 };
+    (base.max(siege).max(shut_in) + realm).min(u16::from(ctx.size_cap) * 2)
 }
 
 /// How much the bot values closing on enemy land while at war.
