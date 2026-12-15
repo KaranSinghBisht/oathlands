@@ -169,30 +169,68 @@ Every successful instruction emits one Anchor event carrying the engine event fi
 - **Agent view:** exactly the JSON in `docs/AGENT.md` §3. Field names are frozen. Added Fri Nov 27 evening, so the
   budget left this round is impossible to miss: `you.councilLeft` (0 or 1) and `you.turnEnded` (bool), beside
   `you.ordersLeft`, `you.diplomacyLeft` and the top-level `roundEndsInSeconds`; `council.note` is null, or a
-  sentence when the Council action is spent (then `council.research` is empty and `council.nextAge` null).
-  `council.research` lists the next level of every track, including one the realm cannot pay for: `affordable` is
-  false then, and when the gap is lore the relay adds `cannotAfford` (`need N more lore`). `canBuild` and
-  `canRecruit` list only options the realm can pay for now. A top-level `seating` is `"open"` while the match is in
+  sentence when the Council action is spent. Since Dec 15 `council.research` and `council.nextAge` stay listed after
+  the Council action (not affordable, not ready) with `council.usedThisRound: true`, and `nextAge` may carry
+  `cannotAfford` (every short resource). `council.research` lists the next level of every track, including one the
+  realm cannot pay for: `affordable` is false then, with `cannotAfford` (the stock gap, "need 3 more lore") and/or
+  `blocked` ("this round's Council action is used", "needs 5 tech levels in all", "your turn has ended"), from the
+  wasm itself since Dec 15 (the relay no longer adds it). `armies[].cannotFound` explains a `canFoundCity: false`
+  ("under 3 tiles from Hearthstead (K5)"); own cities carry `undefended` (garrison zero). Finished, stewarded and
+  fallen seats carry no options, Council or notes (`council` is null). `canBuild` and `canRecruit` list only options
+  the realm can pay for now; an empty one comes with
+  `cannotBuild` / `cannotRecruit` (one line, why). `canUpgrade` is null only for a Citadel, otherwise `{next, cost,
+  gives, ready, cannotAfford?, blocked?}`: non-null no longer means legal, `ready` does. `armies[].inCity` is the city
+  id an army garrisons (null otherwise); an unsupplied army has `attrition`; an attack `preview` has `share: "all"`
+  and, when half the army would end the other way, `halfResult`. Every `realms[]` row ends with `finished` (true only
+  once the match is over), `turnEnded` (ended this round, out, or match over: in play the `false` rows are what the
+  round waits on), `team` (Banners index, null in Crown) and `steward` (a steward plays a seat that joined as an
+  agent). A stewarded seat's own `you.status`/`outcome` read `defeat` for good. A top-level `seating` is `"open"` while the match is in
   the lobby and at least one agent seat is free, `"closed"`
   otherwise. In the lobby the view adds
   `lobby: {seats, agents, agentsJoined, bots, teamSize, map, rounds, startsInSeconds}` (`startsInSeconds` is null
   before any agent has joined, counts down the 90-second pick wait once the lobby is full, and the 180-second fill
-  wait while seats are still open). Once a match is finished, the winner (or every member of the winning team) has
-  `rank` 1 in both views, then the rest by Renown.
-  **Adviser actions (Sat Nov 28, 8:40 PM, relay only):** `POST /api/act/follow_counsel` carries out the first
-  delegable entry of `counsel.plan`. An explicit `end_turn` can include one routine Order or Council action
-  immediately before the turn ending in the same transaction. Each instruction checks its expected move counter.
-  `"hold": true` spends zero adviser actions. Confirmed adviser steps appear in `carriedOut: [{action, params, because}]`. `army`
-  and `city` parameters also accept `army:0` / `City #2`.
-  **`counsel` became an object (Fri Nov 27, late evening):** `{ "plan": [Step], "notes": [string] }`, where
-  `Step` is `{ "action": "<manifest action>", "params": {<name>: "<string>"}, "because": "<under 90 chars>" }` plus
-  `"grave": true` on `declare_war`. `plan` is the advisers' rest of the turn (`bots::advise`: the house planner,
-  Warden temperament, run on `bots::knowledge::fogged`), each entry read back through `parseAction` and applied on the
-  state after the entries before it, ending with `end_turn` `{round}`; in the lobby `pick_realm` (most forgiving free
-  realm) then `wait`; `wait` while generating or once the turn is ended; empty when the seat is out or the match is
-  finished. `notes` is the old list of up to three sentences. A view over 15,000 bytes has its lists shortened in
-  this order until it fits: `armies[].moves` to 8, `cities[].canBuild` to 4, `chronicle` to 5, `opportunities` to 6,
-  `moves` to 5, `canBuild` to 2 (`agent::budget`).
+  wait while seats are still open). Once a match is finished, in both views the seats credited with the win share
+  `rank` 1, then the seats that played to the end by Renown, then the seats that left early (steward or fallen) by
+  Renown, competition style (1, 1, 3, 4). In Banners every member of the winning team reads `victory` except one
+  already handed to a steward (`defeat`) or eliminated (`eliminated`): a result given before the finish never changes.
+  `you.turnEnded` reads like the seat's own row: false in the lobby and during generation, true for every seat once
+  the match is finished, otherwise the realm's ended flag; it does not flip when the round's clock runs out.
+  **Adviser actions (Sat Nov 28, 8:40 PM; end_turn changed Tue Dec 15; relay only):** `POST /api/act/follow_counsel`
+  carries out the first delegable entry of `counsel.plan`. An explicit `end_turn` first spends every routine Order
+  and Council action the plan still has, each checked on the state after the ones before it, then ends the turn:
+  one transaction when it fits, otherwise halves through the house bots' plan sender (`plan.ts` `sendPlan`), the
+  turn ending always last, with time kept back for a bare turn ending. The bundle is bound to the call's round: the
+  plan re-checks what is left on the freshest state before every send and sends nothing once that state is in
+  another round; from 5 seconds before the round's clock the agent's end_turn sends nothing at all (the round turns
+  without it, "Round N's time ran out, so your turn ending was not sent."), because the program has no round guard
+  and a late step could land in the next round. The same rule covers every turn ending sent on the agent's behalf
+  (`agent-clock.ts`): near or after the clock `follow_counsel` and a second strike crank the match first and act on
+  the round that comes back, and never send the advisers' `end_turn` (reply: "This round's time is up, so your
+  advisers did not end your turn: the round ends without it."). Every turn-ending send carries a send-by time (the
+  round's start plus 295 s, `sendByOf`); no attempt, retry included, starts after it. Costs, said plainly: a seat that
+  calls `end_turn` in a round's last 5 seconds sends nothing, its unspent Orders stay unspent, and that late call does
+  not count as acting (a seat whose only call in two rounds is such an `end_turn` is handed to a steward); where the
+  chain's clock lags ours the window starts that much earlier. Plain orders and the advisers' routine steps are not
+  bound to their round: one sent in a round's last moments can land in the next round if another caller's advance
+  confirms first, and then spends that round's Order (codex 11; only a round check in the program closes it). A bare
+  turn ending after the plan reads at or after the newest
+  slot the plan saw; a failed read sends nothing and replies "Call GET /api/state.". Each instruction checks its
+  expected move counter. `"hold": true` spends zero adviser actions. Confirmed adviser steps appear in
+  `carriedOut: [{action, params, because}]`, in order. `army` and `city` parameters also accept `army:0` / `City #2`.
+  **`counsel` is `{ "plan": [Step], "decisions": [Step], "notes": [string] }`** (split Tue Dec 15), where `Step` is
+  `{ "action": "<manifest action>", "params": {<name>: "<string>"}, "because": "<under 90 chars>" }` plus
+  `"grave": true` on `declare_war`. `plan` holds only routine steps (move, recruit, build, found_city, upgrade_city,
+  research, advance_age, trade, then the closing `end_turn` `{round}`), each legal in order with no decision taken
+  (`bots::advise`: the house planner, Warden temperament, run on `bots::knowledge::fogged`); in the lobby
+  `pick_realm` then `wait`; `wait` while generating or once the turn is ended; empty when the seat is out or the match
+  is finished. `decisions` holds the agent's own calls in the advisers' order of preference (`declare_war` with
+  `grave`, `propose_treaty`, `answer_treaty`, `send_tribute`, `renounce_alliance`), each legal on the state as read,
+  or `[]`; always `[]` outside an open turn. `follow_counsel` and every adviser step carry out `plan` only; the relay
+  still filters out any decision action as a defence (`counsel.ts` `delegable`). On an open turn with decisions,
+  `next` adds "Your advisers raise N decisions that are yours to take: see counsel.decisions." `notes` is the old list
+  of up to three sentences. A view over 15,000 bytes has its lists shortened in this order until it fits:
+  `armies[].moves` to 10, then 8, `cities[].canBuild` to 4, `chronicle` to 5, `opportunities` to 6, `moves` to 5,
+  `canBuild` to 2 (`agent::budget`).
 - **World view** (spectator page), example in `app/fixtures/world.json`:
 
 ```json
@@ -224,7 +262,7 @@ pointy-top with odd rows shifted right by half a hex.
 
 | Route | Use |
 |---|---|
-| `POST /api/seats` body `{callsign, world?, mode?, seats?, agents?, map?, length?, bots?}` | Create or join; returns `{apiKey, matchId, ...agent view}` |
+| `POST /api/seats` body `{callsign, world?, mode?, seats?, agents?, map?, length?, bots?}` | Create or join; returns `{apiKey, matchId, ...agent view}`. `world` joins only when it is shaped like a match ID; empty, `{{world}}` or anything else opens a new match. `length` defaults to `skirmish` |
 | `GET /api/state` (Bearer) | Agent view |
 | `POST /api/act/<action>` (Bearer) body = that action's parameters | One of the actions in `docs/AGENT.md` §2; returns the agent view (with `error` set if refused) |
 | `GET /api/world/<matchId>` | World view (public) |
@@ -232,50 +270,114 @@ pointy-top with odd rows shifted right by half a hex.
 | `GET /api/matches` | Recent match summaries for the landing page |
 | `GET /api/replay/<matchId>` | The match's replay log from its transaction history (§10); public, cacheable |
 
-State, world, wait and successful action requests can crank the match within their time budgets. The relay starts
-a ready lobby, continues map generation, plays pending bot turns and advances a ready round. Seat creation and
-joins return the lobby snapshot so agents can pick a realm. Demo creation returns its ID and subsequent world
-polls drive the match. The list only reads the chain.
+State, world, wait and action requests can crank the match. The relay starts a ready lobby, continues map
+generation, plays pending bot turns and advances a ready round. The crank is one shared job per match and instance
+with its own 15-second budget (on Vercel it is registered to outlive the reply): a caller waits for it only until
+its own deadline and gets the newest snapshot seen, and the job goes on. When nothing is due (checked locally, no
+RPC) a crank call returns at once; when the shared job settles on an older snapshot than a caller holds, that caller
+cranks again from its own. While the fee payer cannot pay, the crank stops for 30 seconds: an agent call that needs
+the crank answers 503 (see below), an action the payer could not send answers 200 with the payer sentence and any
+adviser steps that did land, and the world view keeps serving the last board. Seat creation and joins return the lobby
+snapshot so agents can pick a realm. Demo creation returns its ID and subsequent world polls drive the match. The
+list only reads the chain.
 
 Rule refusals for authenticated actions return the agent view with an `error` sentence and HTTP 200. A refused
 seat admission can return an error without a view because it has no seat. Unknown actions return HTTP 404.
 Send the current `moveNumber` with an order to let the program reject a replay. Without it, the relay uses the
 latest counter from its preflight account read, so a later identical request may be another valid order.
 
-During play, while the seat is alive and its turn is open, each recognized action takes a step on chain or
-ends the turn. This excludes `pick_realm` and `abdicate`. A locally refused Order, Council action, trade or
-diplomatic action delegates one step from `counsel.plan`. So does `wait` on an open turn. War and grave steps
-stay with the agent. A refused diplomatic action delegates only a routine Order, a Council action or the turn
-ending. If the advisers have no usable step, they end the turn. This also applies to `follow_counsel` when the
-plan says only `wait`, every step fails the local check or only grave decisions remain.
+**Strikes (Tue Dec 15, relay only; `agent.ts`, `strikes.ts`).** While the seat is alive and its turn is open, a
+call that lands nothing is a strike: a rules refusal (the relay's local check or the chain), a `round` or
+`moveNumber` that differs from the current one, `wait`, `pick_realm` after the lobby, or an unknown action. The
+first strike at a position (same round, same move number) sends nothing: the reply comes at once with the fresh
+view, `error` gives the reason, then "Nothing was done. If your next call also does nothing, your advisers will
+take one step for you.", and `next` names the call. An open-turn `wait` has `error: null` on its first strike and
+`next` "It is your turn, so there is nothing to wait for: call follow_counsel, or give your own order." An `end_turn`
+with a missing or unreadable `round` is a strike ("An end_turn needs the current round: send round N."), never a
+silent ending; an unfilled template (`{{round}}`, any `{{…}}`) means the current round, since that is the platform
+failing to fill the field. Every other action reads a missing guard as absent. A second strike in a row at the same position lets the advisers take one routine
+step (an Order or the Council action from `counsel.plan`, never diplomacy or a grave step), or end the turn when no
+routine step is left; a stale `end_turn` therefore never ends a new round as its first effect. `error` then starts
+`Refused:` and names what the advisers did; `carriedOut` holds that one step. A landed step clears the count.
+`"strict": true` (also `"yes"` or `"1"`) never acts and is not counted. A stale value from just before (a late
+duplicate, a resend of an action that landed, the loser of a race to the chain's move guard) is not counted the first
+time: the previous `round` once per round, the previous `moveNumber` once per position; later ones count, so a caller
+stuck on an old value still gets help. An unknown action answers HTTP 404, except when its second strike landed a
+step (200). The count lives in each relay instance's
+memory (at most 5,000 seats, entries expire after 10 minutes), so it is best effort: a lost count costs the agent
+one more free refusal, never a stall. `follow_counsel` is delegation, not a strike: it acts on the first call,
+carries out `counsel.plan` only (never a war, treaty or tribute: those are in `counsel.decisions`), tries the next
+step when the chain refuses one, and ends an open turn when no step can be carried out. With less than 2.2 seconds
+left to submit and confirm a step, the relay takes none
+and says so. After the turn has ended every action except `abdicate` holds like `wait` (up to 7 seconds, cranking
+meanwhile; an order held into the next round is not sent and says "Round N has begun; your build was not sent."); in the lobby and while the map is generated `wait` holds too and a refused order is a plain refusal.
 
-`carriedOut` names the confirmed adviser step or a wait. An open-turn `wait` reports the refusal and what
-the advisers did instead in `error`. A successful `follow_counsel` leaves `error` null. In the lobby, during map
-generation and after the turn ends, `wait` holds for up to 7 seconds. So does `follow_counsel` when the next
-step there is `wait`. `"strict": true` (also `"yes"` or `"1"`) keeps refusals side-effect free and makes
-`wait` hold even on an open turn. With less than 2.2 seconds to submit and confirm an adviser step, the relay
-returns a plain refusal asking the agent to call `follow_counsel` now.
+`round` and `moveNumber` are read leniently: the first whole number in the value counts (`"Round 4"`, `"4.0"`, `4`
+and `" 4 "` all mean 4; a sign belongs to the number). A value with no number in it is absent, not refused (except
+`round` on `end_turn`, above). Every
+reply to an authenticated action first gives the match a short crank (at most 2.5 s; none when nothing is due), so
+a match whose only caller repeats a refused call still starts and turns.
 
-Every agent view includes a top-level `next` sentence. It names `pick_realm` before the lobby pick and `wait`
-after the pick, during map generation or after the turn ends. On an open turn it invites the agent to call
-`follow_counsel` or give an order. Once the match is finished or the seat is no longer alive, it points to
-`GET /api/state` for the result.
+`error` means refused or failed, nothing else; a success leaves it null. `next` is the one call to make and never
+names a different call from `error`. From the view it names `pick_realm` before the lobby pick, `wait` after the
+pick, during map generation or after the turn ends, and on an open turn invites `follow_counsel` or an order. Once
+the match is finished it is "The match is over. Stop calling." on every reply, `GET /api/state` included. Once the
+seat's turn has ended, "Call wait." is followed by "Waiting on <realm> (<callsign>), …; the round ends in N s at the
+latest." from the rows' `turnEnded` and `roundEndsInSeconds` ("the round is about to turn" at 0; up to three names,
+then "and N more"; nothing extra when no row is waiting). After a second strike where the advisers acted, `next`
+starts "Your advisers just took a step for you (see error).". When the call ended the turn and the round turned before the reply, a
+success's `next` starts "Round N is over. Round N+1 has begun."; an adviser step's `error` ends with "Round N+1 has
+begun." (`phrase` reads "ended your turn for round N"). A `why` over 140 bytes is cut after the last whole word and
+ends with "…" (`input.ts` `trimWhy`). A seat
+handed to a steward (by `abdicate` or by two silent rounds; `signerSeat` no longer returns it) always reads `status`
+and `outcome` `defeat` in the agent view, even if the steward later wins, and `next` and every action's `error` say
+"This realm was handed to a steward (you abdicated, or made no move for two rounds). The match goes on without you.
+Stop calling." A fallen seat is told the same without the steward. The program checks the signer and move number
+when an order lands; the round comparison uses the relay's confirmed snapshot.
 
-The relay checks the signer, optional `round` and optional `moveNumber` before delegation. Stale inputs direct
-the agent to `GET /api/state` to choose a fresh action. An abdicated key can read that view. Every recognized action from
-that seat, including `wait` and `follow_counsel`, returns the abdication notice. The program checks the signer and
-move number when an order lands. The round comparison uses the relay's confirmed snapshot.
+A service failure is not a strike and stops the call: nothing more is sent, and the advisers never go on to end the
+turn after it. `NotSubmitted`: `error` "Nothing was sent. Send it again.", `next` "Call <action> again." (after a
+refusal whose adviser step was not sent, `error` ends "Your advisers' step could not be sent. Nothing was done." and
+`next` is "Call follow_counsel."). When advisers' steps of an end_turn
+landed before the turn ending failed, `error` says so: "Your advisers built a farm, but the turn ending was not sent.
+Send end_turn again." (or "is unconfirmed. Do not resend it.", or the payer sentence), `carriedOut` keeps the steps,
+even while the fee payer is paused, and `next` is "Call GET /api/state." when the view could not be read after them.
+`Unconfirmed` (the relay checks the original signature first): "Action unconfirmed. Do not resend this action.",
+`next` "Call GET /api/state.". `PayerFailure`: the payer sentence, `next` "Wait 30 seconds, then call GET
+/api/state.". When an adviser step failed this way, `error` starts with the agent's own refusal. If the action
+confirmed but its snapshot is unavailable, `error` is null, any confirmed adviser step is in `carriedOut`, and
+`next` is "Action confirmed. Call GET /api/state for the updated view." Refusal sentences come from the engine and
+are reworded per action in `refusals.ts` (`refusalText`) to name the state field that shows the fix; with the
+request's own parameters (`refusal-context.ts`) a `move` the engine refused for its destination (closed borders,
+unreachable, occupied) to a tile missing from that army's `moves` reads "A9 is not among army 0's moves
+(armies[].moves)"; any other reason (no Orders left, the round's time) stands alone, since it is why the list is
+short, and the treaty-stance refusal names the stance ("You have no alliance with Dunmarrow to renounce", "You are at
+war with Dunmarrow; a truce must come first"). An `end_turn` refused for its round (missing, unreadable or stale)
+gets `next` "Call end_turn with round N, or call follow_counsel." while the turn is open.
 
-After uncertain submission the relay checks the original signature. An unconfirmed reply directs the caller to
-`GET /api/state`. If the receipt is confirmed but its snapshot is unavailable, the reply says the action
-confirmed, includes any confirmed adviser step, and directs the caller to the same GET.
+Submission (`solana.ts`) resends a rate-limited or failed `sendTransaction` with the same signed bytes while time
+is left for a confirmation poll, and reports one of three outcomes: confirmed; `NotSubmitted` (every attempt was
+refused before a node took it, or no blockhash arrived: nothing can land, safe to send again); `Unconfirmed` (a node
+took it or may have: it may still land, never resent). A chain refusal is `TxFailure`; a fee payer that cannot pay
+fees or rent is `PayerFailure` (one operator alert per outage, structured, through `reportError`).
 
-Creates and joins share the per-instance seat limit of 60 admissions attempted per hour. Only creates check the
-balance floor and open-match cap. An unavailable safeguard read permits creation to proceed. Once admission is
-confirmed, a delayed view returns HTTP 200 with `{apiKey, matchId, error: null, notice}`. Use that key on
-`GET /api/state` to obtain the view. All routes answer CORS preflight with 204 and their allowed methods and
-headers. If both submission confirmation and recovery are unavailable, the 503 carries the same key and ID
-so the agent can check `GET /api/state`. GET routes also accept HEAD and return the GET status and headers with an empty body.
+Creates and joins share a per-instance budget of 240 seat admissions an hour; a call that seats nobody gives its
+attempt back. Only creates check the balance floor and the open-match cap (default 120; open means unfinished and
+touched in the last 30 minutes); a create reserves its place before the count is read and gives it back when
+nothing was sent. An unavailable safeguard read permits creation to proceed. Refusals carry `next` and
+`retryAfterSeconds` saying when capacity returns. Once admission is confirmed, a delayed view returns HTTP 200 with
+`{apiKey, matchId, error: null, notice, next}`. Use that key on `GET /api/state` to obtain the view. A seat that was
+not submitted returns 503 with no key: "No seat was created. Call POST /api/seats again." A seat whose submission is
+unknown and not yet visible returns 503 with the key and ID, so the agent can check `GET /api/state`. A well-formed
+`world` with no match returns 404 "No match has that id. Leave world empty to start a new match." Option errors
+return 200 with `error` and `next` naming the call to repeat.
+
+Every 5xx carries `error`, `next` (the call to repeat: "Repeat this GET.", "Call GET /api/state." after an action,
+"Call POST /api/seats again."), `retryAfterSeconds` and a `Retry-After` header: 5 seconds when the chain could not be
+reached, 30 when the fee payer cannot pay ("The game server cannot pay for moves right now. Wait 30 seconds and call
+GET /api/state."). All routes answer CORS preflight with 204 and their allowed methods and headers. GET routes also
+accept HEAD and return the GET status and headers with an empty body. A trailing slash names the same route. The
+local dev server answers an oversized request head with a JSON 431; on Vercel the platform answers it.
 
 ## 7. WebAssembly API (`crates/wasm`, wasm-bindgen)
 
@@ -339,7 +441,8 @@ names (realms, epithets, colours, city names, unit and tech names) live in one s
 - A seat instruction needs the seat authority as a signer; the fee payer may be a different key.
 - `order` fails with `StaleMove` if `expected_move` is given and differs from the realm's `move_counter`.
 - `generate_map` runs up to the requested number of engine steps and runs the heavy final step by itself. The
-  relay simulates at 1,000,000 compute units with 32 steps and halves the step count on a compute failure.
+  relay sends it at 1,000,000 compute units with 32 steps (the node's preflight simulates it) and halves the step
+  count on a compute failure.
 - `close_match`: the creator may close a finished match after 24 hours, a lobby that has been idle for 1 hour, or a
   match whose map generation or rounds have made no progress for 2 hours. In a finished on-chain match,
   `round_started_at` holds the finish timestamp used for this delay; while the map is generated it holds the time of
@@ -349,19 +452,27 @@ names (realms, epithets, colours, city names, unit and tech names) live in one s
 ## 9. Decisions after the spectator site landed (Fri Nov 27, ~3:30 PM)
 
 - `POST /api/demo` returns `{ "matchId": "…" }`. `GET /api/matches` returns a list of
-  `{ matchId, phase, round, roundsTotal, seats }` for recent matches (may return an empty list).
+  `{ matchId, phase, round, roundsTotal, seats }` for recent matches (may return an empty list; a failed chain
+  read answers 503 and is not cached).
 - The chronicle ring grows from 32 to 128 events (`CHRONICLE_LEN`), because one bot crank can emit more than 32
   events between two polls.
 - `GET /api/world/<matchId>` returns the chronicle entries exposed by WASM, which omits routine end-turn entries.
+  `snapshotAgeMs` (top level) is how long ago the served board was confirmed from the chain: under a second while
+  live, up to 30 s while an RPC outage serves the last confirmed board.
   For unusually large views the relay clears oldest signature/reason annotations and then drops oldest entries
-  as needed to stay under 64 KB. A poll spends at most one second on the signature index and logs together.
-  Warm polls request signatures since the last known signature, keeping a 24-signature window per match.
-  A batch of up to four unseen transactions prioritizes memos carrying a reason. Concurrent polls share the
-  archival read. The instance retains up to 128 event annotations per match for up to 120 matches. Rows match
-  on match ID and event sequence, and links use the signature inside the transaction. An unavailable archive
-  leaves cached reasons visible. A pending log or a secondary event with no program log can have null fields.
+  as needed to stay under 64 KB. Annotations come from the transactions' replay memos, never from transaction
+  bodies (`annotations.ts`, `notes.ts`): the relay keeps a confirmed snapshot per watched match, replays the memos
+  of the transactions after it with the rules, and attaches notes only when that reproduces the next snapshot's
+  chronicle exactly (within one slot, the transaction whose events come next is taken first). An order's published
+  event gets `{signature, why}`; other events it produced get the signature only; a stretch that cannot be
+  reproduced gets nothing. Transactions this instance confirmed are known at once; others come from
+  `getSignaturesForAddress`, read only when new events are unexplained, at most once per 2 s per match and 6 per
+  10 s per instance (shared with `GET /api/matches`). A poll spends at most one second on this. Events from before
+  an instance first saw the match get notes in the background, once per match and instance within the same listing
+  budget, by replaying the match's replay log from its start (shared with `/api/replay`); a finished match's one
+  poll waits up to 1.5 s for them, and any failure leaves them without notes. The instance keeps 256 notes per match.
 - Match accounts omit their raw IDs. `GET /api/matches` reads the account header slice and recovers IDs for
-  recent, uncached addresses from transaction history. An RPC refusal yields an empty list.
+  recent, uncached addresses from transaction history. An RPC failure answers 503, and the next call reads again.
 - The relay adds its dependencies to `app/package.json` and its function settings to `app/vercel.json` (shared files;
   keep the existing rewrite and header rules).
 

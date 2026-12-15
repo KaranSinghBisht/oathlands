@@ -129,3 +129,43 @@ the old rules. Upgrade the program before redeploying the relay. Details and dep
   rounds took 6.1–12.1 s). An earlier run failed on the script's own lobby loop, since fixed: a lobby `wait` that
   arrives as the first turn opens is answered with an adviser step. `scripts/check-refusal-fallback.mjs` still
   passes. Not deployed yet.
+
+## Tue Dec 15, 2026 (afternoon): audit before the next Byte run, and what it changed
+
+After the second live stall the whole path an outside agent uses was audited before anything was told to Byte:
+a fuzzer on the action handler, a hostile agent over HTTP with injected RPC faults, three LLM play-testers that
+knew only `byte/game.md`, a watcher on the streamed page, a check against Byte's spec, and two independent code
+reviews. All bulk testing ran on a local validator with the deployed program cloned in
+(`solana-test-validator --clone-upgradeable-program <programId> --url devnet`), because devnet test matches count
+against the live relay's cap on open matches. Reports: `.omc/reports/audit2/` and `.omc/reports/fix/` (not in git).
+
+- **Relay, agent path.** One free refusal, then the advisers act: the first call that does nothing at a position
+  costs nothing and says so; a second in a row has the advisers take one routine step, never a treaty or a war.
+  `end_turn` has the advisers spend every Order and Council step left, needs the current round, and never lands in
+  a later round than its call (nothing is sent in a round's last 5 seconds). `wait`, `follow_counsel` and every
+  refusal move the match on. `error` only means refused or failed, and `error` and `next` name the same call.
+- **Relay, submission and start.** A rate-limited submit is retried with the same signed bytes and reports
+  confirmed, not sent, or unknown. A create that was not sent hands out no key. `world` empty, unfilled or malformed
+  opens a new match. Limits: 120 open matches counted over 30 minutes, 240 seats an hour. Failed replies carry
+  `next` and a retry delay. A per-method rate limit cools only that method.
+- **Reasons on the stream.** A reason reached the page a median 15 s late on devnet, because the public RPC allows
+  about 10 calls per 10 s per method and the relay read every transaction. Notes now come from replaying the
+  transactions' own memos against confirmed snapshots, attached only when the chronicle is reproduced exactly.
+- **Views and advisers (wasm rebuilt, rules version 3, engine untouched).** `counsel` is `{plan, decisions,
+  notes}`: the plan is what `follow_counsel` carries out; wars, treaties and tribute are the agent's to take. Rows
+  say whose turn has ended. The view says why a city cannot be founded or a row cannot be taken. Advisers hold back
+  what a first city needs, send idle armies home or onto a ruin, never empty a city at war. Over 4,000 simulated
+  matches the adviser-led seat beats a house bot in every realm (Halloway, the default pick: mean rank 1.69 of 4).
+- **Stream page.** Own actions are never dropped from the caption queue, late reasons are merged, banners travel
+  with their own event, an outage shows a notice and stops the clock, cards and labels stay inside the area Byte's
+  overlay leaves visible down to 640×360, a callsign over 24 bytes still follows, teams and stewards are marked.
+- **Verified.** `cd app && npm run typecheck && npm test` — 143 passed; `cargo test -p bots -p wasm -p sim -p
+  strings` — 115 passed; three matches already on devnet replay to the same state hash with the new wasm. On the
+  rig: both check scripts, full adviser-led matches, the hostile-agent sweep (no stall, nothing applied twice, no
+  5xx on a healthy RPC), three rounds of fresh LLM play-tests to the end of a match. On devnet through a local relay:
+  a full match (adviser-led seat won, 67 calls, no error), both check scripts, and 12 of 12 own events carrying
+  their reason on the poll where they first appeared (1 of 18 before).
+- **Still open.** A fully silent agent waits out the 5-minute round clock (compiled into the program). A plain order
+  sent in a round's last moments can land in the next round (needs a round check in the program). A realm shut into
+  3 or 4 tiles by a neighbour at peace can only grow by a war or alliance, which is the agent's decision. `byte/game.md`
+  is unchanged: `byte/game.next.md` holds the wording that matches this build, to upload once Byte agrees.
