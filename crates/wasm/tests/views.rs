@@ -41,21 +41,25 @@ fn agent_view_field_names_are_frozen() {
     assert_eq!(keys(&v["you"]), you);
     assert_eq!(keys(&v["you"]["caps"]), ["cities", "armies", "armySize"]);
     let city = first(&v, "cities").expect("a city");
-    assert_eq!(
-        keys(city),
-        ["id", "name", "tile", "level", "capital", "walls", "garrison", "canRecruit", "canBuild", "canUpgrade"]
-    );
+    let city_keys = ["id", "name", "tile", "level", "capital", "walls", "garrison", "undefended", "canRecruit", "canBuild", "canUpgrade"];
+    assert!(keys(city).starts_with(&city_keys.map(String::from)), "{:?}", keys(city));
+    let extra: Vec<String> = keys(city).split_off(city_keys.len());
+    assert!(extra.iter().all(|k| k == "cannotRecruit" || k == "cannotBuild"), "{extra:?}");
     let army = first(&v, "armies").expect("an army");
-    assert_eq!(keys(army), ["id", "tile", "units", "supplied", "canFoundCity", "moves"]);
+    let army_keys = ["id", "tile", "inCity", "units", "supplied", "canFoundCity", "moves"];
+    assert!(keys(army).starts_with(&army_keys.map(String::from)), "{:?}", keys(army));
+    let extra: Vec<String> = keys(army).split_off(army_keys.len());
+    assert!(extra.iter().all(|k| k == "cannotFound" || k == "attrition"), "{extra:?}");
+    assert_eq!(army["canFoundCity"] == false, army.get("cannotFound").is_some(), "{army}");
     assert_eq!(keys(&army["units"]), ["spears", "archers", "riders"]);
     let realm = first(&v, "realms").expect("a realm");
     let row = [
         "seat", "callsign", "realm", "isYou", "met", "stance", "treatyEndsRound", "renown", "rank", "age", "cities",
-        "oathsBroken", "finished",
+        "oathsBroken", "finished", "turnEnded", "team", "steward",
     ];
     assert!(keys(realm).starts_with(&row.map(String::from)));
-    assert_eq!(keys(&v["council"]), ["research", "nextAge", "note"]);
-    assert_eq!(keys(&v["counsel"]), ["plan", "notes"]);
+    assert_eq!(keys(&v["council"]), ["research", "nextAge", "note", "usedThisRound"]);
+    assert_eq!(keys(&v["counsel"]), ["plan", "decisions", "notes"]);
     let step = first(&v["counsel"], "plan").expect("a plan entry");
     assert!(keys(step).starts_with(&["action".to_string(), "params".to_string(), "because".to_string()]));
     assert_eq!(v["phase"], "playing");
@@ -79,7 +83,7 @@ fn world_view_field_names_are_frozen() {
     let event = first(&v, "events").expect("event");
     assert_eq!(keys(event), ["seq", "round", "seat", "kind", "tile", "other", "text", "why", "signature"]);
     let realm = first(&v, "realms").expect("realm");
-    for key in ["seat", "callsign", "realm", "epithet", "color", "kind", "status", "team", "age", "renown", "rank"] {
+    for key in ["seat", "callsign", "realm", "epithet", "color", "kind", "status", "team", "age", "renown", "rank", "turnEnded", "steward"] {
         assert!(realm.get(key).is_some(), "{key}");
     }
 }

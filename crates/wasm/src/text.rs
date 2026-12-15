@@ -61,6 +61,28 @@ pub fn cost_text(cost: &[u16; 5]) -> String {
     }
 }
 
+/// What the stock lacks for a cost, as research's `cannotAfford` says it ("need 10 more grain and 2 more gold"),
+/// or `None` when the stock covers it.
+pub fn shortfall(stock: [u32; 5], cost: &[u16; 5]) -> Option<String> {
+    let parts: Vec<String> = cost
+        .iter()
+        .zip(stock)
+        .enumerate()
+        .filter(|&(_, (&need, have))| u32::from(need) > have)
+        .map(|(r, (&need, have))| format!("{} more {}", u32::from(need) - have, strings::RESOURCE_IDS[r]))
+        .collect();
+    match parts.as_slice() {
+        [] => None,
+        [one] => Some(format!("need {one}")),
+        [rest @ .., last] => Some(format!("need {} and {last}", rest.join(", "))),
+    }
+}
+
+/// The total a stock lacks for a cost, to compare options by how close they are.
+pub fn shortfall_total(stock: [u32; 5], cost: &[u16; 5]) -> u32 {
+    cost.iter().zip(stock).map(|(&need, have)| u32::from(need).saturating_sub(have)).sum()
+}
+
 pub fn gives_text(yields: [i32; 5]) -> String {
     let parts: Vec<String> = yields
         .iter()
@@ -139,6 +161,23 @@ pub fn callsign(state: &MatchState, seat: u8) -> String {
     }
 }
 
+/// Whether the round has stopped waiting on this seat: the per-seat part of the engine's test before the round may
+/// turn early (`engine::round_ready`), so in play a realm with `false` is one the round still waits on. `false` in
+/// the lobby and during map generation (no turn has begun), `true` for every seat once the match is over. It does
+/// not flip when the round's 300 seconds run out (`roundEndsInSeconds` 0 says that): the relay reads `false` as
+/// "this agent may still end its turn", which stays true after the clock.
+pub fn turn_ended(state: &MatchState, seat: u8) -> bool {
+    state.header.phase == FINISHED || !state.is_living(seat) || state.realms[usize::from(seat)].ended != 0
+}
+
+/// Whether a steward rules this seat in place of the agent that joined it (abdicated or silenced). House bots
+/// never had an authority; a seat that joined as an agent keeps its key after the hand-over, and keeps it when a
+/// later elimination overwrites the abdicated status.
+pub fn stewarded(state: &MatchState, seat: u8) -> bool {
+    let s = &state.seats[usize::from(seat)];
+    s.status == ABDICATED || (s.kind == BOT && s.authority != [0; 32])
+}
+
 /// Whether the seat won the finished match (alone, or with its team in Banners).
 pub fn won(state: &MatchState, seat: u8) -> bool {
     let h = &state.header;
@@ -150,17 +189,31 @@ pub fn won(state: &MatchState, seat: u8) -> bool {
         }
 }
 
-/// Seats ranked by Renown (1 = leader), ties to more tiles then the lower seat. Once the match is over the winner
-/// (or the winning team) ranks first, whatever its Renown.
+/// Whether the seat's result was fixed before the finish: handed to a steward, or fallen. Such a seat never reads
+/// `victory` (`agent::status`), so it never takes a winner's rank either.
+pub fn left_early(state: &MatchState, seat: u8) -> bool {
+    stewarded(state, seat) || state.seats[usize::from(seat)].status == ELIMINATED
+}
+
+/// Seats ranked by Renown (1 = leader), ties to more tiles then the lower seat. Once the match is over, the seats
+/// credited with the win share rank 1 whatever their Renown, then the seats that played to the end by Renown, then
+/// those that left early (steward or fallen) by Renown, in competition ranking (1, 1, 3, 4). A seat whose realm or
+/// team won after its ruler left reads `defeat` or `eliminated`, so its rank must not claim first place: the
+/// roster's rank is what Byte settles a "finish in the top N" bet on.
 pub fn ranks(state: &MatchState) -> [u8; MAX_SEATS] {
     let mut order: Vec<u8> = (0..state.seat_count() as u8)
         .filter(|&s| state.seats[usize::from(s)].kind != EMPTY)
         .collect();
+    let over = state.header.phase == FINISHED;
+    let left = |s: u8| over && left_early(state, s);
+    let credited = |s: u8| won(state, s) && !left(s);
     let tiles = |s: u8| state.tiles[..state.tile_count()].iter().filter(|t| t.owner == s).count();
-    order.sort_by_key(|&s| (!won(state, s), std::cmp::Reverse(engine::renown(state, s)), std::cmp::Reverse(tiles(s)), s));
+    order.sort_by_key(|&s| {
+        (!credited(s), left(s), std::cmp::Reverse(engine::renown(state, s)), std::cmp::Reverse(tiles(s)), s)
+    });
     let mut ranks = [0u8; MAX_SEATS];
     for (i, &s) in order.iter().enumerate() {
-        ranks[usize::from(s)] = i as u8 + 1;
+        ranks[usize::from(s)] = if credited(s) { 1 } else { i as u8 + 1 };
     }
     ranks
 }

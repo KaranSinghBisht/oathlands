@@ -83,6 +83,51 @@ fn check_plan(known: &MatchState, seat: u8, entries: &[Value]) {
     }
 }
 
+const DECISIONS: [&str; 5] = ["declare_war", "propose_treaty", "answer_treaty", "send_tribute", "renounce_alliance"];
+
+fn decisions(view: &Value) -> Vec<Value> {
+    view["counsel"]["decisions"].as_array().cloned().expect("counsel.decisions is a list")
+}
+
+/// The plan holds only routine steps and is legal in order with no decision taken; the decisions hold only the
+/// agent's own calls, each legal in the listed order on the state as read.
+fn check_split(state: &MatchState, seat: u8, view: &Value) {
+    let (p, d) = (plan(view), decisions(view));
+    assert!(p.iter().all(|e| !DECISIONS.contains(&e["action"].as_str().unwrap_or(""))), "seat {seat}: a decision in the plan: {p:?}");
+    assert!(d.iter().all(|e| DECISIONS.contains(&e["action"].as_str().unwrap_or(""))), "seat {seat}: a routine step in decisions: {d:?}");
+    check_plan(state, seat, &p);
+    check_plan(state, seat, &d);
+}
+
+/// Over many bot-played matches: wars, treaty answers and offers the advisers want appear only in `decisions`, and
+/// `follow_counsel`'s `plan[0]` is always a routine step.
+#[test]
+fn wars_and_oaths_are_decisions_never_plan_steps() {
+    let mut seen: std::collections::BTreeMap<String, usize> = Default::default();
+    for seed in 0..6u32 {
+        for (seats, map) in [(4u8, NONE), (8, 2)] {
+            let mut state = new_match(seats, map, seed * 7 + 1);
+            for _ in 0..12 {
+                play(&mut state, 1);
+                if state.header.phase != PLAYING {
+                    break;
+                }
+                for seat in (0..seats).filter(|&s| state.is_living(s) && state.realms[usize::from(s)].ended == 0) {
+                    let v = agent(&state, seat);
+                    check_split(&state, seat, &v);
+                    for e in decisions(&v) {
+                        *seen.entry(e["action"].as_str().unwrap_or("").to_string()).or_default() += 1;
+                        assert_eq!(e.get("grave").is_some(), e["action"] == "declare_war", "{e}");
+                    }
+                }
+            }
+        }
+    }
+    for kind in ["declare_war", "propose_treaty", "answer_treaty"] {
+        assert!(seen.get(kind).is_some_and(|&n| n > 0), "no {kind} decision seen: {seen:?}");
+    }
+}
+
 fn spend(entries: &[Value]) -> [u64; 3] {
     let mut used = [0; 3];
     for e in entries {
@@ -108,7 +153,7 @@ fn every_plan_is_legal_in_order_within_budget_and_blind_to_the_fog() {
                 if !state.is_living(seat) || state.header.phase != PLAYING {
                     continue;
                 }
-                check_plan(&state, seat, &p);
+                check_split(&state, seat, &v);
                 let used = spend(&p);
                 let you = &v["you"];
                 let left = [&you["ordersLeft"], &you["councilLeft"], &you["diplomacyLeft"]].map(|x| x.as_u64().expect("budget"));
@@ -198,7 +243,7 @@ fn the_lobby_plan_picks_a_forgiving_realm_then_waits() {
     let realm = wasm::actions::parse_action(&state, 0, "pick_realm", &p[0]["params"].to_string())["pickRealm"].as_u64();
     pick_realm(&mut state, 0, realm.expect("parses") as u8).expect("pick");
     assert_eq!(plan(&agent(&state, 0))[0]["action"], "wait");
-    assert_eq!(plan(&agent(&state, 1))[0]["params"]["realm"], "Dunmarrow", "the next forgiving realm still free");
+    assert_eq!(plan(&agent(&state, 1))[0]["params"]["realm"], "Vesperine", "the next recommended realm still free");
 }
 
 #[test]
@@ -225,16 +270,63 @@ fn nobody_is_told_it_leads_while_renown_is_level() {
     }
 }
 
+/// Late 8-seat Large views, measured before `budget::fit` (which hides growth by cutting): they stay near the
+/// budget, the cut is needed for few of them, and it never touches the plan.
 #[test]
-fn late_eight_seat_large_views_stay_under_sixteen_kilobytes() {
-    let mut largest = 0;
+fn late_eight_seat_large_views_stay_near_the_budget_before_any_cut() {
+    let budget = wasm::agent::budget::VIEW_BUDGET;
+    let (mut largest, mut over, mut views) = (0, 0, 0);
     for seed in 0..6u32 {
         let state = mid_game(8, 2, seed + 90, 16);
         for seat in 0..8u8 {
-            let text = wasm::agent_view_json(engine::bytes(&state), seat, now(&state), MATCH_ID);
-            largest = largest.max(text.len());
+            let full = wasm::agent::untrimmed_view(&state, seat, now(&state), MATCH_ID);
+            let size = full.to_string().len();
+            let fitted = agent(&state, seat);
+            assert_eq!(fitted["counsel"], full["counsel"], "seat {seat}: the plan is never cut");
+            assert!(fitted.to_string().len() <= budget, "seat {seat}: {size} bytes did not fit");
+            largest = largest.max(size);
+            over += usize::from(size > budget);
+            views += 1;
         }
     }
-    eprintln!("largest agent view on a Large 8-seat match at round 16: {largest} bytes");
-    assert!(largest <= wasm::agent::budget::VIEW_BUDGET, "{largest} bytes");
+    eprintln!("late Large 8-seat views before any cut: largest {largest} bytes, {over} of {views} over {budget}");
+    assert!(largest < budget + budget / 4, "views have grown: {largest} bytes before the cut");
+    assert!(over * 4 <= views, "{over} of {views} views needed a cut");
+}
+
+/// Every `build` step of the plan that is legal now is listed in its city's `canBuild`, so an agent can check the
+/// advisers' pick against the list; a city still lists at most 8 options.
+#[test]
+fn every_build_the_plan_holds_is_listed_in_can_build() {
+    let (mut listed, mut later) = (0, 0);
+    for seed in 0..8u32 {
+        for (seats, map, rounds) in [(4u8, NONE, 4 + (seed % 8) as u8), (8, 2, 6 + (seed % 8) as u8)] {
+            let state = mid_game(seats, map, seed * 11 + 5, rounds);
+            for seat in (0..seats).filter(|&s| state.is_living(s) && state.realms[usize::from(s)].ended == 0) {
+                let v = agent(&state, seat);
+                let options: Vec<(String, String)> = v["cities"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .flat_map(|c| {
+                        assert!(c["canBuild"].as_array().unwrap().len() <= 8, "{c}");
+                        c["canBuild"].as_array().unwrap().clone()
+                    })
+                    .map(|b| (b["tile"].as_str().unwrap().to_string(), b["what"].as_str().unwrap().to_string()))
+                    .collect();
+                for step in plan(&v).iter().filter(|e| e["action"] == "build") {
+                    let order = order_of(&state, seat, step);
+                    if check(&state, seat, &order, now(&state)).is_err() {
+                        later += 1;
+                        continue;
+                    }
+                    let pick = (step["params"]["tile"].as_str().unwrap().to_string(), step["params"]["what"].as_str().unwrap().to_string());
+                    assert!(options.contains(&pick), "seat {seat}: plan builds {pick:?}, not in canBuild {options:?}");
+                    listed += 1;
+                }
+            }
+        }
+    }
+    eprintln!("plan builds legal now and listed: {listed}; legal only after an earlier plan step: {later}");
+    assert!(listed > 20, "only {listed} plan builds checked");
 }

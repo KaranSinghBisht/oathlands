@@ -1,6 +1,7 @@
 //! Offline check of the advisers' plan. Seat 0 is played only by copying `counsel.plan[0]` from its agent view
-//! through `parse_action`, one call per view, while house bots play the other seats. The same seeds are then
-//! played with a house bot in seat 0, for comparison. Every realm is tried as seat 0's pick.
+//! through `parse_action`, one call per view, while house bots play the other seats; it never takes one of
+//! `counsel.decisions` (war, treaties, tribute), which are the agent's own call. The same seeds are then played with
+//! a house bot in seat 0, for comparison. Every realm is tried as seat 0's pick.
 //!
 //! `cargo run --release -p wasm --example counsel_check -- [four-seat] [eight-seat] [eight-seat Large] matches`
 //! `TRACE=1` prints each call seat 0 makes; `LARGEST=<path>` writes the largest view seen to a file.
@@ -24,7 +25,9 @@ struct Outcome {
     /// Plans that said `wait` while the turn was open.
     waits: u32,
     steps: u32,
-    grave: u32,
+    /// Entries seen in `counsel.decisions`, and any decision found in `counsel.plan` (there must be none).
+    decisions: u32,
+    leaked: u32,
     largest_plan: usize,
     largest_view: usize,
 }
@@ -89,6 +92,10 @@ fn spend(plan: &[Value], view: &Value) -> [u64; 3] {
     used
 }
 
+fn is_decision(action: &str) -> bool {
+    matches!(action, "declare_war" | "propose_treaty" | "answer_treaty" | "send_tribute" | "renounce_alliance")
+}
+
 fn within_budget(plan: &[Value], view: &Value) -> bool {
     let used = spend(plan, view);
     let you = &view["you"];
@@ -111,7 +118,8 @@ fn agent_step(state: &mut Box<MatchState>, now: i64, out: &mut Outcome) -> bool 
     let plan = view["counsel"]["plan"].as_array().cloned().unwrap_or_default();
     out.largest_plan = out.largest_plan.max(plan.len());
     out.over_budget += u32::from(!within_budget(&plan, &view));
-    out.grave += plan.iter().filter(|e| e["grave"] == true).count() as u32;
+    out.decisions += view["counsel"]["decisions"].as_array().map_or(0, Vec::len) as u32;
+    out.leaked += plan.iter().filter(|e| is_decision(e["action"].as_str().unwrap_or(""))).count() as u32;
     let Some(first) = plan.first() else { return false };
     let action = first["action"].as_str().expect("action");
     if action == "wait" {
@@ -211,7 +219,7 @@ fn summary(label: &str, results: &[(u32, Outcome)]) {
     let sum = |f: fn(&Outcome) -> f64| results.iter().map(|(_, o)| f(o)).sum::<f64>();
     let max = |f: fn(&Outcome) -> usize| results.iter().map(|(_, o)| f(o)).max().unwrap_or(0);
     println!(
-        "{label}: wins {:.1}%  mean rank {:.2}  mean renown {:.1}  mean cities {:.2}  refused {}  over budget {}  loops {}  open-turn waits {}  steps {}  grave entries seen {}  largest plan {}  largest view {} B",
+        "{label}: wins {:.1}%  mean rank {:.2}  mean renown {:.1}  mean cities {:.2}  refused {}  over budget {}  loops {}  open-turn waits {}  steps {}  decisions seen {}  decisions in plan {}  largest plan {}  largest view {} B",
         100.0 * sum(|o| f64::from(u8::from(o.won))) / n,
         sum(|o| f64::from(o.rank)) / n,
         sum(|o| f64::from(o.renown)) / n,
@@ -221,7 +229,8 @@ fn summary(label: &str, results: &[(u32, Outcome)]) {
         sum(|o| f64::from(o.loops)),
         sum(|o| f64::from(o.waits)),
         sum(|o| f64::from(o.steps)),
-        sum(|o| f64::from(o.grave)),
+        sum(|o| f64::from(o.decisions)),
+        sum(|o| f64::from(o.leaked)),
         max(|o| o.largest_plan),
         max(|o| o.largest_view),
     );

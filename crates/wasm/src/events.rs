@@ -61,6 +61,15 @@ impl Names<'_> {
             realm_of(self.state, seat).to_string()
         }
     }
+
+    /// The possessive: "your" for the viewer, "Ashkar's" for anyone else.
+    fn whose(&self, seat: u8) -> String {
+        if seat == self.viewer {
+            "your".into()
+        } else {
+            format!("{}'s", realm_of(self.state, seat))
+        }
+    }
 }
 
 fn treaty(kind: u16) -> &'static str {
@@ -72,11 +81,36 @@ fn treaty(kind: u16) -> &'static str {
 }
 
 /// The indefinite article for a name: "an" before a vowel sound, "a" otherwise.
-/// The names this precedes are plain nouns ("farm", "academy"), so the first letter decides.
-fn article(name: &str) -> &'static str {
-    match name.chars().next() {
-        Some('a' | 'e' | 'i' | 'o' | 'u' | 'A' | 'E' | 'I' | 'O' | 'U') => "an",
-        _ => "a",
+/// The names this precedes are plain nouns ("farm", "academy") or small numbers ("8-round"), so the first letter
+/// decides, except that 8, 11 and 18 (and 80 to 89) are said with a vowel sound.
+pub fn article(name: &str) -> &'static str {
+    let number = name.split(|c: char| !c.is_ascii_digit()).next().unwrap_or("");
+    let vowel = match name.chars().next() {
+        Some('a' | 'e' | 'i' | 'o' | 'u' | 'A' | 'E' | 'I' | 'O' | 'U') => true,
+        Some('8') => true,
+        _ => matches!(number, "11" | "18"),
+    };
+    if vowel {
+        "an"
+    } else {
+        "a"
+    }
+}
+
+/// A unit count with its display name in the right number ("1 Spear", "3 Spears").
+fn unit_count(state: &MatchState, seat: u8, unit: u8, count: u16) -> String {
+    let realm = state.seats.get(usize::from(seat)).map_or(NONE, |s| s.realm);
+    let unit = usize::from(unit.min(2));
+    let name = if count == 1 { strings::unit_name_one(realm, unit) } else { strings::unit_name(realm, unit) };
+    format!("{count} {name}")
+}
+
+/// Names joined for a sentence: "A", "A and B", "A, B and C".
+fn listed(names: &[&str]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => (*one).to_string(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
     }
 }
 
@@ -106,20 +140,14 @@ pub fn sentence(state: &MatchState, e: &Event, viewer: u8) -> String {
         BATTLE_WON => format!("{who} defeated {other} at {at}, losing {lost} and killing {killed}."),
         BATTLE_LOST => format!("{who} was repulsed by {other} at {at}, losing {lost} and killing {killed}."),
         CITY_CAPTURED => format!("{who} captured {} from {other} (+{} Renown).", city_at(state, e.tile), e.a),
-        PILLAGED => format!("{who} burned {other}'s holding at {at} for {} gold.", e.a),
-        RECRUITED => format!(
-            "{who} raised {} {} at {}.",
-            e.a,
-            strings::unit_name(state.seats[usize::from(e.seat.min(7))].realm, usize::from(e.other.min(2))),
-            city_at(state, e.tile)
-        ),
+        PILLAGED => format!("{who} burned {} holding at {at} for {} gold.", names.whose(e.other), e.a),
+        RECRUITED => format!("{who} raised {} at {}.", unit_count(state, e.seat, e.other, e.a), city_at(state, e.tile)),
         BUILT => built(state, e, who, &at),
         CITY_FOUNDED => format!("{who} founded {} at {at}.", bots::names::city_name(state, e.other)),
-        CITY_UPGRADED => format!(
-            "{who} grew {} into a {}.",
-            city_at(state, e.tile),
-            strings::get(&strings::CITY_LEVELS, usize::from(e.a.saturating_sub(1)))
-        ),
+        CITY_UPGRADED => {
+            let level = strings::get(&strings::CITY_LEVELS, usize::from(e.a.saturating_sub(1)));
+            format!("{who} grew {} into {} {level}.", city_at(state, e.tile), article(level))
+        }
         RESEARCHED => format!("{who} learned {}.", tech_name(e.other, e.a)),
         AGE_ADVANCED => format!(
             "{who} entered the {}.",
@@ -154,13 +182,16 @@ fn diplomatic(state: &MatchState, e: &Event, names: &Names, who: &str, other: &s
     match e.kind {
         TREATY_OFFERED => format!("{who} offered {other} {}.", treaty(e.a)),
         TREATY_SIGNED => format!("{who} and {other} swore {}.", treaty(e.a)),
-        TREATY_REFUSED => format!("{who} refused {}'s offer of {}.", other, treaty(e.a)),
+        TREATY_REFUSED => format!("{who} refused {} offer of {}.", names.whose(e.other), treaty(e.a)),
         WAR_DECLARED => format!("{who} declared war on {other}."),
         OATH_BROKEN => format!("{who} broke its oath to {other} and declared war (-{} Renown).", e.a),
-        ALLIANCE_RENOUNCED => format!("{who} renounced its alliance with {other}; a {}-round truce follows.", e.a),
+        ALLIANCE_RENOUNCED => {
+            let rounds = format!("{}-round", e.a);
+            format!("{who} renounced its alliance with {other}; {} {rounds} truce follows.", article(&rounds))
+        }
         TRIBUTE_SENT => format!("{who} sent {} {} to {other} as tribute.", e.a, resource(e.tile)),
         TRADED => format!("{who} bought {} {} at market.", e.a, resource(u16::from(e.other))),
-        RUIN_TAKEN if e.other == 5 => format!("{who} found {} spears in a ruin at {at}.", e.a),
+        RUIN_TAKEN if e.other == 5 => format!("{who} found {} in a ruin at {at}.", unit_count(state, e.seat, FOOT as u8, e.a)),
         RUIN_TAKEN => format!("{who} took {} {} from a ruin at {at}.", e.a, resource(u16::from(e.other))),
         FIRST_CONTACT => format!("{who} met {other} at {at}."),
         REALM_ELIMINATED => format!("{who} has fallen."),
@@ -176,11 +207,13 @@ fn diplomatic(state: &MatchState, e: &Event, names: &Names, who: &str, other: &s
 fn won(state: &MatchState, e: &Event, names: &Names) -> String {
     let how = strings::get(&strings::VICTORY_IDS, usize::from(e.a));
     if state.header.mode == BANNERS && e.other != NONE {
-        let members: Vec<String> = (0..state.seat_count() as u8)
-            .filter(|&s| state.seats[usize::from(s)].team == e.other)
-            .map(|s| names.of(s))
-            .collect();
-        return format!("The banner of {} won the crown by {how}.", members.join(" and "));
+        let team: Vec<u8> = (0..state.seat_count() as u8).filter(|&s| state.seats[usize::from(s)].team == e.other).collect();
+        let others: Vec<&str> = team.iter().filter(|&&s| s != names.viewer).map(|&s| realm_of(state, s)).collect();
+        return match (team.contains(&names.viewer), others.is_empty()) {
+            (true, true) => format!("Your banner won the crown by {how}."),
+            (true, false) => format!("Your banner, with {}, won the crown by {how}.", listed(&others)),
+            (false, _) => format!("The banner of {} won the crown by {how}.", listed(&others)),
+        };
     }
     if e.seat == NONE {
         return "The match ended without a sovereign.".into();

@@ -56,7 +56,7 @@ pub fn you(state: &MatchState, seat: u8) -> Value {
         "councilLeft": COUNCIL_ACTIONS.saturating_sub(realm.council_used),
         "councilUsed": realm.council_used != 0,
         "diplomacyLeft": realm.diplomacy_left,
-        "turnEnded": realm.ended != 0,
+        "turnEnded": text::turn_ended(state, seat),
         "stock": text::stock(realm.stock),
         "income": text::signed(net),
         "renown": engine::renown(state, seat),
@@ -84,7 +84,6 @@ fn realm_row(state: &MatchState, viewer: u8, s: u8, ranks: &[u8; MAX_SEATS]) -> 
     let me = s == viewer;
     let entry = &state.stances[usize::from(viewer)][usize::from(s)];
     let met = me || entry.kind != UNMET;
-    let finished = state.header.phase == FINISHED || state.seats[usize::from(s)].status != ALIVE;
     let mut row = json!({
         "seat": s,
         "callsign": text::callsign(state, s),
@@ -98,7 +97,11 @@ fn realm_row(state: &MatchState, viewer: u8, s: u8, ranks: &[u8; MAX_SEATS]) -> 
         "age": state.realms[usize::from(s)].age,
         "cities": text::city_count(state, s),
         "oathsBroken": state.realms[usize::from(s)].oaths_broken,
-        "finished": finished,
+        // The match is over, not this seat: Byte settles a roster row once it reads `finished`.
+        "finished": state.header.phase == FINISHED,
+        "turnEnded": text::turn_ended(state, s),
+        "team": text::seat_or_null(state.seats[usize::from(s)].team),
+        "steward": text::stewarded(state, s),
     });
     if !me && sees_met_stock(state, viewer, s) {
         row["stock"] = text::stock(state.realms[usize::from(s)].stock);

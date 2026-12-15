@@ -9,6 +9,8 @@ pub use realms::*;
 /// Agent-facing unit IDs, indexed like the engine units (0 foot, 1 bow, 2 horse).
 pub const UNIT_IDS: [&str; 3] = ["spears", "archers", "riders"];
 pub const UNIT_NAMES: [&str; 3] = ["Spears", "Archers", "Riders"];
+/// One unit of each kind ("raised 1 Spear").
+pub const UNIT_NAMES_ONE: [&str; 3] = ["Spear", "Archer", "Rider"];
 
 pub const RESOURCE_IDS: [&str; 5] = ["grain", "timber", "iron", "gold", "lore"];
 
@@ -163,6 +165,14 @@ pub fn unit_name(realm: u8, unit: usize) -> &'static str {
     }
 }
 
+/// The display name of one unit for a realm, honouring its unique unit ("1 Windrider").
+pub fn unit_name_one(realm: u8, unit: usize) -> &'static str {
+    match UNIQUE_UNITS_ONE.get(usize::from(realm)) {
+        Some(&(index, name)) if index == unit => name,
+        _ => get(&UNIT_NAMES_ONE, unit),
+    }
+}
+
 pub fn realm_name(realm: u8) -> &'static str {
     get(&REALM_NAMES, usize::from(realm))
 }
@@ -188,6 +198,11 @@ mod tests {
         }
         assert_eq!(unit_name(3, 2), "Windriders");
         assert_eq!(unit_name(3, 0), "Spears");
+        assert_eq!(unit_name_one(3, 2), "Windrider");
+        assert_eq!(unit_name_one(3, 0), "Spear");
+        for realm in 0..8 {
+            assert_eq!(UNIQUE_UNITS_ONE[realm].0, UNIQUE_UNITS[realm].0, "the same unit in both tables");
+        }
         assert_eq!(city_name(0, 0), "Goldmere");
     }
 

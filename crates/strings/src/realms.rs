@@ -42,6 +42,18 @@ pub const UNIQUE_UNITS: [(usize, &str); 8] = [
     (2, "Veilblades"),
 ];
 
+/// One of each realm's unique unit, indexed like `UNIQUE_UNITS`.
+pub const UNIQUE_UNITS_ONE: [(usize, &str); 8] = [
+    (0, "Free Blade"),
+    (0, "Holdguard"),
+    (1, "Yew Warden"),
+    (2, "Windrider"),
+    (1, "Lamplighter"),
+    (0, "Tideman"),
+    (0, "Levy"),
+    (2, "Veilblade"),
+];
+
 pub const REALM_POWERS: [&[&str]; 8] = [
     &[
         "Markets give +2 more gold and trade routes +1 more",
@@ -88,16 +100,18 @@ pub const REALM_POWERS: [&[&str]; 8] = [
     ],
 ];
 
-/// Realms for a first-time ruler, most forgiving first, with the reason the advisers give in the lobby.
+/// Realms for a first-time ruler, with the reason the advisers give in the lobby. Ordered by how well a seat that
+/// follows the advisers finishes with each realm (mean rank over 500 four-seat Skirmish matches per realm, the same
+/// order in both seat orders; `.omc/audit2/adviser-quality/realms-final*.md`, Dec 15), best first.
 pub const NEWCOMER_REALMS: [(u8, &str); 8] = [
     (6, "Halloway: cheap Levy, richer farms and an extra city; hard to starve"),
-    (1, "Dunmarrow: cheap walls and Holdguard; forgiving when attacked"),
     (4, "Vesperine: more lore and double ruin rewards; steady growth"),
-    (5, "Saltreach: coastal cities earn gold; armies may cross water"),
-    (2, "Thistlemere: strong archers, and armies hide in forest"),
     (7, "Morrowveil: sees every treaty and the stock of realms it meets"),
-    (3, "Ashkar: fast riders and double pillage; for a raider"),
+    (2, "Thistlemere: strong archers, and armies hide in forest"),
     (0, "Aurevane: rich in gold, but its Free Blades eat gold"),
+    (1, "Dunmarrow: cheap walls and Holdguard; forgiving when attacked"),
+    (3, "Ashkar: fast riders and double pillage; for a raider"),
+    (5, "Saltreach: coastal cities earn gold; armies may cross water"),
 ];
 
 /// Eight city names per realm, capital first.

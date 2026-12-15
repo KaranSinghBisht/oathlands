@@ -9,44 +9,70 @@ use serde_json::{json, Value};
 use crate::events;
 use crate::text::{self, tile};
 
-const CHRONICLE_LINES: usize = 8;
+/// Chronicle lines in a view that fits the size budget (`budget::fit` asks for fewer when it does not).
+pub const CHRONICLE_LINES: usize = 8;
 
+/// Research and the next age with their costs. Once the Council action is spent they stay listed, not affordable
+/// this round, with `usedThisRound` set, so the agent can plan next round's choice from the same numbers.
 pub fn council(state: &MatchState, seat: u8, now: i64) -> Value {
     let realm = &state.realms[usize::from(seat)];
-    if realm.council_used >= COUNCIL_ACTIONS {
-        return json!({
-            "research": [],
-            "nextAge": Value::Null,
-            "note": "You have used this round's Council action; research or advance an age next round.",
-        });
-    }
+    let used = realm.council_used >= COUNCIL_ACTIONS;
+    let note = if used {
+        json!("You have used this round's Council action; research or advance an age next round.")
+    } else {
+        Value::Null
+    };
     let research: Vec<Value> = (0..4u8)
         .filter_map(|track| {
             let cost = research_cost(state, seat, track)?;
             let level = usize::from(realm.techs[usize::from(track)]);
-            Some(json!({
+            let verdict = check(state, seat, &Order::Research { track }, now);
+            let mut row = json!({
                 "track": strings::TRACK_IDS[usize::from(track)],
                 "tech": strings::TECH_IDS[usize::from(track)][level],
                 "name": strings::TECH_NAMES[usize::from(track)][level],
                 "cost": cost,
-                "affordable": check(state, seat, &Order::Research { track }, now).is_ok(),
+                "affordable": verdict.is_ok(),
                 "gives": strings::TECH_EFFECTS[usize::from(track)][level],
-            }))
+            });
+            explain(&mut row, realm.stock, &[0, 0, 0, 0, cost], verdict);
+            Some(row)
         })
         .collect();
-    let next = next_age(state, seat).map_or(Value::Null, |(needed, cost)| {
+    json!({ "research": research, "nextAge": next_age_entry(state, seat, now), "note": note, "usedThisRound": used })
+}
+
+/// The next age: its tech requirement, cost, whether `advance_age` would be accepted, and the stock it lacks.
+fn next_age_entry(state: &MatchState, seat: u8, now: i64) -> Value {
+    let realm = &state.realms[usize::from(seat)];
+    next_age(state, seat).map_or(Value::Null, |(needed, cost)| {
         let techs: u16 = realm.techs.iter().map(|&t| u16::from(t)).sum();
         let age = usize::from(realm.age);
-        json!({
+        let verdict = check(state, seat, &Order::AdvanceAge, now);
+        let mut entry = json!({
             "age": age + 1,
             "name": strings::get(&strings::AGE_NAMES, age),
             "needsTechs": format!("{} of {needed}", techs.min(u16::from(needed))),
             "cost": text::cost_text(&cost),
-            "ready": check(state, seat, &Order::AdvanceAge, now).is_ok(),
+            "ready": verdict.is_ok(),
             "gives": strings::get(&strings::AGE_GIVES, age),
-        })
-    });
-    json!({ "research": research, "nextAge": next, "note": Value::Null })
+        });
+        explain(&mut entry, realm.stock, &cost, verdict);
+        entry
+    })
+}
+
+/// Adds why a Council option cannot be taken now: `cannotAfford` for the stock it lacks ("need 3 more lore") and
+/// `blocked` for anything else (the Council action used, the techs an age needs, the turn ended). An option that
+/// is not available always carries at least one of them.
+fn explain(entry: &mut Value, stock: [u32; 5], cost: &[u16; 5], verdict: Result<(), RuleError>) {
+    let Err(err) = verdict else { return };
+    if let Some(need) = text::shortfall(stock, cost) {
+        entry["cannotAfford"] = json!(need);
+    }
+    if let Some(reason) = super::reasons::council_blocked(&err) {
+        entry["blocked"] = json!(reason);
+    }
 }
 
 pub fn sightings(state: &MatchState, seat: u8) -> Vec<Value> {
@@ -213,22 +239,28 @@ fn in_sight(state: &MatchState, seat: u8, sight: &TileSet, e: &Event) -> bool {
     !matches!(e.kind, MOVED | EXPLORED) || usize::from(e.seat) >= MAX_SEATS || march_seen(state, seat, e.seat, e.tile)
 }
 
-/// Recent events that involve the seat or happened inside its sight, as sentences.
-pub fn chronicle(state: &MatchState, seat: u8) -> Vec<String> {
+/// Whether the event tells the seat something it did not do itself: another realm acting on it, a first contact,
+/// a realm falling or the match ending.
+fn addressed(seat: u8, e: &Event) -> bool {
+    use engine::event::{FIRST_CONTACT, MATCH_WON, REALM_ELIMINATED};
+    (events::other_is_seat(e.kind) && e.other == seat)
+        || (e.kind == FIRST_CONTACT && e.seat == seat)
+        || matches!(e.kind, REALM_ELIMINATED | MATCH_WON)
+}
+
+/// Recent events that involve the seat or happened inside its sight, as sentences, oldest first. Lines addressed
+/// to the seat from this round or the last are kept before the newest others: one busy round of marches and
+/// builds would otherwise push a first contact or a declaration of war out of the list before the agent reads it.
+pub fn chronicle(state: &MatchState, seat: u8, lines: usize) -> Vec<String> {
     let sight = engine::sight(state, seat);
-    let mut lines: Vec<String> = events::ring(state)
-        .iter()
-        .rev()
+    let mut picked: Vec<Event> = events::ring(state)
+        .into_iter()
         .filter(|e| e.kind != TURN_ENDED && e.kind != ROUND_ADVANCED)
-        .filter(|e| {
-            e.seat == seat
-                || (events::other_is_seat(e.kind) && e.other == seat)
-                || in_sight(state, seat, &sight, e)
-                || matches!(e.kind, engine::event::REALM_ELIMINATED | engine::event::MATCH_WON)
-        })
-        .take(CHRONICLE_LINES)
-        .map(|e| format!("Round {}: {}", e.round, events::sentence(state, e, seat)))
+        .filter(|e| e.seat == seat || addressed(seat, e) || in_sight(state, seat, &sight, e))
         .collect();
-    lines.reverse();
-    lines
+    let recent = |e: &Event| e.round.saturating_add(1) >= state.header.round;
+    picked.sort_by_key(|e| (!(recent(e) && addressed(seat, e)), core::cmp::Reverse(e.seq)));
+    picked.truncate(lines);
+    picked.sort_by_key(|e| e.seq);
+    picked.iter().map(|e| format!("Round {}: {}", e.round, events::sentence(state, e, seat))).collect()
 }

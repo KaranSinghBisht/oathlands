@@ -140,6 +140,8 @@ fn realms(state: &MatchState) -> Vec<Value> {
                 "oathsBroken": realm.oaths_broken,
                 "stock": text::stock(realm.stock),
                 "techs": text::techs(realm.techs),
+                "turnEnded": text::turn_ended(state, s),
+                "steward": text::stewarded(state, s),
             })
         })
         .collect()

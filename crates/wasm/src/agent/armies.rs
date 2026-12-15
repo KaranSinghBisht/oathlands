@@ -1,4 +1,5 @@
-//! The seat's armies with every legal destination: kind, target and, for attacks, the exact preview.
+//! The seat's armies with every legal destination: kind, target and, for attacks, the exact preview. An army that
+//! stands in one of the seat's cities is that city's `garrison`, not more units: `inCity` names the city.
 use engine::data::*;
 use engine::orders::MoveKind;
 use engine::round::supplied;
@@ -11,26 +12,53 @@ use crate::text::{self, tile};
 const MAX_MOVES: usize = 12;
 const MAX_RANGE: u8 = 5;
 
-pub fn armies(state: &MatchState, seat: u8, now: i64) -> Vec<Value> {
+/// The seat's armies. With `open` false (the match is over, or the seat's result is final) only the facts are given:
+/// no moves, no founding and no note about the next round turn.
+pub fn armies(state: &MatchState, seat: u8, now: i64, open: bool) -> Vec<Value> {
     (0..MAX_ARMIES as u8)
         .filter(|&a| {
             let army = &state.armies[usize::from(a)];
             army.owner == seat && army.units.iter().any(|&u| u > 0)
         })
-        .map(|a| army(state, seat, a, now))
+        .map(|a| army(state, seat, a, now, open))
         .collect()
 }
 
-fn army(state: &MatchState, seat: u8, id: u8, now: i64) -> Value {
+fn army(state: &MatchState, seat: u8, id: u8, now: i64, open: bool) -> Value {
     let a = &state.armies[usize::from(id)];
-    json!({
+    let supplied = supplied(state, id);
+    let found = open && check(state, seat, &Order::FoundCity { army: id }, now).is_ok();
+    let mut value = json!({
         "id": id,
         "tile": tile(state, a.tile),
+        "inCity": in_city(state, seat, a.tile),
         "units": text::units(a.units),
-        "supplied": supplied(state, id),
-        "canFoundCity": check(state, seat, &Order::FoundCity { army: id }, now).is_ok(),
-        "moves": moves(state, seat, id, now),
-    })
+        "supplied": supplied,
+        "canFoundCity": found,
+        "moves": if open { moves(state, seat, id, now) } else { Vec::new() },
+    });
+    if !open {
+        return value;
+    }
+    if !found {
+        value["cannotFound"] = json!(super::reasons::cannot_found(state, seat, id, now));
+    }
+    if !supplied {
+        // Attrition is judged where the army stands when the round turns, not where it is now.
+        value["attrition"] = json!("loses 1 unit if still out of supply when the round turns");
+    }
+    value
+}
+
+/// The id of the seat's own city on this tile, whose `garrison` counts this army.
+fn in_city(state: &MatchState, seat: u8, t: u16) -> Value {
+    let slot = state.tiles[usize::from(t)].city;
+    let own = state.cities.get(usize::from(slot)).is_some_and(|c| c.owner == seat && c.level != 0);
+    if own {
+        json!(slot)
+    } else {
+        Value::Null
+    }
 }
 
 /// Legal destinations for a whole-army move, most relevant first, at most `MAX_MOVES`.
@@ -115,15 +143,30 @@ fn target(state: &MatchState, to: u16) -> String {
     }
 }
 
+fn result(p: &engine::Preview) -> &'static str {
+    if p.attacker_wins {
+        "win"
+    } else {
+        "lose"
+    }
+}
+
+/// The exact battle for the whole army (`share: all`, said in `share`). When sending half is legal and ends the
+/// other way, `halfResult` says so: the preview does not hold for a split.
 fn attack(state: &MatchState, id: u8, to: u16, at: String) -> Value {
     let mut value = json!({ "to": at, "kind": "attack", "target": target(state, to) });
     if let Some(p) = engine::battle_preview(state, id, to) {
         value["preview"] = json!({
-            "result": if p.attacker_wins { "win" } else { "lose" },
+            "result": result(&p),
             "yourLosses": p.attacker_losses,
             "theirLosses": p.defender_losses,
             "power": format!("{} vs {}", p.attacker_power, p.defender_power),
+            "share": "all",
         });
+        let half = engine::battle::battle_preview_half(state, id, to, true);
+        if let Some(h) = half.filter(|h| h.attacker_wins != p.attacker_wins) {
+            value["preview"]["halfResult"] = json!(result(&h));
+        }
     }
     value
 }

@@ -1,6 +1,10 @@
-//! `counsel`: the advisers' plan for the rest of the turn as manifest actions with exact string
-//! parameters, and up to three notes. Every plan entry goes through `parse_action` on the state as it will be
-//! once the entries before it are applied, so copying the entries in order is always a legal call.
+//! `counsel`: the advisers' advice for the rest of the turn as manifest actions with exact string parameters, and up
+//! to three notes. It comes in two lists. `plan` holds only the routine steps `follow_counsel` carries out (Orders,
+//! Council, trade, the closing `end_turn`, or the lobby's pick and wait). `decisions` holds what is the agent's own
+//! call (war, treaty offers and answers, tribute, renouncing an alliance), in the advisers' order of preference.
+//! Every plan entry goes through `parse_action` on the state as it will be once the plan entries before it are
+//! applied with none of the decisions taken, so copying the plan in order is always a legal call. Each decision is
+//! legal on the state as read, taken in the listed order.
 use engine::*;
 use serde_json::{json, Map, Value};
 
@@ -9,48 +13,61 @@ use crate::{orders, text};
 
 pub fn counsel(state: &MatchState, seat: u8, now: i64) -> Value {
     let mut notes = Vec::new();
-    bots::counsel(state, seat, &mut notes);
-    if let Some(note) = lobby_note(state) {
+    // A seat whose result is final (steward, fallen, match over) gets no advice: it can no longer act.
+    if super::status(state, seat).0 == "alive" {
+        bots::counsel(state, seat, &mut notes);
+    }
+    if let Some(note) = lobby_note(state, seat) {
         notes.insert(0, note);
     }
-    json!({ "plan": plan(state, seat, now), "notes": notes })
+    let (plan, decisions) = advice(state, seat, now);
+    json!({ "plan": plan, "decisions": decisions, "notes": notes })
 }
 
-/// In the lobby, how many agents are still awaited and that house bots take any seat still empty when the wait ends.
-fn lobby_note(state: &MatchState) -> Option<String> {
+
+/// In the lobby: how many agents are still awaited and what happens to their seats when the wait ends, and, for a
+/// seat without a realm, that one is chosen for it at the start. The engine gives every seat still empty to a house
+/// bot when the match starts, even with bots switched off, so the note says so in those words.
+fn lobby_note(state: &MatchState, seat: u8) -> Option<String> {
     if state.header.phase != LOBBY {
         return None;
     }
     let joined = state.seats.iter().filter(|s| s.kind == AGENT).count();
-    let required = usize::from(state.header.agents_required);
-    let left = required.saturating_sub(joined);
+    let left = usize::from(state.header.agents_required).saturating_sub(joined);
+    let unpicked = state.seats.get(usize::from(seat)).is_some_and(|s| s.realm == NONE);
+    let assign = if unpicked { " Pick a realm before the start, or one is chosen for you." } else { "" };
     if left == 0 {
-        return None;
+        return unpicked.then(|| assign.trim_start().to_string());
     }
-    Some(format!(
-        "Waiting for {left} more agent{} to join; house bots take any seat still empty when the wait ends.",
-        if left == 1 { "" } else { "s" }
-    ))
+    let plural = if left == 1 { "" } else { "s" };
+    let fill = if state.header.bots_fill != 0 {
+        "house bots take any seat still empty when the wait ends."
+    } else {
+        "bots are off, but a seat still empty when the wait ends goes to a house bot."
+    };
+    Some(format!("Waiting for {left} more agent{plural} to join; {fill}{assign}"))
 }
 
-/// The plan for the seat right now: lobby pick, a wait, the rest of the turn, or nothing once it is over.
-pub fn plan(state: &MatchState, seat: u8, now: i64) -> Vec<Value> {
+/// The plan and the decisions for the seat right now: lobby pick, a wait, the rest of the turn, or nothing once it
+/// is over. Only an open turn has decisions.
+pub fn advice(state: &MatchState, seat: u8, now: i64) -> (Vec<Value>, Vec<Value>) {
     let i = usize::from(seat);
     let Some(s) = state.seats.get(i).filter(|_| i < state.seat_count()) else {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     };
-    match state.header.phase {
+    let plan = match state.header.phase {
         LOBBY if usize::from(s.realm) >= strings::REALM_NAMES.len() => {
-            let mut out: Vec<Value> = pick(state).into_iter().collect();
+            let mut out: Vec<Value> = pick(state, seat).into_iter().collect();
             out.push(wait(&lobby_wait_reason(state)));
             out
         }
         LOBBY | GENERATING => vec![wait("the match is about to start")],
         PLAYING if s.status != ALIVE => Vec::new(),
         PLAYING if state.realms[i].ended != 0 => vec![wait("your turn is ended; the next round brings fresh orders")],
-        PLAYING => turn(state, seat, now),
+        PLAYING => return turn(state, seat, now),
         _ => Vec::new(),
-    }
+    };
+    (plan, Vec::new())
 }
 
 fn entry(action: &str, params: Map<String, Value>, because: &str, grave: bool) -> Value {
@@ -78,32 +95,58 @@ fn lobby_wait_reason(state: &MatchState) -> String {
     }
 }
 
-/// The most forgiving realm still free.
-fn pick(state: &MatchState) -> Option<Value> {
-    let taken = |realm: u8| state.seats[..state.seat_count()].iter().any(|s| s.realm == realm);
-    let (realm, because) = strings::NEWCOMER_REALMS.iter().copied().find(|&(r, _)| !taken(r))?;
+/// A forgiving realm still free. Agents that have not picked are each offered a different one (the first unpicked
+/// agent the most forgiving, the next the one after), so two agents that follow the plan at the same moment do not
+/// both send the same realm, which refuses the slower one.
+fn pick(state: &MatchState, seat: u8) -> Option<Value> {
+    let seats = &state.seats[..state.seat_count()];
+    let taken = |realm: u8| seats.iter().any(|s| s.realm == realm);
+    let free: Vec<(u8, &str)> = strings::NEWCOMER_REALMS.iter().copied().filter(|&(r, _)| !taken(r)).collect();
+    let ahead = seats[..usize::from(seat).min(seats.len())].iter().filter(|s| s.kind == AGENT && s.realm == NONE).count();
+    let &(realm, because) = free.get(ahead).or(free.first())?;
     let mut params = Map::new();
     params.insert("realm".into(), json!(strings::realm_name(realm)));
     Some(entry("pick_realm", params, because, false))
 }
 
-fn turn(state: &MatchState, seat: u8, now: i64) -> Vec<Value> {
-    let mut sim = engine::boxed_zeroed();
-    *sim = *state;
-    let mut out = Vec::new();
+/// The advisers' orders sorted into the plan and the decisions. Each list is replayed on its own copy of the state
+/// (the plan never sees a decision applied), and an entry that does not read back or apply there is left out.
+fn turn(state: &MatchState, seat: u8, now: i64) -> (Vec<Value>, Vec<Value>) {
+    let (mut routine, mut chosen) = (engine::boxed_zeroed(), engine::boxed_zeroed());
+    *routine = *state;
+    *chosen = *state;
+    let (mut plan, mut decisions) = (Vec::new(), Vec::new());
     for advice in bots::advise(state, seat, now) {
-        let Some((action, params)) = action_of(&sim, advice.order) else {
+        // The planner's own test, so the split here and the order it plans in cannot drift apart.
+        let decision = bots::is_decision(&advice.order);
+        let (sim, list) = if decision { (&mut chosen, &mut decisions) } else { (&mut routine, &mut plan) };
+        let Some((action, params)) = action_of(sim, advice.order) else {
             continue;
         };
-        if !parses_to(&sim, seat, action, &params, &advice.order) || apply(&mut sim, seat, advice.order, now).is_err() {
+        if !parses_to(sim, seat, action, &params, &advice.order) || apply(sim, seat, advice.order, now).is_err() {
             continue;
         }
-        out.push(entry(action, params, &advice.because, advice.grave));
+        list.push(entry(action, params, &advice.because, advice.grave));
     }
-    if out.is_empty() {
-        out.push(wait("nothing can be done until the round turns"));
+    if plan.is_empty() {
+        plan.push(wait("nothing can be done until the round turns"));
     }
-    out
+    (plan, decisions)
+}
+
+/// The (tile, improvement) of every `build` step in a counsel's plan, for the cities' `canBuild`.
+pub fn planned_builds(state: &MatchState, counsel: &Value) -> Vec<(u16, u8)> {
+    counsel["plan"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|e| e["action"] == "build")
+        .filter_map(|e| {
+            let t = bots::names::parse_tile(state, e["params"]["tile"].as_str()?)?;
+            let what = strings::IMPROVEMENT_IDS.iter().position(|&id| e["params"]["what"] == id)?;
+            Some((t, what as u8))
+        })
+        .collect()
 }
 
 /// Whether the agent-facing call reads back as exactly this order.

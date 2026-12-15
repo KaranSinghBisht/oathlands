@@ -227,6 +227,9 @@ fn the_budget_left_this_round_is_spelled_out() {
     let v = agent(&state, 0);
     assert_eq!(v["you"]["councilLeft"], 0);
     assert_eq!(v["you"]["turnEnded"], true);
-    assert_eq!(v["council"]["research"], json!([]));
+    assert_eq!(v["council"]["usedThisRound"], true);
+    let research = v["council"]["research"].as_array().unwrap();
+    assert!(!research.is_empty(), "the costs stay listed once the Council action is used");
+    assert!(research.iter().all(|t| t["affordable"] == false));
     assert!(v["council"]["note"].as_str().unwrap().contains("used this round's Council action"));
 }
