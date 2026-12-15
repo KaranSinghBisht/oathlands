@@ -1,7 +1,8 @@
 import { type PublicKey, type VersionedTransactionResponse } from "@solana/web3.js";
 import { programId } from "./config.ts";
-import { reportError } from "./http.ts";
+import { HttpError, reportError } from "./http.ts";
 import { ACCOUNT_SIZE, HEADER_SIZE, matchAddress, matchHeader, validAccount, type Match } from "./program.ts";
+import { allow, allowListing } from "./pace.ts";
 import { rpc } from "./rpc.ts";
 
 type Summary = { matchId: string; phase: string; round: number; roundsTotal: number; seats: number };
@@ -27,7 +28,8 @@ function findMatch(address: string, tx: VersionedTransactionResponse) {
 
 type Header = { pubkey: PublicKey; address: string; header: Buffer };
 let headerCache: { expires: number; fetchedAt: number; value: Promise<Header[]> } | undefined;
-const OPEN_WINDOW_SECONDS = 2 * 60 * 60;
+/** A match counts as open while unfinished and joined or advanced within this window. */
+export const OPEN_WINDOW_SECONDS = 30 * 60;
 
 /** Every match account's header, newest activity first; one RPC call shared for 15 s. */
 function headers(deadline: number) {
@@ -45,20 +47,25 @@ function headers(deadline: number) {
 }
 
 /**
- * Matches still in play (lobby, map generation or rounds) that moved in the last two hours, and when the listing
- * was read (it is shared for 15 s).
+ * Matches still in play (lobby, map generation or rounds) that moved in the last 30 minutes, when the listing was
+ * read (it is shared for 15 s), and how soon the least recently touched one leaves the window if nothing touches it.
  */
-export async function openMatchCount(deadline: number): Promise<{ open: number; fetchedAt: number }> {
+export async function openMatchCount(deadline: number) {
   const now = BigInt(Math.floor(Date.now() / 1_000));
   const { value, fetchedAt } = headers(deadline);
   const open = (await value).filter(({ header }) => matchHeader(header).phase !== "finished" &&
-    now - touched(header) < BigInt(OPEN_WINDOW_SECONDS)).length;
-  return { open, fetchedAt };
+    now - touched(header) < BigInt(OPEN_WINDOW_SECONDS));
+  const oldest = open.at(-1);
+  const freesInSeconds = oldest ? Number(touched(oldest.header) + BigInt(OPEN_WINDOW_SECONDS) - now) : 0;
+  return { open: open.length, fetchedAt, freesInSeconds };
 }
 
 async function list(deadline: number): Promise<Summary[]> {
   const recent = (await headers(deadline).value).slice(0, 16);
-  const unknown = recent.filter(row => !known.has(row.address)).slice(0, 6);
+  // Spectator notes share the instance's listing budget, so the list takes at most 2 of it a window; a match left
+  // out now is named on a later read.
+  const unknown = recent.filter(row => !known.has(row.address)).slice(0, 6)
+    .filter(() => allow("match-list-listing", 2, 10_000) && allowListing());
   if (unknown.length) {
     const signatures = await Promise.all(unknown.map(async row => {
       const history = await rpc(deadline, conn => conn.getSignaturesForAddress(row.pubkey, { limit: 3 }));
@@ -91,12 +98,15 @@ function touched(header: Buffer) {
   return round > join ? round : join;
 }
 
+/** Recent match summaries, shared for 15 s. A failed read is not kept: it answers 503 and the next call reads again. */
 export function recentMatches(deadline: number) {
   if (listing && listing.expires > Date.now()) return listing.value;
-  const value = list(Math.min(deadline, Date.now() + 3_000)).catch(error => {
+  const entry = { expires: Date.now() + 15_000, value: Promise.resolve<Summary[]>([]) };
+  entry.value = list(Math.min(deadline, Date.now() + 3_000)).catch(error => {
+    if (listing === entry) listing = undefined;
     reportError("match-list", error);
-    return [];
+    throw new HttpError(503, "The match list could not be read from the chain. Wait 5 seconds, then repeat this GET.");
   });
-  listing = { expires: Date.now() + 15_000, value };
-  return value;
+  listing = entry;
+  return entry.value;
 }

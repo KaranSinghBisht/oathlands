@@ -1,572 +1,272 @@
+/**
+ * The strike rule (decisions 1 to 4 of the Dec 15 fix round): one free refusal, then one routine adviser step; a
+ * crank before every reply; lenient guards; every action holding like `wait` once the turn has ended.
+ */
 import assert from "node:assert/strict";
-import { test, type TestContext } from "node:test";
-import { Keypair, VersionedTransaction } from "@solana/web3.js";
-import idl from "../../idl/realms.json" with { type: "json" };
+import { test } from "node:test";
 import wasm from "../../wasm/node/oathlands.js";
-import type { Context } from "./agent-view.ts";
+import {
+  advise, apply, counted, exhaust, lobbyMatch, now, planOf, playingMatch, reply, rig, YOUR_TURN,
+} from "./agent.fixture.ts";
 
-process.env.PROGRAM_ID ??= "Hv4RYJm87qQbCvKkXm4CeJMbCwzfnoL6ebF6MmJ9nu3Z";
-process.env.SOLANA_RPC_URL = "http://rpc.test";
-const payer = Keypair.generate();
-process.env.RELAY_FEE_PAYER = JSON.stringify([...payer.secretKey]);
-
-const { act, agentView, getState } = await import("./agent.ts");
-const { counselPlan, report } = await import("./counsel.ts");
-const { chooseStep, phrase } = await import("./fallback.ts");
+const { act } = await import("./agent.ts");
+const { report } = await import("./counsel.ts");
+const { phrase } = await import("./fallback.ts");
 const { setLogSink } = await import("./log.ts");
-const { memoText, step } = await import("./memo.ts");
-const { ix, matchAddress } = await import("./program.ts");
-const { localMetrics } = await import("./rpc.ts");
 
-type Rpc = { method: string; params: unknown[] };
-const calls: Rpc[] = [];
-const hash = Keypair.generate().publicKey.toBase58();
-const disc = Buffer.from(idl.accounts[0].discriminator);
-let submissionUnavailable = false;
-let failConfirmation = false;
-let failRead = false;
-let accountState: Buffer = Buffer.alloc(0);
+const ROUTINE = new Set(["move", "recruit", "build", "found_city", "upgrade_city", "research", "advance_age"]);
+const routineOf = (state: Buffer) => planOf(state).find(step => !step.grave && ROUTINE.has(step.action))!;
+const step = (s: { action: string; params: Record<string, string>; because?: string | null }) =>
+  ({ action: s.action, params: s.params, because: s.because ?? null, grave: false });
+const WARNING = "If your next call also does nothing, your advisers will take one step for you.";
+const NO_ARMY = "You have no army 40; armies[] lists your army ids. Nothing was done.";
+/** A first strike on an open turn also says what a second one would do. */
+const NO_ARMY_FIRST = `${NO_ARMY} ${WARNING}`;
+const OPEN_WAIT_NEXT = "It is your turn, so there is nothing to wait for: call follow_counsel, or give your own order.";
+const later = (ctx: ReturnType<typeof playingMatch>) => ({ ...ctx, snapshot: { state: rig.state, slot: 30 } });
 
-function account(slot: number) {
-  const data = Buffer.concat([disc, accountState]);
-  return {
-    context: { slot },
-    value: {
-      executable: false,
-      owner: process.env.PROGRAM_ID,
-      lamports: 1,
-      data: [data.toString("base64"), "base64"],
-      rentEpoch: 0,
-    },
-  };
-}
+test("1: a first refusal at a position sends nothing, spends nothing and says what to call", async () => {
+  const ctx = playingMatch();
+  const { result, sent, calls } = await counted(() => act(ctx, "move", { army: "40", to: "A1" }, Date.now() + 9_000));
+  const body = reply(result);
+  assert.equal(sent, 0);
+  assert.equal(calls, 0, "nothing due, so the crank made no RPC call either");
+  assert.equal(body.error, NO_ARMY_FIRST);
+  assert.equal(body.next, YOUR_TURN);
+  assert.equal(body.moveNumber, 0);
+  assert.equal(body.carriedOut, undefined);
+});
 
-function applySubmitted(wire: unknown) {
-  const { message } = VersionedTransaction.deserialize(Buffer.from(String(wire), "base64"));
-  const ixs = message.compiledInstructions;
-  const memo = Buffer.from(ixs.at(-1)!.data).toString();
-  const steps = JSON.parse(wasm.memoDecode(memo)).steps;
-  assert.equal(ixs.length, steps.length + 2, "one on-chain instruction per memo step");
-  const expected = wasm.moveCounter(accountState, 0);
-  for (const [i, { order }] of steps.entries()) {
-    const instruction = ixs[i + 1];
-    const authority = message.staticAccountKeys[instruction.accountKeyIndexes[1]];
-    assert.equal(wasm.signerSeat(accountState, authority.toBytes()), 0);
-    const actual = ix.order(matchAddress(Buffer.alloc(16, 4)), authority, order.order, order.why, expected + i, null);
-    assert.deepEqual(Buffer.from(instruction.data), actual.data, "the signed order and move guard match the replay");
-  }
-  accountState = Buffer.from(wasm.replayApply(accountState, memo, now(), new Uint8Array()));
-  return hash;
-}
-
-globalThis.fetch = (async (_url: unknown, init?: { body?: unknown }) => {
-  const call = JSON.parse(String(init?.body)) as Rpc & { id: string };
-  calls.push(call);
-  if (submissionUnavailable && call.method === "sendTransaction") {
-    applySubmitted(call.params[0]);
-    return new Response("gateway unavailable", { status: 503 });
-  }
-  if (failConfirmation && call.method === "getSignatureStatuses") throw new Error("status unavailable");
-  if (failRead && call.method === "getAccountInfo") throw new Error("snapshot unavailable");
-  let result: unknown;
-  switch (call.method) {
-    case "getLatestBlockhash": result = { context: { slot: 1 }, value: { blockhash: hash, lastValidBlockHeight: 1_000 } }; break;
-    case "sendTransaction": result = applySubmitted(call.params[0]); break;
-    case "getSignatureStatuses":
-      result = { context: { slot: 30 }, value: [{ slot: 30, confirmations: 10, err: null, confirmationStatus: "confirmed" }] };
-      break;
-    case "getAccountInfo": result = account(30); break;
-    default: throw new Error(`unexpected RPC ${call.method}`);
-  }
-  return Response.json({ jsonrpc: "2.0", id: call.id, result });
-}) as typeof fetch;
-
-const now = () => BigInt(Math.floor(Date.now() / 1_000));
-
-function silence(state: Uint8Array) {
-  const copy = Buffer.alloc(state.length);
-  copy.set(state);
-  copy.fill(0, 48, 80);
-  return copy;
-}
-
-function lobbyMatch(): Context {
-  const agent = Keypair.generate();
-  const lobby = wasm.simNew(
-    JSON.stringify({ seats: 3, agents: 1, length: "skirmish" }),
-    payer.publicKey.toBytes(),
-    now(),
-  );
-  const state = wasm.simJoin(lobby, agent.publicKey.toBytes(), "Byte Scout", now());
-  return {
-    match: matchAddress(Buffer.alloc(16, 4)),
-    authority: agent,
-    snapshot: { state: Buffer.from(state), slot: 7 },
-    seat: 0,
-  };
-}
-
-function playingMatch() {
-  const ctx = lobbyMatch();
-  const picked = wasm.simPickRealm(ctx.snapshot.state, 0, 3);
-  ctx.snapshot.state = silence(wasm.simStart(picked, new Uint8Array(32).fill(9), now()));
-  return ctx;
-}
-
-function orderOf(
-  state: Buffer,
-  action: string,
-  params: Record<string, unknown>,
-) {
-  const parsed = JSON.parse(
-    wasm.parseAction(state, 0, action, JSON.stringify(params)),
-  ) as { order?: unknown; error?: string };
-  if (!parsed.order) throw new Error(parsed.error ?? "no order");
-  return JSON.stringify(parsed.order);
-}
-
-function apply(state: Buffer, action: string, params: Record<string, unknown>) {
-  return silence(
-    Buffer.from(wasm.simApply(state, 0, orderOf(state, action, params), now())),
-  );
-}
-
-async function counted<T>(work: () => Promise<T>) {
-  calls.length = 0;
-  const metrics = { calls: 0, submitted: 0, rateLimited: 0 };
-  const result = await localMetrics.run(metrics, work);
-  return {
-    result,
-    calls: metrics.calls,
-    sent: calls.filter((call) => call.method === "sendTransaction").length,
-  };
-}
-
-function payload(result: { payload: object }) {
-  return result.payload as {
-    error?: string | null;
-    carriedOut?: { action: string }[];
-    you: { turnEnded: boolean };
-  };
-}
-
-test("a refused order is answered by the advisers' next step", async () => {
+test("1: a second refusal in a row at one position lets the advisers take exactly one routine step", async () => {
   const lines: string[] = [];
-  const restore = setLogSink((line) => lines.push(line));
+  const restore = setLogSink(line => lines.push(line));
   try {
     const ctx = playingMatch();
-    const view = agentView(ctx.match, ctx.snapshot, 0);
-    const choice = chooseStep("move", { army: "40", to: "A1" }, view);
-    assert.ok(typeof choice === "object");
-    assert.notEqual(choice.action, "end_turn");
-    accountState = ctx.snapshot.state;
-    const refused = JSON.parse(
-      wasm.parseAction(
-        ctx.snapshot.state,
-        0,
-        "move",
-        JSON.stringify({ army: "40", to: "A1" }),
-      ),
-    ) as { error?: string };
-    const { result, sent } = await counted(() =>
-      act(ctx, "move", { army: "40", to: "A1" }, Date.now() + 3_600),
-    );
-    const body = payload(result);
-    assert.equal(result.payload.moveNumber, 1);
+    const first = routineOf(ctx.snapshot.state);
+    await act(ctx, "move", { army: "40", to: "A1" }, Date.now() + 9_000);
+    const { result, sent } = await counted(() => act(ctx, "research", { track: "war" }, Date.now() + 9_000));
+    const body = reply(result);
     assert.equal(sent, 1);
-    assert.match(body.error ?? "", /^Refused: /);
-    assert.match(body.error ?? "", /Your advisers acted instead:/);
-    assert.match(
-      body.error ?? "",
-      /Do not send the refused action again this round/,
-    );
-    assert.match(body.error ?? "", new RegExp(refused.error ?? "missing"));
-    assert.equal(body.carriedOut?.[0]?.action, choice.action);
-    assert.equal(JSON.parse(lines.at(-1) ?? "{}").instead, phrase(choice));
+    assert.equal(body.error, "Refused: Not enough lore: research costs 4, you have 0. " +
+      `Your advisers acted instead: ${phrase(step(first))}.`);
+    assert.deepEqual(body.carriedOut, report([step(first)]));
+    assert.deepEqual(rig.state, apply(ctx.snapshot.state, first.action, first.params));
+    assert.equal(body.moveNumber, 1);
+    assert.equal(JSON.parse(lines.at(-1)!).instead, phrase(step(first)));
+    // The step moved the position, so the next mistake is free again.
+    const third = await counted(() => act(later(ctx), "move", { army: "40", to: "A1" }, Date.now() + 9_000));
+    assert.equal(third.sent, 0);
+    assert.equal(reply(third.result).error, NO_ARMY_FIRST);
   } finally {
     setLogSink(restore);
   }
 });
 
-function exhaust(state: Buffer) {
-  let current = state;
-  for (let i = 0; i < 12; i++) {
-    const view = agentView(
-      matchAddress(Buffer.alloc(16, 4)),
-      { state: current, slot: 7 },
-      0,
-    );
-    const choice = chooseStep("move", { army: "40", to: "A1" }, view);
-    if (choice === "end" || choice === "hold") return current;
-    current = apply(current, choice.action, choice.params);
-  }
-  throw new Error("the plan did not run out");
-}
-
-test("a refused action with nothing left ends the turn", async () => {
+test("1: a second refusal with no routine step left ends the turn", async () => {
   const ctx = playingMatch();
-  ctx.snapshot.state = exhaust(ctx.snapshot.state);
-  const view = agentView(ctx.match, ctx.snapshot, 0);
-  const plan = (
-    view.counsel as { plan: { action?: string; grave?: boolean }[] }
-  ).plan;
-  assert.ok(
-    plan.every(
-      (step) =>
-        step.grave || step.action === "end_turn" || step.action === "wait",
-    ),
-  );
-  assert.equal(chooseStep("move", { army: "40", to: "A1" }, view), "end");
-  accountState = ctx.snapshot.state;
-  const { result, sent } = await counted(() =>
-    act(ctx, "move", { army: "40", to: "A1" }, Date.now() + 9_000),
-  );
-  const body = payload(result);
+  ctx.snapshot.state = rig.state = exhaust(ctx.snapshot.state);
+  assert.equal((await counted(() => act(ctx, "move", { army: "40" }, Date.now() + 9_000))).sent, 0);
+  const { result, sent } = await counted(() => act(ctx, "move", { army: "40" }, Date.now() + 9_000));
   assert.equal(sent, 1);
-  assert.equal(body.you.turnEnded, true);
-  assert.equal(body.carriedOut?.[0]?.action, "end_turn");
-  assert.match(body.error ?? "", /ended your turn/);
+  assert.equal(reply(result).you.turnEnded, true);
+  assert.deepEqual(reply(result).carriedOut?.map(s => s.action), ["end_turn"]);
+  assert.match(reply(result).error ?? "", /^Refused: You have no army 40.* Your advisers acted instead: ended your turn for round 1\.$/);
 });
 
-test("a refused call after the turn has ended holds like wait", async () => {
+test("1: after a refused diplomatic action the advisers never take a diplomatic step", async t => {
   const ctx = playingMatch();
-  ctx.snapshot.state = apply(ctx.snapshot.state, "end_turn", {});
-  accountState = ctx.snapshot.state;
+  const routine = routineOf(ctx.snapshot.state);
+  advise(t, [{ action: "propose_treaty", params: { realm: "Vesperine", kind: "truce", rounds: "3" } },
+    { action: "answer_treaty", params: { realm: "Vesperine", answer: "accept" } }, routine]);
+  for (let i = 0; i < 2; i++) await act(ctx, "declare_war", { realm: "Saltreach" }, Date.now() + 9_000);
+  assert.deepEqual(rig.state, apply(ctx.snapshot.state, routine.action, routine.params));
+});
+
+test("1: wait on an open turn is free the first time and lets the advisers act the second", async () => {
+  const ctx = playingMatch();
+  const first = routineOf(ctx.snapshot.state);
   const started = Date.now();
-  const {
-    result,
-    calls: rpcCalls,
-    sent,
-  } = await counted(() =>
-    act(ctx, "research", { track: "coin" }, Date.now() + 9_000),
-  );
-  const body = payload(result);
-  assert.equal(sent, 0);
-  assert.equal(rpcCalls > 0, true);
-  assert.ok(Date.now() - started > 800, "the call returned without holding");
-  assert.match(body.error ?? "", /waited for the next round/);
-  assert.match(body.error ?? "", /Call wait/);
-  assert.equal(body.carriedOut?.[0]?.action, "wait");
+  const free = await counted(() => act(ctx, "wait", {}, Date.now() + 9_000));
+  assert.ok(Date.now() - started < 1_000, "the first wait on an open turn does not hold");
+  assert.equal(free.sent, 0);
+  assert.equal(reply(free.result).error, null);
+  assert.equal(reply(free.result).next, OPEN_WAIT_NEXT);
+  const { result, sent } = await counted(() => act(ctx, "wait", {}, Date.now() + 9_000));
+  assert.equal(sent, 1);
+  assert.equal(reply(result).error, "Refused: It is your turn, so there is nothing to wait for. " +
+    `Your advisers acted instead: ${phrase(step(first))}.`);
+  assert.deepEqual(reply(result).carriedOut, report([step(first)]));
 });
 
-test("strict keeps the plain refusal", async () => {
+test("1: wait twice on an exhausted turn ends it and invites the next wait", async () => {
   const ctx = playingMatch();
-  const plain = await counted(() =>
-    act(
-      ctx,
-      "move",
-      { army: "40", to: "A1", strict: true },
-      Date.now() + 9_000,
-    ),
-  );
-  const yes = await counted(() =>
-    act(
-      ctx,
-      "move",
-      { army: "40", to: "A1", strict: "yes" },
-      Date.now() + 9_000,
-    ),
-  );
-  for (const run of [plain, yes]) {
-    assert.equal(run.calls, 0);
-    assert.equal(run.sent, 0);
-    const body = payload(run.result);
-    assert.equal(body.carriedOut, undefined);
-    assert.doesNotMatch(body.error ?? "", /Refused:|advisers/);
+  ctx.snapshot.state = rig.state = exhaust(ctx.snapshot.state);
+  await act(ctx, "wait", {}, Date.now() + 9_000);
+  const { result, sent } = await counted(() => act(ctx, "wait", {}, Date.now() + 9_000));
+  assert.equal(sent, 1);
+  assert.deepEqual(rig.state, apply(ctx.snapshot.state, "end_turn", {}));
+  assert.deepEqual(reply(result).carriedOut?.map(s => s.action), ["end_turn"]);
+  assert.equal(reply(result).error, "Refused: It is your turn, so there is nothing to wait for. " +
+    "Your advisers acted instead: ended your turn for round 1.");
+  assert.match(reply(result).next, /^(?:Your advisers just took a step for you \(see error\)\. )?Call wait\. Waiting on .+\.$/);
+});
+
+test("1: strict never acts and is not counted as a strike", async () => {
+  const ctx = playingMatch();
+  for (const strict of [true, "yes", " 1 "]) {
+    const { result, sent } = await counted(() => act(ctx, "move", { army: "40", strict }, Date.now() + 9_000));
+    assert.equal(sent, 0);
+    assert.equal(reply(result).error, NO_ARMY);
   }
-  assert.equal(payload(plain.result).error, payload(yes.result).error);
+  assert.equal((await counted(() => act(ctx, "move", { army: "40" }, Date.now() + 9_000))).sent, 0);
+  assert.equal((await counted(() => act(ctx, "move", { army: "40" }, Date.now() + 9_000))).sent, 1);
 });
 
-test("a stale move number does not fall back", async () => {
-  const ctx = playingMatch();
-  const {
-    result,
-    calls: rpcCalls,
-    sent,
-  } = await counted(() =>
-    act(
-      ctx,
-      "move",
-      { army: "0", to: "A1", moveNumber: "99" },
-      Date.now() + 9_000,
-    ),
-  );
-  const body = payload(result);
-  assert.equal(rpcCalls, 0);
-  assert.equal(sent, 0);
-  assert.equal(
-    body.error,
-    "That move number is stale. Call GET /api/state and choose a fresh action.",
-  );
-  assert.equal(body.you.turnEnded, false);
-  assert.equal(body.carriedOut, undefined);
-});
-
-test("too little time left returns the plain refusal", async () => {
-  const ctx = playingMatch();
-  const { result, calls: rpcCalls } = await counted(() =>
-    act(ctx, "move", { army: "40", to: "A1" }, Date.now() + 500),
-  );
-  const body = payload(result);
-  assert.match(body.error ?? "", /Call follow_counsel now\. Do not send this action again this round\.$/);
-  assert.equal(rpcCalls, 0);
-  assert.doesNotMatch(body.error ?? "", /Refused:|advisers/);
-  assert.equal(body.carriedOut, undefined);
-});
-
-test("a track the realm cannot pay for says how much lore it still needs", () => {
-  const ctx = playingMatch();
-  const view = agentView(ctx.match, ctx.snapshot, 0);
-  const lore = (view.you as { stock: { lore: number } }).stock.lore;
-  const research = (
-    view.council as {
-      research: {
-        affordable: boolean;
-        cost: number;
-        cannotAfford?: string;
-      }[];
-    }
-  ).research;
-  const short = research.filter(
-    (tech) => tech.affordable === false && tech.cost > lore,
-  );
-  assert.ok(short.length > 0);
-  for (const tech of short)
-    assert.equal(tech.cannotAfford, `need ${tech.cost - lore} more lore`);
-  for (const tech of research) {
-    if (tech.affordable !== false || tech.cost <= lore)
-      assert.equal(tech.cannotAfford, undefined);
-  }
-});
-
-test("end_turn spends at most one routine order in the same confirmed transaction", async () => {
-  for (const [hold, budget, moves] of [[false, 6_000, 2], [true, 6_000, 1], [false, 3_600, 1]] as const) {
+test("1: a stale end_turn never ends the new round as its first effect", async () => {
+  for (const exhausted of [false, true]) {
     const ctx = playingMatch();
-    accountState = ctx.snapshot.state;
-    const { result, sent } = await counted(() => act(ctx, "end_turn", { hold, round: 1, moveNumber: 0 }, Date.now() + budget));
-    assert.equal(sent, 1);
-    assert.equal(result.payload.error, null);
-    assert.equal(result.payload.you?.turnEnded, true);
-    assert.equal(result.payload.moveNumber, moves);
-    assert.equal(payload(result).carriedOut?.length ?? 0, moves - 1);
+    let state: Buffer = apply(ctx.snapshot.state, "end_turn", {});
+    state = Buffer.from(wasm.simAdvance(state, now() + 301n));
+    if (exhausted) state = exhaust(state);
+    ctx.snapshot.state = rig.state = state;
+    // Round 1 is the position just before: the first such call is not counted (a late duplicate), then the rule runs.
+    const graced = await counted(() => act(ctx, "end_turn", { round: "1" }, Date.now() + 9_000));
+    assert.equal(graced.sent, 0);
+    assert.equal(reply(graced.result).error, "It is round 2, not round 1. Nothing was done.");
+    const free = await counted(() => act(ctx, "end_turn", { round: "1" }, Date.now() + 9_000));
+    assert.equal(free.sent, 0);
+    assert.equal(reply(free.result).error, `It is round 2, not round 1. Nothing was done. ${WARNING}`);
+    assert.equal(reply(free.result).next, "Call end_turn with round 2, or call follow_counsel.");
+    const { result } = await counted(() => act(ctx, "end_turn", { round: "1" }, Date.now() + 9_000));
+    const acted = reply(result).carriedOut?.map(s => s.action);
+    assert.deepEqual(acted, exhausted ? ["end_turn"] : [routineOf(state).action]);
+    assert.equal(reply(result).you.turnEnded, exhausted);
   }
 });
 
-test("an ambiguous adviser submission or a missed post-confirm read never sends a second order", async () => {
-  for (const confirmed of [false, true]) {
-    const ctx = playingMatch();
-    accountState = ctx.snapshot.state;
-    failConfirmation = !confirmed;
-    failRead = confirmed;
-    try {
-      const { result, sent } = await counted(() => act(ctx, "move", { army: 40 }, Date.now() + 4_500));
-      assert.equal(sent, 1);
-      assert.equal(payload(result).carriedOut?.length ?? 0, confirmed ? 1 : 0);
-      assert.match(result.payload.error ?? "", /Call GET \/api\/state/);
-      assert.doesNotMatch(result.payload.error ?? "", /try again|retry/i);
-    } finally {
-      failConfirmation = failRead = false;
-    }
-  }
-});
-
-test("stale inputs take precedence over a bad order or automatic spending", async () => {
+test("final wasm: after the advisers act on a stale end_turn and the read fails, next sends the agent to the state", async () => {
   const ctx = playingMatch();
-  for (const action of ["move", "end_turn", "follow_counsel", "wait"]) {
-    for (const params of [{ round: 99 }, { moveNumber: 99 }]) {
-      const { calls, result } = await counted(() => act(ctx, action, params, Date.now() + 5_000));
-      assert.equal(calls, 0);
-      assert.match(result.payload.error ?? "", /Call GET \/api\/state and choose a fresh action/);
-    }
-  }
-});
-
-test("a lost submission response checks its signature without transmitting the order again", async () => {
-  const ctx = playingMatch();
-  accountState = ctx.snapshot.state;
-  submissionUnavailable = true;
+  const ended = apply(ctx.snapshot.state, "end_turn", {});
+  ctx.snapshot.state = rig.state = Buffer.from(wasm.simAdvance(ended, now() + 301n));
+  await act(ctx, "end_turn", { round: "1" }, Date.now() + 9_000);
+  await act(ctx, "end_turn", { round: "1" }, Date.now() + 9_000);
+  rig.failRead = true;
   try {
-    const { result, sent } = await counted(() => act(ctx, "end_turn", { hold: true }, Date.now() + 6_000));
-    assert.equal(sent, 1);
-    assert.equal(result.payload.you?.turnEnded, true);
+    const { result, sent } = await counted(() => act(ctx, "end_turn", { round: "1" }, Date.now() + 9_000));
+    assert.equal(sent, 1, "the advisers' step landed");
+    assert.match(reply(result).next, /Call GET \/api\/state/);
+    assert.doesNotMatch(reply(result).next, /Call end_turn with round/, "no action invited on a view older than the step");
   } finally {
-    submissionUnavailable = false;
+    rig.failRead = false;
   }
 });
 
-const YOUR_TURN = "It is your turn: call follow_counsel, or give your own order.";
-const OVER = "The match is over for you. Call GET /api/state to see the result.";
-
-test("wait on an open turn submits exactly the advisers' next order", async () => {
+test("1: an unknown action and a late pick_realm are strikes too", async () => {
   const ctx = playingMatch();
-  accountState = ctx.snapshot.state;
-  const before = await getState(ctx, Date.now() + 2_800);
-  assert.equal(before.next, YOUR_TURN);
-  const [first] = counselPlan(before);
-  assert.ok(!first.grave && first.action !== "wait" && first.action !== "end_turn");
-  const { result, sent } = await counted(() => act(ctx, "wait", {}, Date.now() + 4_500));
-  assert.equal(sent, 1);
-  assert.deepEqual(accountState, apply(ctx.snapshot.state, first.action, first.params));
-  assert.equal(result.payload.moveNumber, 1);
-  assert.deepEqual(result.payload.carriedOut, report([first]));
-  assert.equal(result.payload.error, "Refused: It is your turn, so there is nothing to wait for. " +
-    `Your advisers acted instead: ${phrase(first)}. Call follow_counsel.`);
-  assert.equal(result.payload.next, YOUR_TURN);
+  const unknown = await counted(() => act(ctx, "end-turn", {}, Date.now() + 9_000));
+  assert.equal(unknown.result.status, 404);
+  assert.equal(unknown.sent, 0);
+  assert.match(reply(unknown.result).error ?? "", /^This action is unknown.*Nothing was done\. If your next call/);
+  const pick = await counted(() => act(ctx, "pick_realm", { realm: "Ashkar" }, Date.now() + 9_000));
+  assert.equal(pick.sent, 1, "the second strike in a row acts");
+  assert.match(reply(pick.result).error ?? "", /^Refused: Realms can only be picked in the lobby\. Your advisers acted/);
 });
 
-test("wait on an exhausted turn ends it and invites the next wait", async () => {
+test("chaos R3: an unknown action answers 404, except when its second strike landed a step (200)", async () => {
   const ctx = playingMatch();
-  ctx.snapshot.state = exhaust(ctx.snapshot.state);
-  accountState = ctx.snapshot.state;
-  const { result, sent } = await counted(() => act(ctx, "wait", {}, Date.now() + 4_500));
-  assert.equal(sent, 1);
-  assert.deepEqual(accountState, apply(ctx.snapshot.state, "end_turn", {}));
-  assert.equal(result.payload.you?.turnEnded, true);
-  assert.deepEqual(payload(result).carriedOut?.map(s => s.action), ["end_turn"]);
-  assert.equal(result.payload.error, "Refused: It is your turn, so there is nothing to wait for. " +
-    "Your advisers acted instead: ended your turn. Call wait.");
-  assert.equal(result.payload.next, "Call wait.");
+  const first = await counted(() => act(ctx, "end-turn", {}, Date.now() + 9_000));
+  assert.equal(first.result.status, 404);
+  const second = await counted(() => act(ctx, "end-turn", {}, Date.now() + 9_000));
+  assert.equal(second.sent, 1);
+  assert.equal(second.result.status, undefined, "a step landed, so the reply is a 200");
+  assert.equal(reply(second.result).carriedOut?.length, 1);
+  assert.equal(reply(second.result).next, `Your advisers just took a step for you (see error). ${YOUR_TURN}`);
 });
 
-async function plainWait(ctx: Context, phase: string, next: string, strict = false) {
-  accountState = ctx.snapshot.state;
-  const started = Date.now();
-  // Enough time to hold, below the crank's budget to start a match or generate the map.
-  const { result, sent } = await counted(() => act(ctx, "wait", { strict }, started + 200));
-  assert.equal(sent, 0);
-  assert.ok(Date.now() - started >= 100, "wait returned without holding");
-  assert.equal(result.payload.phase, phase);
-  assert.equal(result.payload.moveNumber, wasm.moveCounter(accountState, 0));
-  assert.equal(result.payload.error, null);
-  assert.equal(result.payload.carriedOut, undefined);
-  assert.equal(result.payload.next, next);
-}
-
-test("strict wait holds even when it is the caller's turn", async () => {
-  await plainWait(playingMatch(), "playing", YOUR_TURN, true);
-});
-
-test("wait and follow_counsel do not start a fallback without time to confirm it", async () => {
-  const ctx = playingMatch();
-  for (const action of ["wait", "follow_counsel"]) {
-    const { result, sent } = await counted(() => act(ctx, action, {}, Date.now() + 500));
-    assert.equal(sent, 0);
-    assert.equal(result.payload.carriedOut, undefined);
-    assert.match(result.payload.error ?? "", /Call follow_counsel now\.$/);
-    assert.equal(result.payload.next, YOUR_TURN);
+test("2: a refusal cranks the match first, so a round whose clock ran out turns", async () => {
+  for (const [action, body] of [["move", { army: "40" }], ["end-turn", {}], ["end_turn", { round: "7" }]] as const) {
+    const ctx = playingMatch(400n);
+    const { result, sent } = await counted(() => act(ctx, action, body, Date.now() + 9_000));
+    assert.equal(sent, 1, `${action}: the crank sent the round's advance`);
+    assert.equal(reply(result).round, 2, action);
+    assert.match(reply(result).error ?? "", /Nothing was done\./);
   }
 });
 
-test("a locally refused end_turn still ends the turn without spending a held Order unless strict", async () => {
-  const ctx = playingMatch();
-  accountState = ctx.snapshot.state;
-  for (const strict of [true, false]) {
-    const body = { extra: [], hold: true, strict };
-    const { result, sent } = await counted(() => act(ctx, "end_turn", body, Date.now() + 6_000));
-    assert.equal(sent, strict ? 0 : 1);
-    assert.equal(result.payload.you?.turnEnded, !strict);
-    assert.match(result.payload.error ?? "", /extra parameter/);
-    assert.deepEqual(payload(result).carriedOut?.map(s => s.action), strict ? undefined : ["end_turn"]);
+test("3: a round or move number with its whole number anywhere is read; one with none is ignored", async () => {
+  const build = routineOf(playingMatch().snapshot.state);
+  for (const round of ["Round 1", "1.0", 1, " 1 ", "1/12", "soon", true, {}, [], "{{round}}", null, ""]) {
+    const ctx = playingMatch();
+    const { result, sent } = await counted(() => act(ctx, build.action, { ...build.params, round }, Date.now() + 9_000));
+    assert.equal(sent, 1, JSON.stringify(round));
+    assert.equal(reply(result).error, null);
   }
-  assert.deepEqual(accountState, apply(ctx.snapshot.state, "end_turn", {}));
+  for (const round of ["Round 1", "1.0", 1, " 1 ", "1/12"]) {
+    const { result, sent } = await counted(() => act(playingMatch(), "end_turn", { round, hold: true }, Date.now() + 9_000));
+    assert.equal(sent, 1, JSON.stringify(round));
+    assert.equal(reply(result).you.turnEnded, true);
+  }
+  const ctx = playingMatch();
+  const moved = await counted(() => act(ctx, "end_turn", { round: 1, moveNumber: "Move 0", hold: true }, Date.now() + 9_000));
+  assert.equal(moved.sent, 1);
+  for (const [field, value, error] of [["round", "Round 2", "It is round 1, not round 2."],
+    ["moveNumber", "move #3", "The moveNumber is now 0, not 3."]] as const) {
+    const stale = await counted(() => act(playingMatch(), "build", { [field]: value }, Date.now() + 9_000));
+    assert.equal(stale.sent, 0);
+    assert.equal(reply(stale.result).error, `${error} Nothing was done. ${WARNING}`);
+  }
 });
 
-test("wait holds before and after the lobby pick, during generation and after end_turn", async () => {
+test("11: end_turn needs the current round: a missing or unreadable one is a strike, never a silent ending", async () => {
+  for (const round of [undefined, "soon", true, {}, null, ""]) {
+    const ctx = playingMatch();
+    const { result, sent } = await counted(() => act(ctx, "end_turn", { round, hold: true }, Date.now() + 9_000));
+    assert.equal(sent, 0, JSON.stringify(round));
+    assert.equal(reply(result).error, `An end_turn needs the current round: send round 1. Nothing was done. ${WARNING}`);
+    assert.equal(reply(result).next, "Call end_turn with round 1, or call follow_counsel.", "next names the same call");
+    assert.equal(reply(result).you.turnEnded, false);
+  }
+  // An unfilled manifest template is the platform's gap, not a stale round: it ends the current round (review-2 N9).
+  for (const round of ["{{round}}", " {{ round }} "]) {
+    const filled = await counted(() => act(playingMatch(), "end_turn", { round, hold: true }, Date.now() + 9_000));
+    assert.equal(filled.sent, 1, round);
+    assert.equal(reply(filled.result).you.turnEnded, true);
+  }
+  const ctx = playingMatch();
+  await act(ctx, "end_turn", {}, Date.now() + 9_000);
+  const second = await counted(() => act(ctx, "end_turn", {}, Date.now() + 9_000));
+  assert.notDeepEqual(reply(second.result).carriedOut?.map(s => s.action), ["end_turn"],
+    "the second roundless end_turn takes a routine step, not the turn ending");
+});
+
+test("4: once the turn has ended every action holds like wait and sends nothing", async () => {
+  const ctx = playingMatch();
+  ctx.snapshot.state = rig.state = apply(ctx.snapshot.state, "end_turn", {});
+  const cases = [["end_turn", { round: 1 }, null], ["wait", {}, null], ["follow_counsel", {}, null],
+    ["build", { tile: "A1", what: "farm" }, "Your turn has already ended this round. Nothing was done."],
+    ["pick_realm", { realm: "Ashkar" }, "Realms can only be picked in the lobby. Nothing was done."]] as const;
+  for (const [action, body, error] of cases) {
+    const started = Date.now();
+    const { result, sent } = await counted(() => act(ctx, action, body, started + 300));
+    assert.ok(Date.now() - started >= 150, `${action} returned without holding`);
+    assert.equal(sent, 0, action);
+    assert.equal(reply(result).error, error, action);
+    assert.match(reply(result).next, /^(?:Your advisers just took a step for you \(see error\)\. )?Call wait\. Waiting on .+\.$/);
+  }
+  const abdicated = await counted(() => act(ctx, "abdicate", {}, Date.now() + 9_000));
+  assert.equal(abdicated.sent, 1, "abdicate still goes through after the turn ended");
+});
+
+test("4: wait holds in the lobby and while generating, with no error", async () => {
   const ctx = lobbyMatch();
-  await plainWait(ctx, "lobby", "Call pick_realm.");
-  ctx.snapshot.state = Buffer.from(wasm.simPickRealm(ctx.snapshot.state, 0, 3));
-  await plainWait(ctx, "lobby", "Call wait.");
-  const start = memoText(0, [step.start()]);
-  ctx.snapshot.state = Buffer.from(wasm.replayApply(ctx.snapshot.state, start, now(), new Uint8Array(32).fill(9)));
-  await plainWait(ctx, "generating", "Call wait.");
-  const ended = playingMatch();
-  ended.snapshot.state = apply(ended.snapshot.state, "end_turn", {});
-  await plainWait(ended, "playing", "Call wait.");
-});
-
-test("next directs a retired seat or a finished match to the result on state and action replies", async () => {
-  const retired = playingMatch();
-  retired.snapshot.state = apply(retired.snapshot.state, "abdicate", {});
-  const finished = playingMatch();
-  for (let round = 1; round <= 12; round++) {
-    finished.snapshot.state = apply(finished.snapshot.state, "end_turn", {});
-    finished.snapshot.state = Buffer.from(wasm.simAdvance(finished.snapshot.state, now() + 300n * BigInt(round)));
-  }
-  assert.equal(agentView(finished.match, finished.snapshot, 0).phase, "finished");
-  for (const ctx of [retired, finished]) {
-    const state = await getState(ctx, Date.now() + 2_800);
-    assert.equal(state.next, OVER);
-    const { result, sent } = await counted(() => act(ctx, "wait", {}, Date.now() + 4_500));
-    assert.equal(sent, 0);
-    assert.equal(result.payload.next, OVER);
-    assert.match(result.payload.error ?? "", /abdicated|match is over/);
-  }
-});
-
-// Override only the initial plan. The real rules still check the orders and replay the signed transaction.
-function advise(t: TestContext, plan: readonly object[]) {
-  const original = wasm.agentView;
-  t.mock.method(wasm, "agentView", (...args: Parameters<typeof original>) => {
-    const view = JSON.parse(original(...args));
-    view.counsel.plan = plan;
-    return JSON.stringify(view);
-  }, { times: 1 });
-}
-
-for (const [name, plan] of [
-  ["a lone wait", [{ action: "wait", because: "nothing can be done until the round turns" }]],
-  ["only locally refused orders", [{ action: "move", params: { army: "40" } }, { action: "build", params: {} }]],
-  ["only grave decisions and war", [{ action: "move", grave: true }, { action: "declare_war" }]],
-  ["an empty plan", []],
-] as const) {
-  test(`follow_counsel ends an open turn with ${name}`, async t => {
-    const ctx = playingMatch();
-    accountState = ctx.snapshot.state;
-    advise(t, plan);
-    const { result, sent } = await counted(() => act(ctx, "follow_counsel", {}, Date.now() + 4_500));
-    assert.equal(sent, 1);
-    assert.deepEqual(accountState, apply(ctx.snapshot.state, "end_turn", {}));
-    assert.equal(result.payload.you?.turnEnded, true);
-    assert.equal(result.payload.moveNumber, 1);
-    assert.equal(result.payload.error, null);
-    assert.deepEqual(payload(result).carriedOut?.map(s => s.action), ["end_turn"]);
-    assert.equal(result.payload.next, "Call wait.");
-  });
-}
-
-test("strict follow_counsel keeps a lone wait as a hold", async t => {
-  const ctx = playingMatch();
-  advise(t, [{ action: "wait" }]);
-  const { result, sent } = await counted(() => act(ctx, "follow_counsel", { strict: true }, Date.now() + 200));
+  rig.state = ctx.snapshot.state;
+  const started = Date.now();
+  const { result, sent } = await counted(() => act(ctx, "wait", {}, started + 200));
+  assert.ok(Date.now() - started >= 100);
   assert.equal(sent, 0);
-  assert.equal(result.payload.error, null);
-  assert.equal(result.payload.next, YOUR_TURN);
-  assert.deepEqual(payload(result).carriedOut?.map(s => s.action), ["wait"]);
+  assert.equal(reply(result).error, null);
+  assert.equal(reply(result).next, "Call pick_realm.");
+  const order = await counted(() => act(ctx, "move", { army: "a1" }, Date.now() + 9_000));
+  assert.match(reply(order.result).error ?? "", /Nothing was done\.$/);
+  assert.equal(order.sent, 0);
 });
-
-test("a refused adviser turn ending keeps the original refusal", async t => {
-  const ctx = playingMatch();
-  advise(t, [{ action: "end_turn", params: { extra: [] } }]);
-  const { result, sent } = await counted(() => act(ctx, "follow_counsel", {}, Date.now() + 4_500));
-  assert.equal(sent, 0);
-  assert.equal(result.payload.carriedOut, undefined);
-  assert.equal(result.payload.error, "The extra parameter must be a short piece of text. Call GET /api/state.");
-});
-
-for (const action of ["wait", "follow_counsel"]) {
-  test(`${action} never submits again if the turn ending is unconfirmed`, async t => {
-    const ctx = playingMatch();
-    accountState = ctx.snapshot.state;
-    advise(t, [{ action: "wait" }]);
-    failConfirmation = true;
-    try {
-      const { result, sent } = await counted(() => act(ctx, action, {}, Date.now() + 4_500));
-      assert.equal(sent, 1);
-      assert.deepEqual(accountState, apply(ctx.snapshot.state, "end_turn", {}));
-      assert.equal(result.payload.carriedOut, undefined);
-      assert.match(result.payload.error ?? "", /unconfirmed\. Call GET \/api\/state\./);
-    } finally {
-      failConfirmation = false;
-    }
-  });
-}

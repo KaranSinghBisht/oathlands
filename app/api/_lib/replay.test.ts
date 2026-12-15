@@ -73,7 +73,8 @@ test("a log memo that cannot be encoded falls back to the revision memo", () => 
 });
 
 test("a lobby log replays to the state the engine builds, at the clock each transaction saw", () => {
-  const cfg = lobbyOptions({ seats: "4", agents: "1" });
+  // The relay's default length (skirmish) differs from the engine's simulation default (standard).
+  const cfg = lobbyOptions({ seats: "4", agents: "1", length: "standard" });
   const callsign = "Byte Relay Scout";
   const t = 1_795_000_000;
   const entries = [

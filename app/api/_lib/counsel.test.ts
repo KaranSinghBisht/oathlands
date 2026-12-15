@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   counselPlan,
+  decisionCount,
   delegable,
   holdsOrders,
-  nextRoutine,
   report,
+  routineSteps,
   stepBody,
   strictRefusal,
 } from "./counsel.ts";
-import { chooseStep } from "./fallback.ts";
+import { adviserSteps, counselSteps, phrase, phrases } from "./fallback.ts";
 import { actionParams } from "./input.ts";
 
 const view = {
@@ -54,19 +55,28 @@ test("the advisers' plan is read in order and malformed entries are dropped", ()
   assert.deepEqual(counselPlan({ counsel: { plan: "none" } }), []);
 });
 
-test("follow_counsel never declares war for the agent", () => {
+test("follow_counsel never takes a war, a treaty or tribute, even from a plan that lists one", () => {
   assert.deepEqual(
     delegable(counselPlan(view)).map((step) => step.action),
-    ["build", "propose_treaty", "end_turn"],
+    ["build", "end_turn"],
   );
+  const tribute = { action: "send_tribute", params: { realm: "Ashkar", resource: "gold", amount: "2" } };
+  const answer = { action: "answer_treaty", params: { realm: "Ashkar", answer: "refuse" } };
+  assert.deepEqual(delegable(counselPlan({ counsel: { plan: [tribute, answer] } })), []);
 });
 
-test("the first Order or Council step is spent at end of turn; diplomacy and war are passed over", () => {
+test("the advisers' decisions are counted from counsel.decisions, and none when it is missing", () => {
+  assert.equal(decisionCount({ counsel: { plan: [], decisions: [{ action: "declare_war" }, { action: "send_tribute" }] } }), 2);
+  assert.equal(decisionCount({ counsel: { plan: [] } }), 0);
+  assert.equal(decisionCount({ counsel: null }), 0);
+});
+
+test("the Orders and Council steps are what end_turn spends; diplomacy and war are passed over", () => {
   const plan = counselPlan(view);
-  assert.equal(nextRoutine(plan)?.action, "build");
-  assert.equal(nextRoutine(plan.slice(2)), null);
-  assert.equal(nextRoutine(plan.slice(3)), null);
-  assert.equal(nextRoutine([]), null);
+  assert.deepEqual(routineSteps(plan).map(step => step.action), ["build"]);
+  assert.deepEqual(routineSteps(plan.slice(2)), []);
+  assert.deepEqual(routineSteps(plan.slice(3)), []);
+  assert.deepEqual(routineSteps([]), []);
 });
 
 test("a step becomes a request body with the advisers' reason as its why", () => {
@@ -138,11 +148,26 @@ test("even a war entry with its grave flag missing cannot be delegated", () => {
   assert.deepEqual(delegable([{ action: "declare_war", params: {}, because: null, grave: false }]), []);
 });
 
-test("a refused diplomatic action cannot delegate a different treaty", () => {
+test("the advisers' own steps after a refusal are Orders and Council actions only, never diplomacy", () => {
   const treaty = view.counsel.plan[2];
   const build = view.counsel.plan[1];
-  const result = chooseStep("declare_war", {}, { counsel: { plan: [treaty, build] } });
-  assert.ok(typeof result === "object");
-  assert.equal(result.action, "build");
-  assert.equal(chooseStep("declare_war", {}, { counsel: { plan: [treaty] } }), "end");
+  const answer = { action: "answer_treaty", params: { realm: "Ashkar", answer: "accept" }, because: "peace" };
+  const research = { action: "research", params: { track: "coin" }, because: "markets" };
+  const steps = adviserSteps({ counsel: { plan: [treaty, answer, build, research, view.counsel.plan[0]] } });
+  assert.deepEqual(steps.map(step => step.action), ["build", "research"]);
+  assert.deepEqual(adviserSteps({ counsel: { plan: [treaty, answer] } }), []);
+});
+
+test("follow_counsel takes plan steps only: no diplomacy, war, wait or the turn ending before the rest", () => {
+  const steps = counselSteps(view);
+  assert.deepEqual(steps.map(step => step.action), ["build"]);
+});
+
+test("adviser steps read aloud with the right article and as one clause", () => {
+  const step = (action: string, params: Record<string, string> = {}) => ({ action, params, because: null, grave: false });
+  assert.equal(phrase(step("build", { what: "academy" })), "built an academy");
+  assert.equal(phrase(step("build", { what: "lumber_camp" })), "built a lumber camp");
+  assert.equal(phrases([step("build", { what: "farm" }), step("research", { track: "coin" }), step("end_turn")]),
+    "built a farm, researched coin and ended your turn");
+  assert.equal(phrases([step("end_turn")]), "ended your turn");
 });

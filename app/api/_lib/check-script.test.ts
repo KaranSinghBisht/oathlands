@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+/** A relay that follows the strike rule: a refused research is free once, and the repeat lets the advisers act. */
 function scriptedRelay(stall: boolean) {
   const calls: string[] = [];
   let why = "";
   let round = 1;
   let moveNumber = 0;
+  let free = true;
   const view = () => ({ matchId: "fixture", phase: "playing", round, moveNumber, roundEndsInSeconds: 290,
     you: { turnEnded: false, seat: 0, councilLeft: 1 }, council: { research: [{ track: "coin", affordable: false }] },
     counsel: { plan: [{ action: "move", params: { army: "0", to: "A1" } }] } });
@@ -21,7 +23,11 @@ function scriptedRelay(stall: boolean) {
         return Response.json(view());
       case "/api/world/fixture": return Response.json({ phase: "playing", events: [{ seat: 0, why, signature: "sig" }] });
       case "/api/act/research":
-        if (stall) return Response.json({ ...view(), error: "not enough lore. Call follow_counsel now." });
+        if (stall || free) {
+          free = false;
+          return Response.json({ ...view(), error: "not enough lore. Nothing was done." });
+        }
+        free = true;
         moveNumber++;
         round++;
         return Response.json({ ...view(), error: "Refused: not enough lore.", carriedOut: [{ action: "end_turn" }] });
@@ -31,27 +37,31 @@ function scriptedRelay(stall: boolean) {
   return calls;
 }
 
-test("the localhost check fails on the first stalled refusal with its reason and checks three rounds on success", async () => {
+test("the localhost check fails when a repeated refusal stalls, with its reason, and checks three rounds on success", async () => {
   process.env.RELAY_BASE_URL = "http://127.0.0.1:8788";
   const script = new URL("../../scripts/check-refusal-fallback.mjs", import.meta.url).href;
   const failed = scriptedRelay(true);
   await assert.rejects(import(script + "?stall"), /round 1.*move 1 -> 1.*not enough lore/);
   assert.equal(failed.filter(path => path === "/api/seats").length, 1);
-  assert.equal(failed.at(-1), "/api/act/research");
+  assert.deepEqual(failed.slice(-2), ["/api/act/research", "/api/act/research"]);
   const played = scriptedRelay(false);
   await import(script + "?progress");
-  assert.equal(played.filter(path => path === "/api/act/research").length, 3);
+  assert.equal(played.filter(path => path === "/api/act/research").length, 6, "a free refusal and an adviser step a round");
 });
 
 const idleScript = new URL("../../scripts/check-idle-turn.mjs", import.meta.url).href;
 const wait = "/api/act/wait";
 const follow = "/api/act/follow_counsel";
 
-function idleRelay(fault?: "stall" | "no refusal" | "wait" | "no next" | "two steps") {
+type IdleFault = "stall" | "no refusal" | "wait" | "no next" | "two steps" | "no alternation";
+
+/** A relay where a lone wait on an open turn alternates a free reply and an adviser step, as the strike rule says. */
+function idleRelay(fault?: IdleFault) {
   const calls: string[] = [];
   let round = 0;
   let moveNumber = 0;
   let turnEnded = false;
+  let free = true;
   const view = () => ({ matchId: "fixture", phase: round ? "playing" : "lobby", round, moveNumber,
     you: { status: "alive", turnEnded }, next: turnEnded || !round ? "Call wait." : "Call follow_counsel." });
   globalThis.fetch = async (url, init) => {
@@ -72,8 +82,14 @@ function idleRelay(fault?: "stall" | "no refusal" | "wait" | "no next" | "two st
     if (!round || turnEnded) {
       round++;
       turnEnded = false;
+      free = true;
       return Response.json(view());
     }
+    if (path === wait && (free || fault === "no alternation")) {
+      free = false;
+      return Response.json({ ...view(), error: null });
+    }
+    free = true;
     if (fault !== "stall") moveNumber++;
     turnEnded = moveNumber === round * 2;
     const action = fault === "wait" ? "wait" : turnEnded ? "end_turn" : "build";
@@ -92,14 +108,14 @@ test("the idle-turn check rejects a remote relay, missing guidance and invalid w
   process.env.RELAY_BASE_URL = "http://127.0.0.1:8788";
   idleRelay("no next");
   await assert.rejects(import(idleScript + "?next"), /pick_realm missing next/);
-  for (const fault of ["stall", "wait", "no refusal", "two steps"] as const) {
+  for (const fault of ["stall", "wait", "no refusal", "two steps", "no alternation"] as const) {
     const calls = idleRelay(fault);
     await assert.rejects(import(idleScript + "?" + fault), /wait round 1, move 0 ->/);
-    assert.deepEqual(calls, ["/api/seats", "/api/act/pick_realm", wait, wait]);
+    assert.deepEqual(calls, ["/api/seats", "/api/act/pick_realm", wait, wait, wait]);
   }
 });
 
-test("the idle-turn check uses only wait for two rounds and only follow_counsel for the third", async t => {
+test("the idle-turn check uses only wait for two rounds, alternating free replies and steps, then follow_counsel", async t => {
   process.env.RELAY_BASE_URL = "http://127.0.0.1:8788";
   const calls = idleRelay();
   const lines: string[] = [];
@@ -107,8 +123,8 @@ test("the idle-turn check uses only wait for two rounds and only follow_counsel 
   await import(idleScript + "?progress");
   assert.deepEqual(calls, [
     "/api/seats", "/api/act/pick_realm", wait,
-    wait, wait, wait,
-    wait, wait, wait,
+    wait, wait, wait, wait, wait,
+    wait, wait, wait, wait, wait,
     follow, follow, follow,
   ]);
   const summary = JSON.parse(lines.pop()!);

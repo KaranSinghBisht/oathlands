@@ -1,72 +1,16 @@
-import type { Params } from "./http.ts";
-import {
-  counselPlan,
-  delegable,
-  nextRoutine,
-  strictRefusal,
-  type Step,
-} from "./counsel.ts";
-
-/** Diplomacy stays with the agent: a refused treaty or war does not hand the next treaty to the advisers. */
-const DIPLOMATIC = new Set([
-  "propose_treaty",
-  "answer_treaty",
-  "declare_war",
-  "renounce_alliance",
-  "send_tribute",
-]);
-
-/** These refusals can also hold for the next round after the turn ends. */
-const RECOVERABLE = new Set([
-  "move",
-  "recruit",
-  "build",
-  "found_city",
-  "upgrade_city",
-  "research",
-  "advance_age",
-  "trade",
-  ...DIPLOMATIC,
-]);
-
-export function mayRecover(action: string, strict: unknown, open: boolean): boolean {
-  if (strictRefusal(strict)) return false;
-  if (action === "wait" || action === "end_turn") return open;
-  return RECOVERABLE.has(action);
-}
-
-function sameStep(step: Step, action: string, body: Params): boolean {
-  if (step.action !== action) return false;
-  return Object.entries(step.params).every(([key, value]) => {
-    const given = body[key];
-    return (
-      given !== undefined && given !== null && String(given) === String(value)
-    );
-  });
-}
+import { counselPlan, delegable, routineSteps, type Step } from "./counsel.ts";
 
 /**
- * The one step the advisers take after a refusal. Diplomacy is passed over when the refused action was itself
- * diplomatic. `end` means nothing useful is left, so the caller ends the turn. `hold` means the turn is over.
+ * The steps the advisers try after a second refusal in a row, in plan order: Orders and the Council action only.
+ * Diplomacy and grave decisions stay with the agent, so an unrelated mistake can never swear or break an oath.
  */
-export function chooseStep(
-  action: string,
-  body: Params,
-  view: Record<string, unknown>,
-): Step | "end" | "hold" {
-  const you = view.you as { turnEnded?: boolean } | undefined;
-  if (you?.turnEnded) return "hold";
-  // A malformed extra parameter must not turn an explicit end into another Order.
-  if (action === "end_turn") return "end";
-  const plan = counselPlan(view);
-  if (DIPLOMATIC.has(action)) return nextRoutine(plan) ?? "end";
-  const step = delegable(plan).find(
-    (item) =>
-      item.action !== "wait" &&
-      item.action !== "end_turn" &&
-      !sameStep(item, action, body),
-  );
-  return step ?? "end";
+export function adviserSteps(view: Record<string, unknown>): Step[] {
+  return routineSteps(counselPlan(view));
+}
+
+/** What `follow_counsel` may carry out on an open turn, in plan order, with the turn ending kept for last. */
+export function counselSteps(view: Record<string, unknown>): Step[] {
+  return delegable(counselPlan(view)).filter(step => step.action !== "wait" && step.action !== "end_turn");
 }
 
 export function endStep(view: Record<string, unknown>): Step {
@@ -93,13 +37,18 @@ export function holdStep(view: Record<string, unknown>): Step {
   };
 }
 
+/** "a" or "an" before a building name, as an agent reads it aloud. */
+function article(word: string): string {
+  return /^[aeiou]/i.test(word) ? `an ${word}` : `a ${word}`;
+}
+
 /** A short clause an agent can read aloud. The structured step is `carriedOut`. */
 export function phrase(step: Step): string {
   const params = step.params;
   const what = String(params.what ?? "").replaceAll("_", " ");
   switch (step.action) {
     case "end_turn":
-      return "ended your turn";
+      return params.round ? `ended your turn for round ${params.round}` : "ended your turn";
     case "wait":
       return "waited for the next round";
     case "research":
@@ -109,7 +58,7 @@ export function phrase(step: Step): string {
     case "move":
       return `moved an army to ${params.to}`;
     case "build":
-      return `built a ${what}`;
+      return `built ${article(what)}`;
     case "recruit":
       return `recruited ${params.unit}`;
     case "found_city":
@@ -129,3 +78,8 @@ export function phrase(step: Step): string {
   }
 }
 
+/** Several steps as one clause: "built a farm, researched coin and ended your turn". */
+export function phrases(steps: Step[]): string {
+  const parts = steps.map(phrase);
+  return parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}

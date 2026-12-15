@@ -8,6 +8,28 @@ export const localMetrics = new AsyncLocalStorage<Metrics>();
 const rpcScope = new AsyncLocalStorage<{ deadline: number; archive: boolean }>();
 let connection: Connection | undefined;
 const cooldowns = { primary: 0, archive: 0 };
+/** The public endpoint limits each method on its own (about 10 calls in 10 s); a refusal for one cools only it. */
+const methodCooldowns = new Map<string, number>();
+
+function methodsIn(body: unknown): string[] {
+  if (typeof body !== "string") return [];
+  try {
+    const parsed: unknown = JSON.parse(body);
+    return (Array.isArray(parsed) ? parsed : [parsed]).flatMap(entry =>
+      entry && typeof entry === "object" && typeof (entry as { method?: unknown }).method === "string"
+        ? [(entry as { method: string }).method] : []);
+  } catch {
+    return [];
+  }
+}
+
+async function limitsOneMethod(response: Response): Promise<boolean> {
+  try {
+    return /for a specific RPC call/i.test(await response.clone().text());
+  } catch {
+    return false;
+  }
+}
 
 export const rpcMetrics = () => localMetrics.getStore();
 
@@ -21,7 +43,9 @@ async function fetchRpc(url: Parameters<typeof fetch>[0], options?: Parameters<t
   const scope = rpcScope.getStore();
   const deadline = scope?.deadline ?? Date.now() + 4_000;
   const traffic = scope?.archive ? "archive" : "primary";
-  const cooldownUntil = () => Math.max(cooldowns.primary, cooldowns[traffic]);
+  const methods = methodsIn(options?.body);
+  const cooldownUntil = () =>
+    Math.max(cooldowns.primary, cooldowns[traffic], ...methods.map(method => methodCooldowns.get(method) ?? 0));
   while (cooldownUntil() > Date.now()) {
     if (cooldownUntil() >= deadline) throw new RpcDeadline();
     await delay(cooldownUntil() - Date.now(), deadline);
@@ -34,8 +58,12 @@ async function fetchRpc(url: Parameters<typeof fetch>[0], options?: Parameters<t
   if (response.status === 429) {
     if (metrics) metrics.rateLimited++;
     const retryAfter = Number(response.headers.get("retry-after") ?? 1);
-    const cooldown = Number.isFinite(retryAfter) ? Math.max(1, Math.min(5, retryAfter)) : 1;
-    cooldowns[traffic] = Math.max(cooldowns[traffic], Date.now() + cooldown * 1_000);
+    const until = Date.now() + (Number.isFinite(retryAfter) ? Math.max(1, Math.min(5, retryAfter)) : 1) * 1_000;
+    if (methods.length && await limitsOneMethod(response)) {
+      for (const method of methods) methodCooldowns.set(method, Math.max(methodCooldowns.get(method) ?? 0, until));
+    } else {
+      cooldowns[traffic] = Math.max(cooldowns[traffic], until);
+    }
   }
   return response;
 }

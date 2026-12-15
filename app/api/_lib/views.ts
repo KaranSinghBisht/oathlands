@@ -9,6 +9,7 @@ import {
   type Snapshot,
 } from "./program.ts";
 import { secondsNow } from "./rpc.ts";
+import { PayerFailure } from "./solana.ts";
 
 import { annotate, type World } from "./annotations.ts";
 
@@ -74,19 +75,16 @@ export async function worldView(match: Match, deadline: number) {
     throw new HttpError(404, "This match could not be found.");
   }
   rememberMatch(match);
+  // Spectators cannot fund the fee payer; the agents' replies say to wait, and the page shows the last board.
   const current = live
-    ? await crank(match, snapshot, Math.min(deadline, Date.now() + 2_950))
+    ? await crank(match, snapshot, Math.min(deadline, Date.now() + 2_950)).catch((error: unknown) => {
+      if (error instanceof PayerFailure) return snapshot;
+      throw error;
+    })
     : snapshot;
+  const confirmedAt = live && current.slot > snapshot.slot ? Date.now() : checked;
   if (live) {
-    remember(
-      lastConfirmed,
-      match.text,
-      {
-        snapshot: current,
-        checked: current.slot > snapshot.slot ? Date.now() : checked,
-      },
-      120,
-    );
+    remember(lastConfirmed, match.text, { snapshot: current, checked: confirmedAt }, 120);
   }
   const view = JSON.parse(
     wasm.worldView(
@@ -96,6 +94,8 @@ export async function worldView(match: Match, deadline: number) {
       programId().toBase58(),
     ),
   ) as World;
-  await annotate(view, match, live ? deadline : Date.now());
+  await annotate(view, match, current, live ? deadline : Date.now());
+  // During an RPC outage the last board is served for up to 30 s; its age lets the page say it is not live.
+  view.snapshotAgeMs = Math.max(0, Date.now() - confirmedAt);
   return fitWorld(view);
 }

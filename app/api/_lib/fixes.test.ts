@@ -11,9 +11,10 @@ process.env.RELAY_FEE_PAYER = JSON.stringify([...payer.secretKey]);
 const { act, agentView } = await import("./agent.ts");
 const { crank } = await import("./crank.ts");
 const { HttpError, parseBody } = await import("./http.ts");
-const { actionParams, cleanCallsign, lobbyOptions, RuleError, staleRound } =
+const { actionParams, cleanCallsign, lobbyOptions, RuleError, staleMove, staleRound } =
   await import("./input.ts");
-const { checkCreateLimits, checkCreateRate, noteCreated, openCount } =
+const { STEWARD } = await import("./agent-view.ts");
+const { checkCreateLimits, checkCreateRate, openCount } =
   await import("./limits.ts");
 const { setLogSink } = await import("./log.ts");
 const { ix, matchAddress } = await import("./program.ts");
@@ -59,12 +60,9 @@ function playingMatch(round: number) {
   for (let r = 1; r < round; r++)
     state = wasm.simAdvance(state, now() + 300n * BigInt(r));
   const match = matchAddress(Buffer.alloc(16, round));
-  return {
-    match,
-    authority: agent,
-    snapshot: { state: Buffer.from(state), slot: 7 },
-    seat: 0,
-  };
+  // No creator: the crank every reply runs first has no house bots to play, so these tests make no RPC call.
+  const snapshot = { state: Buffer.from(state).fill(0, 48, 80), slot: 7 };
+  return { match, authority: agent, snapshot, seat: 0 };
 }
 
 const lobbyCases: [
@@ -183,7 +181,7 @@ test("callsigns keep every printable character and stop at 24 bytes on a charact
   );
 });
 
-test("12: an end_turn meant for an earlier round is refused without a transaction", async () => {
+test("12: an end_turn meant for an earlier round is refused without a transaction, and guards are read leniently", async () => {
   const lines: string[] = [];
   const restore = setLogSink((line) => lines.push(line));
   try {
@@ -194,12 +192,16 @@ test("12: an end_turn meant for an earlier round is refused without a transactio
     assert.equal(calls, 0, "no RPC call, so no transaction");
     assert.equal(
       (result.payload as { error: string }).error,
-      "It is round 2. Call GET /api/state and choose a fresh action.",
+      "It is round 2, not round 1. Nothing was done.",
     );
     assert.equal(result.payload.you?.turnEnded, false);
-    assert.equal(staleRound("{{round}}", 2), null);
-    assert.equal(staleRound(2, 2), null);
-    assert.throws(() => staleRound("two", 2), RuleError);
+    for (const absent of ["{{round}}", "two", true, {}, [2], null, "", 2, "Round 2", "2.0", " 2 "])
+      assert.equal(staleRound(absent, 2), null, JSON.stringify(absent));
+    assert.equal(staleRound("Round 1", 2), 1);
+    assert.equal(staleRound(1.5, 2), 1);
+    assert.equal(staleRound(-1, 1), -1, "a negative round is never the current one");
+    assert.equal(staleMove("move #3", 3), null);
+    assert.equal(staleMove("4294967296", 3), 4294967296);
     const logged = JSON.parse(lines.at(-1)!);
     assert.deepEqual(logged, {
       service: "oathlands-relay",
@@ -208,8 +210,7 @@ test("12: an end_turn meant for an earlier round is refused without a transactio
       seat: 0,
       action: "end_turn",
       round: 2,
-      refusal:
-        "It is round 2. Call GET /api/state and choose a fresh action.",
+      refusal: "It is round 2, not round 1. Nothing was done.",
     });
   } finally {
     setLogSink(restore);
@@ -233,9 +234,9 @@ test("23: every refused action leaves one log line without keys", async () => {
     assert.equal(calls, 0);
     assert.equal(lines.length, 2);
     const [unknown, bad] = lines.map((line) => JSON.parse(line));
-    assert.equal(unknown.refusal, "This action is unknown. Call follow_counsel.");
+    assert.match(unknown.refusal, /^This action is unknown;.* Nothing was done\. If your next call also does nothing/);
     assert.equal(bad.action, "move");
-    assert.match(bad.refusal, /you have no army 40/);
+    assert.match(bad.refusal, /^You have no army 40; armies\[\] lists your army ids\. Nothing was done\.$/);
     for (const line of lines)
       assert.ok(
         !line.includes(ctx.authority.publicKey.toBase58()) &&
@@ -254,7 +255,8 @@ test("an abdicated agent's key is told plainly that it no longer gives orders", 
   for (const action of ["research", "wait", "follow_counsel", "end_turn"]) {
     const { result, calls } = await counted(() => act(ctx, action, {}, Date.now() + 9_000));
     assert.equal(calls, 0);
-    assert.match(result.payload.error ?? "", /You have abdicated.*GET \/api\/state/);
+    assert.equal(result.payload.error, STEWARD);
+    assert.equal(result.payload.next, STEWARD);
     assert.equal(result.payload.you?.status, "defeat");
   }
 });
@@ -313,36 +315,43 @@ function listing(rows: Buffer[]) {
 }
 
 test("C5: matches are created only above the balance floor, under the open-match cap and the per-IP rate", async () => {
-  let balance = 0.5 * LAMPORTS_PER_SOL;
-  const open = [...Array(23)].map(() => header(2, now() - 60n));
-  const old = [header(2, now() - 3n * 3_600n), header(3, now() - 60n)];
-  answer = (call) =>
-    call.method === "getBalance"
-      ? { context: { slot: 1 }, value: balance }
-      : listing([...open, ...old]);
-  await assert.rejects(
-    checkCreateLimits(request("10.0.0.1"), "seats", Date.now() + 5_000),
-    (error: unknown) =>
-      error instanceof HttpError &&
-      error.status === 503 &&
-      /below 1 SOL/.test(error.message),
-  );
-  balance = 5 * LAMPORTS_PER_SOL;
-  await checkCreateLimits(request("10.0.0.1"), "seats", Date.now() + 5_000);
-  noteCreated();
-  await assert.rejects(
-    checkCreateLimits(request("10.0.0.2"), "seats", Date.now() + 5_000),
-    (error: unknown) =>
-      error instanceof HttpError &&
-      error.status === 503 &&
-      /24 matches are already open/.test(error.message),
-    "23 open in the listing, stale and finished ones left out, plus the one just created",
-  );
-  assert.equal(
-    openCount(0, Date.now() + 1),
-    0,
-    "a newer listing already includes it",
-  );
+  // The cap is 120 by default; 24 here keeps the listing small. Open means unfinished and touched in 30 minutes.
+  const cap = process.env.RELAY_MAX_OPEN_MATCHES;
+  process.env.RELAY_MAX_OPEN_MATCHES = "24";
+  try {
+    let balance = 0.5 * LAMPORTS_PER_SOL;
+    const open = [...Array(23)].map(() => header(2, now() - 60n));
+    const old = [header(2, now() - 31n * 60n), header(3, now() - 60n)];
+    answer = (call) =>
+      call.method === "getBalance"
+        ? { context: { slot: 1 }, value: balance }
+        : listing([...open, ...old]);
+    await assert.rejects(
+      checkCreateLimits(request("10.0.0.1"), "seats", Date.now() + 5_000),
+      (error: unknown) =>
+        error instanceof HttpError &&
+        error.status === 503 &&
+        /below 1 SOL/.test(error.message),
+    );
+    balance = 5 * LAMPORTS_PER_SOL;
+    (await checkCreateLimits(request("10.0.0.1"), "seats", Date.now() + 5_000)).created();
+    await assert.rejects(
+      checkCreateLimits(request("10.0.0.2"), "seats", Date.now() + 5_000),
+      (error: unknown) =>
+        error instanceof HttpError &&
+        error.status === 503 &&
+        /already runs 24 open matches/.test(error.message),
+      "23 open in the listing, stale and finished ones left out, plus the one just created",
+    );
+    assert.equal(
+      openCount(0, Date.now() + 1),
+      0,
+      "a newer listing already includes it",
+    );
+  } finally {
+    if (cap === undefined) delete process.env.RELAY_MAX_OPEN_MATCHES;
+    else process.env.RELAY_MAX_OPEN_MATCHES = cap;
+  }
   for (let i = 0; i < 6; i++) checkCreateRate(request("10.0.0.9"), "demo");
   assert.throws(
     () => checkCreateRate(request("10.0.0.9"), "demo"),
@@ -386,7 +395,7 @@ test("agent refusals name the required track and the other realm", async () => {
   const view = agentView(ctx.match, ctx.snapshot, 0);
   const capital = (view.cities as { tile: string }[])[0];
   const walls = await act(ctx, "build", { what: "walls", tile: capital.tile, strict: true }, Date.now() + 9_000);
-  assert.match(walls.payload.error ?? "", /requires crown level 2/);
+  assert.match(walls.payload.error ?? "", /^Requires crown level 2 \(council\.research/);
   const rival = view.realms!.find(row => row.seat === 2)!;
   const war = await act(ctx, "declare_war", { realm: rival.realm, strict: true }, Date.now() + 9_000);
   assert.ok(war.payload.error?.includes(`yet to meet ${rival.realm}`), war.payload.error ?? "");

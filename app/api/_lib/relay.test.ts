@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { Keypair } from "@solana/web3.js";
 import * as wasm from "../../wasm/node/oathlands.js";
-import { cleanCallsign, expectedMove, lobbyOptions, trimWhy } from "./input.ts";
+import { cleanCallsign, lobbyOptions, trimWhy } from "./input.ts";
 import { decodeMatchId, encodeMatchId, issueKey, verifyKey } from "./keys.ts";
 import { matchHeader, validAccount } from "./program.ts";
 import { errorSentence, transactionRefusal } from "./refusals.ts";
@@ -41,10 +41,12 @@ test("seat tokens reject modifications, a different key, and malformed encoding"
 });
 
 test("lobby options apply defaults and clamp individual fields", () => {
-  assert.deepEqual(lobbyOptions({ length: "", bots: "", seats: "" }), {
-    mode: 0, team_size: 0, seats_total: 4, agents_required: 1,
-    bots_fill: true, map_size: 255, rounds_total: 18,
-  });
+  // A missing length is a skirmish, the manifest's default (12 rounds).
+  const defaults = { mode: 0, team_size: 0, seats_total: 4, agents_required: 1, bots_fill: true, map_size: 255, rounds_total: 12 };
+  assert.deepEqual(lobbyOptions({ length: "", bots: "", seats: "" }), defaults);
+  assert.deepEqual(lobbyOptions({}), defaults);
+  assert.deepEqual(lobbyOptions({ mode: "{{mode}}", seats: "{{seats}}", agents: " ", bots: "{{bots}}", map: "", length: "{{length}}" }),
+    defaults, "every option tolerates an empty string and a left-over placeholder");
   assert.deepEqual(lobbyOptions({ mode: " Teams of 4 ", seats: "23", agents: "88", map: "large", length: "epic", bots: false }), {
     mode: 1, team_size: 4, seats_total: 8, agents_required: 8,
     bots_fill: false, map_size: 2, rounds_total: 24,
@@ -55,15 +57,20 @@ test("lobby options apply defaults and clamp individual fields", () => {
   assert.throws(() => lobbyOptions({ mode: "duel" }), /crown or teams/);
   assert.equal(cleanCallsign("  Byte-Scout  "), "  Byte-Scout  ");
   assert.equal(cleanCallsign("Byte\né Scout"), "Byteé Scout");
-  assert.equal(expectedMove("", 11), 11);
-  assert.equal(expectedMove("4294967295", 11), 0xffffffff);
-  assert.throws(() => expectedMove("4294967296", 11), /whole number/);
+  assert.equal(cleanCallsign("{{callsign}}"), "Wanderer");
 });
 
 test("why strips control characters and stops at the last complete UTF-8 character", () => {
   assert.equal(trimWhy(" \x00A\u202e B\n "), "A B");
-  assert.equal(trimWhy("x".repeat(139) + "界Z"), "x".repeat(139));
-  assert.equal(trimWhy("x".repeat(136) + "🦉Z"), "x".repeat(136) + "🦉");
+  // Over 140 bytes: cut after the last whole word that fits, "…" included in the 140.
+  assert.equal(trimWhy("x".repeat(139) + "界Z"), "x".repeat(137) + "…");
+  assert.equal(trimWhy("x".repeat(136) + "🦉Z"), "x".repeat(136) + "…");
+  assert.equal(trimWhy("x".repeat(140)), "x".repeat(140));
+  const long = trimWhy("hold the ford through winter, ".repeat(6))!;
+  assert.ok(Buffer.byteLength(long) <= 140 && long.endsWith("…"), long);
+  assert.match(long, /(?:hold|the|ford|through|winter)…$/);
+  assert.equal(trimWhy(`${"a".repeat(131)} winter storm`), `${"a".repeat(131)}…`, "no half word");
+  assert.equal(trimWhy(`${"a".repeat(130)} winter is coming`), `${"a".repeat(130)} winter…`, "a word that just fits");
   assert.equal(trimWhy("\x00\n "), null);
 });
 

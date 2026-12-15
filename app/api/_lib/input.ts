@@ -16,6 +16,11 @@ export class RuleError extends Error {}
 const PLACEHOLDER = /^\s*\{\{\s*\w+\s*\}\}\s*$/;
 const CALLSIGN_BYTES = 24;
 
+/** A value Byte left as its literal `{{name}}` placeholder. */
+export function isPlaceholder(value: unknown): boolean {
+  return typeof value === "string" && PLACEHOLDER.test(value);
+}
+
 function absent(value: unknown) {
   return (
     value === undefined ||
@@ -90,8 +95,9 @@ export function lobbyOptions(params: Params): Lobby {
   if (mapSize < 0)
     throw new RuleError("Choose auto, small, standard, or large for the map.");
   if (mapSize === 0 && seats > 6) mapSize = 1;
+  // A missing length is the manifest's default, skirmish.
   const length = ["skirmish", "standard", "epic"].indexOf(
-    option(params.length, "standard", "length"),
+    option(params.length, "skirmish", "length"),
   );
   if (length < 0)
     throw new RuleError(
@@ -108,68 +114,72 @@ export function lobbyOptions(params: Params): Lobby {
   };
 }
 
+/** The longest start of `text` that fits in `bytes` of UTF-8, cut on a character boundary. */
+function within(text: string, bytes: number): string {
+  let used = 0;
+  let result = "";
+  for (const char of text) {
+    used += Buffer.byteLength(char);
+    if (used > bytes) break;
+    result += char;
+  }
+  return result;
+}
+
 /** Control characters go; every other character is kept, cut on a character boundary at the program's 24 bytes. */
 export function cleanCallsign(value: unknown): string {
   const text =
     typeof value === "string" && !PLACEHOLDER.test(value)
       ? value.replace(/[\p{Cc}]/gu, "")
       : "";
-  let used = 0;
-  let result = "";
-  for (const char of text) {
-    used += Buffer.byteLength(char);
-    if (used > CALLSIGN_BYTES) break;
-    result += char;
-  }
+  const result = within(text, CALLSIGN_BYTES);
   return result.trim() ? result : "Wanderer";
 }
 
+const WHY_BYTES = 140;
+const ELLIPSIS = "…";
+
+/**
+ * An order's reason, as the program stores it (140 bytes). A longer one is cut after the last whole word that fits
+ * and ends with "…", so the stream never shows half a word; a reason with no space is cut between characters.
+ */
 export function trimWhy(value: unknown): string | null {
   if (typeof value !== "string" || PLACEHOLDER.test(value)) return null;
   const text = value.replace(/[\p{Cc}\p{Cf}\p{Cs}]/gu, "").trim();
-  let used = 0;
-  let result = "";
-  for (const char of text) {
-    used += Buffer.byteLength(char);
-    if (used > 140) break;
-    result += char;
-  }
-  return result || null;
-}
-
-export function expectedMove(value: unknown, current: number): number {
-  if (absent(value)) return current;
-  if (typeof value === "string" && /^\d{1,10}$/.test(value.trim()))
-    value = Number(value);
-  if (
-    typeof value !== "number" ||
-    !Number.isInteger(value) ||
-    value < 0 ||
-    value > 0xffffffff
-  ) {
-    throw new RuleError(
-      "The move number must be a whole number between 0 and 4294967295.",
-    );
-  }
-  return value;
+  if (Buffer.byteLength(text) <= WHY_BYTES) return text || null;
+  const kept = within(text, WHY_BYTES - Buffer.byteLength(ELLIPSIS));
+  const wholeWord = /^\s/u.test(text.slice(kept.length));
+  const space = kept.search(/\s\S*$/u);
+  const words = wholeWord || space <= 0 ? kept : kept.slice(0, space);
+  return `${words.replace(/[\s,;:]+$/u, "") || kept}${ELLIPSIS}`;
 }
 
 /**
- * The round an `end_turn` was meant for, when the caller says. An agent that decides to end its turn as the timer
- * turns the round would otherwise end the new round's turn before reading it.
+ * The first whole number in a guard value as agents write it: `"Round 4"`, `"4.0"`, `" 4 "` and `4` all mean 4. A
+ * value with no digits in it (`"soon"`, `true`, `{}`, an unfilled placeholder) means the agent gave no guard, so it is
+ * read as absent rather than refused: a refusal there would stall an agent that always writes it the same way.
  */
-export function staleRound(value: unknown, current: number): string | null {
-  if (absent(value)) return null;
-  const round =
-    typeof value === "number"
-      ? value
-      : typeof value === "string" && /^\d{1,3}$/.test(value.trim())
-        ? Number(value)
-        : NaN;
-  if (!Number.isInteger(round))
-    throw new RuleError("The round must be a whole number from the state.");
-  if (round === current) return null;
-  return `It is round ${current}. Call GET /api/state and choose a fresh action.`;
+export function wholeNumber(value: unknown): number | null {
+  const text = typeof value === "number" && Number.isFinite(value) ? String(value) : value;
+  if (typeof text !== "string" || PLACEHOLDER.test(text)) return null;
+  // A sign belongs to the number: "-1" is not round 1.
+  const digits = /-?\d{1,12}/.exec(text);
+  return digits ? Number(digits[0]) : null;
+}
+
+/** The move number the caller expects, when it gives one that differs from the seat's current move number. */
+export function staleMove(value: unknown, current: number): number | null {
+  const move = wholeNumber(value);
+  return move === null || move === current ? null : move;
+}
+
+/**
+ * The round the caller meant, when it gives one that differs from the current round. An agent that decides to end
+ * its turn as the timer turns the round would otherwise end the new round's turn before reading it.
+ */
+export function staleRound(value: unknown, current: number): number | null {
+  const round = wholeNumber(value);
+  return round === null || round === current ? null : round;
 }
 
 const NUMBERED = new Set(["army", "city"]);

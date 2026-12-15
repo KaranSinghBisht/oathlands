@@ -11,7 +11,7 @@ import seats from "../api/seats.ts";
 import state from "../api/state.ts";
 import replay from "../api/replay/[matchId].ts";
 import world from "../api/world/[matchId].ts";
-import { respond } from "../api/_lib/http.ts";
+import { clientErrorReply, respond } from "../api/_lib/http.ts";
 import { localMetrics } from "../api/_lib/rpc.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -32,5 +32,6 @@ const server = createServer((req, res) => {
   void localMetrics.run({ calls: 0, submitted: 0, rateLimited: 0 }, () => route(req, res));
 });
 
+server.on("clientError", clientErrorReply);
 server.listen(port, "127.0.0.1", () => process.stdout.write(`Oathlands relay on http://127.0.0.1:${port}\n`));
 for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => server.close());

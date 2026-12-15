@@ -150,23 +150,31 @@ async function coldLoad(match: Match, deadline: number) {
   }
 }
 
-export async function replayLog(match: Match, req: Request, deadline: number) {
+/** The match's replay log, shared with the replay route's cache (a finished, verified log is kept for good). */
+function cachedLog(match: Match, deadline: number, admit: () => void) {
   const hit = cache.get(match.text);
-  let work = hit && hit.expires > Date.now() ? hit.value : undefined;
-  if (!work) {
-    checkReplayLimits(req);
-    work = coldLoad(match, deadline);
-    const entry: Cached = { expires: Date.now() + 4_000, value: work };
-    cache.delete(match.text);
-    cache.set(match.text, entry);
-    if (cache.size > 64) cache.delete(cache.keys().next().value!);
-    work.then(result => {
-      if (result.cache === FOREVER) entry.expires = Infinity;
-    }, error => {
-      if (cache.get(match.text) === entry) cache.delete(match.text);
-      if (!(error instanceof HttpError)) reportError("replay-log", error);
-    });
-  }
-  const { log, cache: header } = await work;
+  if (hit && hit.expires > Date.now()) return hit.value;
+  admit();
+  const work = coldLoad(match, deadline);
+  const entry: Cached = { expires: Date.now() + 4_000, value: work };
+  cache.delete(match.text);
+  cache.set(match.text, entry);
+  if (cache.size > 64) cache.delete(cache.keys().next().value!);
+  work.then(result => {
+    if (result.cache === FOREVER) entry.expires = Infinity;
+  }, error => {
+    if (cache.get(match.text) === entry) cache.delete(match.text);
+    if (!(error instanceof HttpError)) reportError("replay-log", error);
+  });
+  return work;
+}
+
+/** For the spectator view's notes on events it did not see happen; the caller paces it. */
+export async function matchLog(match: Match, deadline: number): Promise<ReplayLog> {
+  return (await cachedLog(match, deadline, () => {})).log;
+}
+
+export async function replayLog(match: Match, req: Request, deadline: number) {
+  const { log, cache: header } = await cachedLog(match, deadline, () => checkReplayLimits(req));
   return { payload: log, cache: header, cap: 3_000_000 };
 }

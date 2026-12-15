@@ -54,25 +54,34 @@ async function join() {
   return { apiKey, view, matchId: view.matchId };
 }
 
+async function research(apiKey, before, track) {
+  return call(apiKey, "POST", "/api/act/research", { track, moveNumber: before.moveNumber, round: before.round });
+}
+
+/** The same refused research twice: the first costs nothing, the second lets the advisers take one routine step. */
 async function refused(apiKey, before) {
   const track = trackOf(before);
   if (!track && before.you.councilLeft && !before.you.turnEnded && before.council?.research?.length) {
     // Spend an affordable Council action first so the next research really is refused.
-    const { view } = await call(apiKey, "POST", "/api/act/research", {
-      track: before.council.research[0].track, moveNumber: before.moveNumber, round: before.round,
-    });
+    const { view } = await research(apiKey, before, before.council.research[0].track);
     assert.ok(!view.error && advanced(before, view), `research setup failed: ${view.error}`);
     return refused(apiKey, view);
   }
-  const { view, elapsed } = await call(apiKey, "POST", "/api/act/research", {
-    track: track ?? "coin", moveNumber: before.moveNumber, round: before.round,
-  });
-  const detail = `round ${before.round}, move ${before.moveNumber} -> ${view.moveNumber}, ${elapsed}ms: ${view.error ?? "no refusal"}`;
+  const first = await research(apiKey, before, track ?? "coin");
+  const free = first.view;
+  const freeDetail = `round ${before.round}, move ${before.moveNumber} -> ${free.moveNumber}, ${first.elapsed}ms: ` +
+    `${free.error ?? "no refusal"}`;
+  assert.match(free.error ?? "", /Nothing was done\./, freeDetail);
+  assert.equal(free.carriedOut, undefined, freeDetail);
+  assert.equal(free.moveNumber, before.moveNumber, `the first refusal cost something: ${freeDetail}`);
+  if (free.round !== before.round || free.you.turnEnded) return free;
+  const { view, elapsed } = await research(apiKey, free, track ?? "coin");
+  const detail = `round ${before.round}, move ${free.moveNumber} -> ${view.moveNumber}, ${elapsed}ms: ${view.error ?? "no refusal"}`;
   assert.match(view.error ?? "", /^Refused:/, detail);
   assert.equal(view.carriedOut?.length, 1, detail);
   assert.notEqual(view.carriedOut[0].action, "wait", detail);
-  assert.ok(advanced(before, view), `refused call did not advance the realm: ${detail}`);
-  log({ round: before.round, elapsed, move: view.moveNumber, action: view.carriedOut[0].action });
+  assert.ok(advanced(free, view), `refused call did not advance the realm: ${detail}`);
+  log({ round: before.round, elapsed: first.elapsed + elapsed, move: view.moveNumber, action: view.carriedOut[0].action });
   return view;
 }
 
@@ -80,7 +89,7 @@ async function playRound(apiKey, view) {
   const started = Date.now();
   const round = view.round;
   let current = view;
-  for (let i = 0; i < 14 && current.round === round && current.phase === "playing"; i++) {
+  for (let i = 0; i < 16 && current.round === round && current.phase === "playing"; i++) {
     if (current.you.turnEnded) {
       ({ view: current } = await call(apiKey, "POST", "/api/act/wait"));
     } else {

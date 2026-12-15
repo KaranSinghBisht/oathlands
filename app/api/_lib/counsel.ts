@@ -42,17 +42,29 @@ export function counselPlan(view: Record<string, unknown>): Step[] {
   return plan.map(toStep).filter((step): step is Step => step !== null);
 }
 
-/** Steps `follow_counsel` may carry out: war is the agent's own decision, so those entries are passed over. */
+/** The agent's own calls: since the Dec 15 split the view lists them in `counsel.decisions`, never in `plan`. */
+const DECISIONS = new Set(["declare_war", "propose_treaty", "answer_treaty", "send_tribute", "renounce_alliance"]);
+
+/**
+ * Steps `follow_counsel` may carry out: the plan's routine steps. Wars, treaties and tribute are the agent's to take;
+ * the plan no longer holds them, and this filter keeps it so if an older view ever did.
+ */
 export function delegable(plan: Step[]): Step[] {
-  return plan.filter((step) => !step.grave && step.action !== "declare_war");
+  return plan.filter((step) => !step.grave && !DECISIONS.has(step.action));
+}
+
+/** How many of the agent's own decisions the advisers raise this turn (`counsel.decisions`). */
+export function decisionCount(view: Record<string, unknown>): number {
+  const decisions = (view.counsel as { decisions?: unknown } | null | undefined)?.decisions;
+  return Array.isArray(decisions) ? decisions.length : 0;
 }
 
 /**
- * The first Order or Council step in the plan the advisers would spend. Diplomacy ahead of it is passed over: that
- * stays with the agent.
+ * Every Order and Council step in the plan, in order, without grave entries: what the advisers may spend on the
+ * agent's behalf. Diplomacy is passed over; that stays with the agent.
  */
-export function nextRoutine(plan: Step[]): Step | null {
-  return plan.find((step) => !step.grave && ROUTINE.has(step.action)) ?? null;
+export function routineSteps(plan: Step[]): Step[] {
+  return plan.filter((step) => !step.grave && ROUTINE.has(step.action));
 }
 
 /** The request body that carries a step out, with the advisers' reason as its `why`. */

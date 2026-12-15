@@ -44,16 +44,28 @@ async function join() {
   for (let i = 0; i < 20 && !view.error && view.phase !== "playing"; i++) {
     view = await call(apiKey, "/api/act/wait");
   }
-  // A lobby wait can arrive just as the first turn opens. The advisers then take the first step, which is the
-  // behaviour under test, so only another error stops the check.
-  const opened = view.phase === "playing" && /^Refused: It is your turn/.test(view.error ?? "");
-  if (view.error && !opened) throw new Error(view.error);
+  // A lobby wait that arrives just as the first turn opens is a free reply with no error.
+  if (view.error) throw new Error(view.error);
   assert.equal(view.phase, "playing", `lobby did not start: ${view.phase}`);
   return { apiKey, view };
 }
 
-function checkStep(action, before, after) {
+/**
+ * On an open turn a lone `wait` alternates: a free reply (no error, nothing done), then the advisers' one step.
+ * `follow_counsel` takes a step on every call. `freeBefore`: whether the last call at this position was free
+ * (null when unknown, as for the first call after the lobby, whose last wait may already have been a free one).
+ */
+function checkStep(action, before, after, freeBefore) {
   const detail = `${action} round ${before.round}, move ${before.moveNumber} -> ${after.moveNumber}: ${after.error ?? "no error"}`;
+  const acted = after.carriedOut !== undefined;
+  if (action === "wait" && freeBefore === true) assert.ok(acted, `a second wait in a row did not act: ${detail}`);
+  if (action === "wait" && freeBefore === false) assert.ok(!acted, `the advisers acted on a first wait: ${detail}`);
+  if (action !== "wait") assert.ok(acted, `follow_counsel took no step: ${detail}`);
+  if (!acted) {
+    assert.equal(after.error, null, detail);
+    assert.equal(after.moveNumber, before.moveNumber, `the free wait cost something: ${detail}`);
+    return true;
+  }
   if (action === "wait") assert.match(after.error ?? "", /^Refused:/, detail);
   else assert.ok(!after.error, detail);
   assert.equal(after.carriedOut?.length, 1, detail);
@@ -61,6 +73,7 @@ function checkStep(action, before, after) {
   assert.ok(typeof step === "string" && step.length && step !== "wait", detail);
   assert.ok(after.moveNumber > before.moveNumber || after.you.turnEnded || after.round > before.round,
     `realm did not advance: ${detail}`);
+  return false;
 }
 
 async function playRound(apiKey, view, round) {
@@ -71,10 +84,11 @@ async function playRound(apiKey, view, round) {
   const started = Date.now();
   let current = view;
   let took = 0;
+  let freeBefore = round === 1 ? null : false;
   while (current.round === round && current.phase === "playing") {
     const before = current;
     current = await call(apiKey, `/api/act/${action}`);
-    if (!before.you.turnEnded) checkStep(action, before, current);
+    if (!before.you.turnEnded) freeBefore = checkStep(action, before, current, freeBefore);
     else if (current.error) throw new Error(current.error);
     took = Date.now() - started;
     assert.ok(took < 60_000, `round ${round} took ${took}ms`);

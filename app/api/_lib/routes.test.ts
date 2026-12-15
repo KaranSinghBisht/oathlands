@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import type { ServerResponse } from "node:http";
 import { test } from "node:test";
-import { Keypair } from "@solana/web3.js";
+import { Keypair, VersionedTransaction } from "@solana/web3.js";
 import * as wasm from "../../wasm/node/oathlands.js";
 import idl from "../../idl/realms.json" with { type: "json" };
+import matches from "../matches.ts";
 import seats from "../seats.ts";
 import replay from "../replay/[matchId].ts";
-import { handler, type Request } from "./http.ts";
+import { clientErrorReply, handler, pathParam, type Request } from "./http.ts";
 import { decodeMatchId, verifyKey } from "./keys.ts";
 import { lobbyOptions } from "./input.ts";
 import { memoText, step } from "./memo.ts";
@@ -105,35 +106,146 @@ test("confirmed creates and joins retain usable credentials when the post-confir
   assert.equal(fixture.submissions(), 2);
   assert.equal(fixture.counts.get("getBalance"), 1);
   assert.equal(fixture.counts.get("getProgramAccounts"), 1);
-  // The two successes above used two admission slots. Refused joins also cost the relay an account read.
+});
+
+test("2/4: a join to a match that does not exist says so, and refused joins cost no seat budget", async () => {
   globalThis.fetch = async (_url, init) => {
     const call = JSON.parse(String(init?.body));
     return Response.json(result(call, { context: { slot: 30 }, value: null }));
   };
-  for (let i = 2; i < 60; i++) assert.equal((await request(seats, "POST", "/api/seats", { world: existing })).status, 404);
-  assert.equal((await request(seats, "POST", "/api/seats", { world: existing })).status, 429);
-  assert.equal((await request(seats, "POST", "/api/seats", {})).status, 429);
+  const missing = matchAddress(Buffer.alloc(16, 5)).text;
+  for (let i = 0; i < 300; i++) {
+    const reply = await request(seats, "POST", "/api/seats", { world: missing });
+    assert.equal(reply.status, 404);
+    if (i === 0) {
+      assert.deepEqual(JSON.parse(reply.body), {
+        error: "No match has that id. Leave world empty to start a new match.",
+        next: "Call POST /api/seats with world left empty.",
+      });
+    }
+  }
 });
 
-test("an ambiguous seat admission preserves the key for a later state check", async () => {
+/** Every RPC answers from `rpc`; a seat send is refused with HTTP `sendStatus` unless that is 200. */
+function seatRpc(sendStatus: number, accounts: () => unknown = () => null) {
+  const sends: string[] = [];
   globalThis.fetch = async (_url, init) => {
     const call = JSON.parse(String(init?.body));
-    if (call.method === "getAccountInfo") return Response.json(result(call, { context: { slot: 30 }, value: null }));
-    throw new Error("confirmation unavailable");
+    switch (call.method) {
+      case "getBalance": return Response.json(result(call, { context: { slot: 1 }, value: 50e9 }));
+      case "getProgramAccounts": return Response.json(result(call, []));
+      case "getLatestBlockhash": return Response.json(result(call, { context: { slot: 1 }, value: { blockhash: payer.publicKey.toBase58(), lastValidBlockHeight: 100 } }));
+      case "sendTransaction":
+        sends.push(call.params[0]);
+        return new Response("refused", { status: sendStatus });
+      case "getSignatureStatuses": return Response.json(result(call, { context: { slot: 30 }, value: [null] }));
+      case "getTransaction": return Response.json(result(call, null));
+      case "getAccountInfo": return Response.json(result(call, { context: { slot: 30 }, value: accounts() }));
+      default: throw new Error(`unexpected RPC ${call.method}`);
+    }
   };
-  // A new hourly window has a fresh admission budget.
-  const original = Date.now;
-  const stamp = original() + 3_601_000;
-  Date.now = () => stamp;
+  return sends;
+}
+
+test("2: a seat that was never submitted hands out no key; an uncertain one keeps it", async () => {
+  const quiet = process.stderr.write;
+  process.stderr.write = (() => true) as typeof process.stderr.write;
   try {
-    const reply = await request(seats, "POST", "/api/seats", {});
-    const payload = JSON.parse(reply.body);
+    const refused = seatRpc(429);
+    const reply = await request(seats, "POST", "/api/seats", { callsign: "Byte" });
     assert.equal(reply.status, 503);
-    assert.deepEqual(verifyKey(secret, payload.apiKey)?.matchId, decodeMatchId(payload.matchId));
-    assert.match(payload.error, /Seat unconfirmed.*Call GET \/api\/state/);
+    const payload = JSON.parse(reply.body);
+    assert.equal(payload.apiKey, undefined);
+    assert.equal(payload.error, "No seat was created. Call POST /api/seats again.");
+    assert.equal(payload.next, "Call POST /api/seats again.");
+    assert.equal(reply.headers.get("Retry-After"), String(payload.retryAfterSeconds));
+    assert.ok(refused.length >= 2, "429s are retried before giving up");
+    await new Promise(resolve => setTimeout(resolve, 1_050));
+    seatRpc(503);
+    const unknown = await request(seats, "POST", "/api/seats", { callsign: "Byte" });
+    assert.equal(unknown.status, 503);
+    const uncertain = JSON.parse(unknown.body);
+    assert.deepEqual(verifyKey(secret, uncertain.apiKey)?.matchId, decodeMatchId(uncertain.matchId));
+    assert.match(uncertain.error, /Seat unconfirmed.*Call GET \/api\/state/);
+    assert.equal(uncertain.next, "Call GET /api/state with this apiKey.");
+    assert.ok(uncertain.retryAfterSeconds > 0);
   } finally {
-    Date.now = original;
+    process.stderr.write = quiet;
   }
+});
+
+test("3: an empty, placeholder or malformed world opens a new match; option errors name the call to repeat", async () => {
+  const quiet = process.stderr.write;
+  process.stderr.write = (() => true) as typeof process.stderr.write;
+  try {
+    for (const world of ["", "{{world}}", " default ", 42, "4xssuFyM4tecRM59tZv4Gy!"]) {
+      const sends = seatRpc(429);
+      const reply = await request(seats, "POST", "/api/seats", { callsign: "Byte", world });
+      assert.equal(reply.status, 503, `${world}: ${reply.body}`);
+      const tx = VersionedTransaction.deserialize(Buffer.from(sends[0], "base64"));
+      assert.equal(tx.message.compiledInstructions.length, 4, `${world}: create, join and memo after the compute budget`);
+      await new Promise(resolve => setTimeout(resolve, 1_050));
+    }
+    const bad = await request(seats, "POST", "/api/seats", { seats: "2.5" });
+    assert.equal(bad.status, 200);
+    assert.deepEqual(JSON.parse(bad.body), {
+      error: "The seats option must be a whole number. Call POST /api/seats with corrected options.",
+      next: "Call POST /api/seats with corrected options.",
+    });
+  } finally {
+    process.stderr.write = quiet;
+  }
+});
+
+test("6/8: failed replies say what to repeat and when; a failed match list is a 503 that is not kept", async () => {
+  const thrown = handler("POST", async () => { throw new Error("rpc down"); });
+  const quiet = process.stderr.write;
+  process.stderr.write = (() => true) as typeof process.stderr.write;
+  try {
+    for (const [url, next] of [["/api/act/wait", "Call GET /api/state."], ["/api/seats", "Call POST /api/seats again."]]) {
+      const reply = await request(thrown, "POST", url, {});
+      assert.equal(reply.status, 503);
+      const body = JSON.parse(reply.body);
+      assert.equal(body.next, next);
+      assert.match(body.error, /Wait 5 seconds/);
+      assert.equal(body.retryAfterSeconds, 5);
+      assert.equal(reply.headers.get("Retry-After"), "5");
+    }
+    // Past the 15 s the seat tests' listing is shared for.
+    const real = Date.now;
+    Date.now = () => real() + 20_000;
+    let listings = 0;
+    globalThis.fetch = async (_url, init) => {
+      const call = JSON.parse(String(init?.body));
+      assert.equal(call.method, "getProgramAccounts");
+      // The read retries a 5xx twice before giving up.
+      if (++listings <= 3) return new Response("down", { status: 500 });
+      return Response.json(result(call, []));
+    };
+    const down = await request(matches, "GET", "/api/matches");
+    assert.equal(down.status, 503);
+    assert.equal(JSON.parse(down.body).next, "Repeat this GET.");
+    const up = await request(matches, "GET", "/api/matches");
+    assert.equal(up.status, 200, up.body);
+    assert.deepEqual(JSON.parse(up.body), []);
+    Date.now = real;
+  } finally {
+    process.stderr.write = quiet;
+  }
+});
+
+test("8: a trailing slash names the same action; an oversized header is refused in JSON", () => {
+  const req = (url: string) => ({ url, headers: {} }) as unknown as Request;
+  assert.equal(pathParam(req("/api/act/wait/"), "action", "/api/act/"), "wait");
+  assert.equal(pathParam(req("/api/act/wait"), "action", "/api/act/"), "wait");
+  assert.throws(() => pathParam(req("/api/act/wa%20it"), "action", "/api/act/"), /Use POST \/api\/act\/<action>/);
+  let written = "";
+  clientErrorReply(Object.assign(new Error("overflow"), { code: "HPE_HEADER_OVERFLOW" }),
+    { writable: true, end(data: string) { written = data; }, destroy() {} });
+  const [head, body] = written.split("\r\n\r\n");
+  assert.match(head, /^HTTP\/1\.1 431 /);
+  assert.match(head, /Content-Type: application\/json/);
+  assert.match(JSON.parse(body).error, /headers are too large/);
 });
 
 test("cold replay survives a slow first read and resolves sparse parent clocks in one range", async () => {
