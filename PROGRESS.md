@@ -109,3 +109,23 @@ the old rules. Upgrade the program before redeploying the relay. Details and dep
   adviser step in 1.2–4.6 s, rounds took 6.0–8.8 s, a live order's reason and signature reached the world view); a
   demo match played all 12 rounds and replays to its state hash (`6cRzD1GF91bGUoZVdLNqe1`); the stream and normal
   watch pages loaded with no console errors and no failed requests.
+
+## Tue Dec 15, 2026: a wait on an open turn no longer stalls the round
+
+- **Byte Arena reported** (Mon Dec 14, 11:29 PM IST) that its agent "Fox2" got stuck again, in match
+  `F4ZsNxMDaoT5v8TWyHj7k2`. On chain: the realm joined at 11:26:37 PM, its advisers built one farm at 11:27:00 PM,
+  and nothing else from that seat landed in the round. The relay's request logs for that night were already gone, so
+  the agent's exact calls are not known.
+- **Reproduced on the live relay:** `follow_counsel` on repeat plays normally (three rounds in 25 s). After one
+  adviser step, four `wait` calls in a row each held about 7.3 s and returned the same view with no `error`; the
+  round would only have moved on the 5-minute clock. That is the one call the relay accepted while doing nothing.
+- **Change (relay only):** while a seat is alive and its turn is open, each recognized action takes a step on chain
+  or ends the turn (`pick_realm` and `abdicate` aside). `wait` on an open turn has the advisers take one step and
+  says so in `error` and `carriedOut`; `follow_counsel` ends the turn when the plan is a lone `wait`, every step is
+  refused locally, or only grave decisions remain. `strict: true` keeps the old hold. Every agent view carries
+  `next`, the one call that makes sense now.
+- **Verified:** `cd app && npm test` — 75 passed. `scripts/check-idle-turn.mjs` through a local relay on devnet,
+  five passing runs of three rounds each (rounds 1 and 2 with only `wait`, round 3 with only `follow_counsel`;
+  rounds took 6.1–12.1 s). An earlier run failed on the script's own lobby loop, since fixed: a lobby `wait` that
+  arrives as the first turn opens is answered with an adviser step. `scripts/check-refusal-fallback.mjs` still
+  passes. Not deployed yet.
