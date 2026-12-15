@@ -12,17 +12,29 @@ interface Entry {
   lastTransform: string;
   lastVis: string;
   lastZ: string;
+  /** Kept inside the stream's safe area (left 70% x top 80% of the window) when the stream layout is on. */
+  clamp: boolean;
+  half: { w: number; h: number } | null;
 }
+
+const SAFE_W = 0.7;
+const SAFE_H = 0.8;
+const SAFE_GAP = 6;
 
 export class LabelLayer {
   readonly root: HTMLDivElement;
   private entries = new Map<string, Entry>();
   private readonly v = new THREE.Vector3();
+  private safe = false;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement("div");
     this.root.className = "map-labels";
     parent.appendChild(this.root);
+  }
+
+  setSafeArea(on: boolean): void {
+    this.safe = on;
   }
 
   has(key: string): boolean {
@@ -42,6 +54,7 @@ export class LabelLayer {
     key: string,
     anchor: THREE.Vector3,
     build: () => HTMLElement,
+    opts: { clamp?: boolean } = {},
   ): HTMLElement {
     const existing = this.entries.get(key);
     if (existing) {
@@ -64,6 +77,8 @@ export class LabelLayer {
       lastTransform: "",
       lastVis: "",
       lastZ: "",
+      clamp: opts.clamp ?? false,
+      half: null,
     });
     return el;
   }
@@ -101,6 +116,7 @@ export class LabelLayer {
     height: number,
     now: number,
   ): void {
+    let bounds: { right: number; bottom: number } | null = null;
     for (const [key, e] of this.entries) {
       if (e.fadeAt !== null && now >= e.fadeAt) {
         e.fadeAt = null;
@@ -112,12 +128,20 @@ export class LabelLayer {
         continue;
       }
       this.v.copy(e.anchor).project(camera);
-      const off =
+      let off =
         this.v.z > 1 ||
         this.v.x < -1.2 ||
         this.v.x > 1.2 ||
         this.v.y < -1.2 ||
         this.v.y > 1.3;
+      let x = ((this.v.x + 1) / 2) * width;
+      let y = ((1 - this.v.y) / 2) * height;
+      if (!off && this.safe) {
+        bounds ??= this.safeBounds();
+        // Labels whose centre is under Byte's avatar or subtitles would show only as torn edges: hide them.
+        if (e.clamp) [x, y] = clampTo(e, x, y, bounds);
+        else off = x > bounds.right || y > bounds.bottom;
+      }
       if (off) {
         if (e.lastVis !== "hidden") {
           e.lastVis = "hidden";
@@ -125,8 +149,6 @@ export class LabelLayer {
         }
         continue;
       }
-      const x = ((this.v.x + 1) / 2) * width;
-      const y = ((1 - this.v.y) / 2) * height;
       if (e.lastVis !== "") {
         e.lastVis = "";
         e.el.style.visibility = "";
@@ -144,6 +166,12 @@ export class LabelLayer {
     }
   }
 
+  /** The safe area's right and bottom edges in this layer's own coordinates. */
+  private safeBounds(): { right: number; bottom: number } {
+    const r = this.root.getBoundingClientRect();
+    return { right: SAFE_W * window.innerWidth - r.left, bottom: SAFE_H * window.innerHeight - r.top };
+  }
+
   clear(): void {
     this.entries.forEach((e) => e.el.remove());
     this.entries.clear();
@@ -153,6 +181,14 @@ export class LabelLayer {
     this.clear();
     this.root.remove();
   }
+}
+
+/** Labels are centred on their point, so the clamp keeps half the label's size from each edge. */
+function clampTo(e: Entry, x: number, y: number, b: { right: number; bottom: number }): [number, number] {
+  if (!e.half && e.el.offsetWidth > 0) e.half = { w: e.el.offsetWidth / 2, h: e.el.offsetHeight / 2 };
+  const hw = (e.half?.w ?? 0) + SAFE_GAP;
+  const hh = (e.half?.h ?? 0) + SAFE_GAP;
+  return [Math.max(hw, Math.min(x, b.right - hw)), Math.max(hh, Math.min(y, b.bottom - hh))];
 }
 
 export function el(tag: string, className: string, text?: string): HTMLElement {

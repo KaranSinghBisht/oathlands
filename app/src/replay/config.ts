@@ -4,7 +4,8 @@
 import type { LocalConfig } from "./driver";
 
 const LOCAL_ID = /^local-(\d{1,9})$/i;
-const DEMO_ID = /^demo(?:-(\d))?/i;
+// Anchored: a real match ID is base58 and never contains "-", so "demo" alone or "demo-…" cannot collide with one.
+const DEMO_ID = /^demo(?:-(\d)?[\w-]*)?$/i;
 
 function hash(text: string): number {
   let h = 2166136261;

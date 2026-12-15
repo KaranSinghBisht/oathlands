@@ -1,11 +1,11 @@
 // Follow-camera easing. The pan scale matches CameraRig's drag, so the safe-area shift and a pointer drag
-// are the same frame: +x moves the picture left, +z moves it up.
+// are the same frame: +x moves the picture left, +z moves it up. How long a shot is held is the director's
+// business (director.ts), on a wall clock; this only moves the camera.
 
 import * as THREE from "three";
 
 export const CAMERA_TILT = THREE.MathUtils.degToRad(52);
 const EASE_MS = 800;
-const HOLD_MS = 3000;
 const STEER_MS = 4500;
 
 /** Moves the look point so a focus at canvas centre lands in the left 70% × top 80%. */
@@ -40,7 +40,6 @@ export class FollowCam {
   private elapsed = 0;
   private last = 0;
   private rejoin = 0;
-  private holdSent = false;
   private frozen = false;
   private haveFrame = false;
   private easeFrom = new THREE.Vector3();
@@ -49,11 +48,6 @@ export class FollowCam {
   private shotDist = 20;
   private frame = new THREE.Vector3();
   private frameDist = 20;
-  private onHold: () => void = () => {};
-
-  setHold(fn: () => void): void {
-    this.onHold = fn;
-  }
 
   /** True when the caller should fit the overview again. */
   setStream(on: boolean): boolean {
@@ -80,7 +74,6 @@ export class FollowCam {
     this.shot.set(x, 0, z);
     this.shotDist = dist;
     this.snap(from, fromDist);
-    this.holdSent = false;
     this.rejoin = 0;
     this.mode = "shot";
   }
@@ -95,9 +88,10 @@ export class FollowCam {
     return dragging || now - this.steeredAt < STEER_MS;
   }
 
-  /** Writes this frame's focus into `out` and returns the distance. May call the hold handler. */
+  /** Writes this frame's focus into `out` and returns the distance. */
   step(now: number, dragging: boolean, reduced: boolean, target: THREE.Vector3, distance: number, out: THREE.Vector3): number {
-    const dt = this.last === 0 ? 0 : Math.min(250, now - this.last);
+    // Wall-clock steps: at a low frame rate the ease finishes on time in bigger jumps instead of running long.
+    const dt = this.last === 0 ? 0 : Math.max(0, now - this.last);
     this.last = now;
     if (this.steering(now, dragging)) return this.freeze(target, distance, out);
     this.unfreeze(target, distance, reduced);
@@ -134,12 +128,7 @@ export class FollowCam {
     const dur = reduced ? 0 : EASE_MS;
     this.elapsed += dt;
     const k = dur === 0 ? 1 : Math.min(1, this.elapsed / dur);
-    const dist = this.blend(this.shot, this.shotDist, smooth(k), target, out);
-    if (!this.holdSent && this.elapsed >= dur + HOLD_MS) {
-      this.holdSent = true;
-      this.onHold();
-    }
-    return dist;
+    return this.blend(this.shot, this.shotDist, smooth(k), target, out);
   }
 
   private stepFrame(dt: number, reduced: boolean, target: THREE.Vector3, distance: number, out: THREE.Vector3): number {

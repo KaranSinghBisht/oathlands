@@ -4,6 +4,7 @@
 import { cleanText } from "../data/sanitize";
 import type { GameEvent, Stock, WorldView } from "../data/types";
 import { TECH_UNLOCK } from "../strings";
+import { announcementOf, type Announcement } from "./announce";
 
 export const RESOURCE_KEYS = [
   "grain",
@@ -14,17 +15,30 @@ export const RESOURCE_KEYS = [
 ] as const;
 export type ResourceKey = (typeof RESOURCE_KEYS)[number];
 
-const SKIP = new Set(["explored", "turn_ended", "round_advanced"]);
-const BIG = new Set([
-  "battle_won",
-  "battle_lost",
-  "city_founded",
+// The victory card covers the end of a match, so `match_won` is not a shot.
+const SKIP = new Set(["explored", "turn_ended", "round_advanced", "match_won"]);
+/** Moments of any realm that are never dropped from the follow queue and always carry their banner. */
+const MAJOR = new Set([
   "city_captured",
+  "realm_eliminated",
   "war_declared",
   "treaty_signed",
   "oath_broken",
-  "first_contact",
+  "alliance_renounced",
+  "silenced",
+  "abdicated",
 ]);
+/** Kept ahead of other realms' routine shots when the queue has to drop something. */
+const NOTABLE = new Set(["first_contact", "age_advanced"]);
+/** Other realms' events worth a shot at all; the rest of what they do is not followed. */
+const FOLLOWED = new Set([...MAJOR, ...NOTABLE, "battle_won", "battle_lost", "city_founded"]);
+
+/** 0: never dropped (also any of the followed realm's own). 1: dropped only after 2. 2: other realms' routine. */
+export type ShotTier = 0 | 1 | 2;
+
+function tierOf(kind: string): ShotTier {
+  return MAJOR.has(kind) ? 0 : NOTABLE.has(kind) ? 1 : 2;
+}
 
 const LEARNED = /learned ([A-Z][^.]*)/;
 const BOUGHT = /bought (\d{1,4}) (grain|timber|iron|gold|lore) at market/i;
@@ -47,6 +61,22 @@ export interface FollowShot {
   why: string | null;
   note: string | null;
   legs: ParcelLeg[];
+  /** The acting realm's name, so merged orders can drop it from every clause after the first. */
+  actor: string;
+  /** Anything louder than a routine order (a founding, battle, contact, age or any major moment) gets its own caption. */
+  big: boolean;
+  /** How hard the follow queue holds on to this shot when the followed realm is not the actor. */
+  tier: ShotTier;
+  /** The banner that plays with this shot, built from the event so it never depends on the feed still holding it. */
+  banner: Announcement | null;
+  /** Which world view the event first appeared in; only one view's orders are merged together. */
+  batch: number;
+  /** Every event this caption covers; more than one when several orders were merged into it. */
+  seqs: number[];
+  /** Tiles the camera keeps in view: the acted tile and both ends of any goods in flight. */
+  frame: string[];
+  /** The single shots a merged caption was built from. */
+  parts?: FollowShot[];
 }
 
 export function capitalTile(world: WorldView, seat: number): string | null {
@@ -67,7 +97,15 @@ export function landIds(world: WorldView, seat: number): string[] {
 
 export function wantsFollow(e: GameEvent, seat: number): boolean {
   if (SKIP.has(e.kind) || e.seat === null) return false;
-  return e.seat === seat || BIG.has(e.kind);
+  return e.seat === seat || FOLLOWED.has(e.kind);
+}
+
+/** Where the camera goes. A fallen realm has no city left, so it looks at the city whose capture ended it. */
+function shotTile(e: GameEvent & { seat: number }, world: WorldView): string | null {
+  const own = e.tile ?? capitalTile(world, e.seat);
+  if (own) return own;
+  const lost = world.events.filter((x) => x.kind === "city_captured" && x.other === e.seat && x.tile).at(-1);
+  return lost?.tile ?? (e.other !== null ? capitalTile(world, e.other) : null);
 }
 
 export function techPlate(text: string): string | null {
@@ -125,11 +163,11 @@ function paidLeg(
   stall: string,
 ): ParcelLeg | null {
   if (!prev || !next) return null;
-  for (const key of RESOURCE_KEYS) {
-    if (key === got || next[key] - prev[key] !== -2 * n) continue;
-    return { resource: key, amount: -2 * n, from: city, to: stall };
-  }
-  return null;
+  // The event does not name what was paid. Read it from the stock only when exactly one other resource fell by the
+  // price; if two fell (a recruit in the same poll, say), either could be the payment, so none is drawn.
+  const fell = RESOURCE_KEYS.filter((key) => key !== got && next[key] < prev[key]);
+  if (fell.length !== 1 || next[fell[0]] - prev[fell[0]] !== -2 * n) return null;
+  return { resource: fell[0], amount: -2 * n, from: city, to: stall };
 }
 
 function tributeLegs(
@@ -169,10 +207,11 @@ export function shotsFrom(
   world: WorldView,
   seat: number,
   prev: Map<number, Stock>,
+  batch = 0,
 ): FollowShot[] {
   const out: FollowShot[] = [];
   for (const e of events) {
-    const shot = shotOf(e, world, seat, prev);
+    const shot = shotOf(e, world, seat, prev, batch);
     if (shot) out.push(shot);
   }
   return out;
@@ -183,14 +222,16 @@ function shotOf(
   world: WorldView,
   seat: number,
   prev: Map<number, Stock>,
+  batch: number,
 ): FollowShot | null {
   if (!wantsFollow(e, seat) || e.seat === null) return null;
-  const tile = e.tile ?? capitalTile(world, e.seat);
+  const tile = shotTile({ ...e, seat: e.seat }, world);
   if (!tile) return null;
   const extra = cueNote(e, world, prev.get(e.seat));
   const realm = world.realms.find((r) => r.seat === e.seat)?.realm ?? "";
   const researched = e.kind === "researched" ? researchCaption(realm, e.text) : null;
   const text = researched ?? cleanText(e.text, 180);
+  const ends = extra.legs.flatMap((l) => [l.from, l.to]);
   return {
     id: `shot-${e.seq}`,
     seq: e.seq,
@@ -200,6 +241,13 @@ function shotOf(
     why: e.why ? cleanText(e.why, 140) : null,
     note: extra.note,
     legs: extra.legs,
+    actor: realm,
+    big: FOLLOWED.has(e.kind),
+    tier: tierOf(e.kind),
+    banner: announcementOf(world, e, 0),
+    batch,
+    seqs: [e.seq],
+    frame: [...new Set([tile, ...ends])],
   };
 }
 

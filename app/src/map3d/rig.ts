@@ -86,10 +86,6 @@ export class CameraRig {
     if (was && !on) this.nudgeUntil = 0;
   }
 
-  setHoldHandler(fn: () => void): void {
-    this.follow.setHold(fn);
-  }
-
   setFrame(x: number, z: number, dist: number): void {
     this.follow.setFrame(x, z, dist);
   }

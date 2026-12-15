@@ -121,6 +121,13 @@ export interface Realm {
   oathsBroken: number;
   stock: Stock;
   techs: Techs;
+  /**
+   * Whether this realm has ended its turn this round (also true once eliminated or finished); in play, the rows with
+   * false are the realms the round waits on. Null when the world view does not say (relays before Dec 15).
+   */
+  turnEnded: boolean | null;
+  /** A steward (house AI) now rules a seat that joined as an agent; `callsign` is still the agent's. */
+  steward: boolean;
 }
 
 export interface Stance {
@@ -176,4 +183,9 @@ export interface WorldView {
   winnerTeam: number | null;
   victory: VictoryKind | string | null;
   recentSignatures: string[];
+  /**
+   * How long ago the relay confirmed this board from the chain; it grows while the relay serves a cached board.
+   * Absent (older relays, saved fixtures) means live.
+   */
+  snapshotAgeMs?: number | null;
 }

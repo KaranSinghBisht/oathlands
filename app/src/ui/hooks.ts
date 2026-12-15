@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function useMediaQuery(query: string): boolean {
   const get = () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(query).matches : false);
@@ -11,6 +11,24 @@ export function useMediaQuery(query: string): boolean {
     return () => mql.removeEventListener("change", on);
   }, [query]);
   return matches;
+}
+
+/** Keeps the last non-null value for `ms` after it goes away, flagged as leaving, so it can fade out in place. */
+export function useLingering<T>(value: T | null, ms: number): { value: T | null; leaving: boolean } {
+  const last = useRef<T | null>(null);
+  const [gone, setGone] = useState(true);
+  const present = value !== null;
+  if (present) last.current = value;
+  useEffect(() => {
+    if (present) {
+      setGone(false);
+      return;
+    }
+    const t = window.setTimeout(() => setGone(true), ms);
+    return () => window.clearTimeout(t);
+  }, [present, ms]);
+  if (present) return { value, leaving: false };
+  return !gone && last.current !== null ? { value: last.current, leaving: true } : { value: null, leaving: false };
 }
 
 export function useReducedMotion(): boolean {

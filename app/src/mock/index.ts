@@ -81,6 +81,8 @@ function realmsOf(s: MState): WorldView["realms"] {
     oathsBroken: r.oathsBroken,
     stock: { ...r.stock },
     techs: { ...r.techs },
+    turnEnded: null,
+    steward: false,
   }));
 }
 

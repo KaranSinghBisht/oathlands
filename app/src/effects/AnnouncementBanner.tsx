@@ -1,5 +1,7 @@
 // Shows announcements one at a time across the top of the map. Betrayals and wars jump the queue, a long queue plays
 // faster, and anything left waiting too long is dropped so the banner never lags the map. One clock drives it all.
+// While the follow camera runs, a banner belongs to the shot for its own event (`pinned`), and nothing else is shown
+// over a caption (`hold`), so the banner and the caption always describe the same moment.
 
 import { useEffect, useState } from "react";
 import type { WorldView } from "../data/types";
@@ -19,9 +21,15 @@ interface Slot {
   shown: ReadonlySet<string>;
 }
 
-function advance(prev: Slot, items: Announcement[], now: number): Slot {
+interface Gate {
+  hold: boolean;
+  skip: ((a: Announcement) => boolean) | undefined;
+}
+
+function advance(prev: Slot, items: Announcement[], now: number, gate: Gate): Slot {
+  if (gate.hold) return prev.current ? { ...prev, current: null } : prev;
   const queue = items
-    .filter((a) => !prev.shown.has(a.id) && a.at <= now && now - a.at < STALE_MS)
+    .filter((a) => !prev.shown.has(a.id) && a.at <= now && now - a.at < STALE_MS && !gate.skip?.(a))
     .sort((a, b) => PRIORITY[a.tone] - PRIORITY[b.tone] || a.at - b.at);
   const hold = queue.length > 0 ? FAST_TICKS : SHOW_TICKS;
   if (prev.current && prev.ticks < hold) return { ...prev, ticks: prev.ticks + 1 };
@@ -30,16 +38,28 @@ function advance(prev: Slot, items: Announcement[], now: number): Slot {
   return { current: next, ticks: 0, shown: new Set(prev.shown).add(next.id) };
 }
 
-export function AnnouncementBanner({ items, world }: { items: Announcement[]; world: WorldView }) {
+interface Props {
+  items: Announcement[];
+  world: WorldView;
+  /** The banner of the follow shot on screen; shown for as long as that shot is. */
+  pinned?: Announcement | null;
+  /** A caption about something else is on screen: start nothing, and take down what is showing. */
+  hold?: boolean;
+  /** Announcements that only ever show with their own follow shot. */
+  skip?: (a: Announcement) => boolean;
+}
+
+export function AnnouncementBanner({ items, world, pinned = null, hold = false, skip }: Props) {
   const [slot, setSlot] = useState<Slot>({ current: null, ticks: 0, shown: new Set() });
 
   useEffect(() => {
     if (items.length === 0 && slot.current === null) return;
-    const id = window.setInterval(() => setSlot((prev) => advance(prev, items, performance.now())), TICK_MS);
+    const gate = { hold: hold || pinned !== null, skip };
+    const id = window.setInterval(() => setSlot((prev) => advance(prev, items, performance.now(), gate)), TICK_MS);
     return () => window.clearInterval(id);
-  }, [items, slot.current]);
+  }, [items, slot.current, hold, pinned, skip]);
 
-  const current = slot.current;
+  const current = pinned ?? slot.current;
   if (!current) return null;
   const realm = (seat: number | null) => world.realms.find((r) => r.seat === seat);
   const a = realm(current.seat);

@@ -13,7 +13,7 @@ import { ReplayClient } from "../replay/client";
 import { initialSpeed, localConfig } from "../replay/config";
 import { isFixtureName, loadFixture } from "./fixtures";
 import { normalizeWorld } from "./normalize";
-import { NotFoundError, POLL_MS, TIMEOUT_MS, describeError, fetchWorld } from "./relay";
+import { NotFoundError, POLL_MS, START_GRACE_MS, STALE_SNAPSHOT_MS, TIMEOUT_MS, describeError, fetchWorld } from "./relay";
 import type { WorldView } from "./types";
 
 export { POLL_MS, apiBase } from "./relay";
@@ -52,10 +52,15 @@ export interface ChainReplay {
 
 export interface WorldFeed {
   world: WorldView | null;
-  /** Set when there is no state at all to show. */
+  /** Set when there is no state at all to show. A relay match stays quiet about failures for its first minute. */
   error: string | null;
   notFound: boolean;
+  /** The last poll failed while an older world is on screen. */
   reconnecting: boolean;
+  /** The board on screen is not live: polls fail, or the relay serves a cached board (`snapshotAgeMs`). */
+  stale: boolean;
+  /** performance.now() at which the board on screen was confirmed from the chain. */
+  freshAt: number;
   source: SourceKind;
   /** performance.now() of the last good update. */
   receivedAt: number;
@@ -147,14 +152,14 @@ function startSource(spec: SourceSpec, sink: Sink, client: { current: ReplayClie
   };
 }
 
-const EMPTY = { world: null, error: null, notFound: false, reconnecting: false, receivedAt: 0, intervalMs: POLL_MS };
+const EMPTY = { world: null, error: null, notFound: false, reconnecting: false, receivedAt: 0, freshAt: 0, intervalMs: POLL_MS };
 
 export function useWorld(spec: SourceSpec): WorldFeed {
   const key = JSON.stringify(spec);
   const specRef = useRef(spec);
   specRef.current = spec;
   const client = useRef<ReplayClient | null>(null);
-  const [state, setState] = useState<Omit<WorldFeed, "source" | "replay">>(EMPTY);
+  const [state, setState] = useState<Omit<WorldFeed, "source" | "replay" | "stale">>(EMPTY);
   const [speed, setSpeedState] = useState(spec.kind === "local" ? spec.speed : 1);
   const [paused, setPausedState] = useState(false);
   const [finished, setFinished] = useState(false);
@@ -162,16 +167,24 @@ export function useWorld(spec: SourceSpec): WorldFeed {
   useEffect(() => {
     setState(EMPTY);
     setFinished(false);
+    const quietUntil = specRef.current.kind === "relay" ? performance.now() + START_GRACE_MS : 0;
     const sink: Sink = {
-      world: (world, intervalMs) =>
-        setState({ world, error: null, notFound: false, reconnecting: false, receivedAt: performance.now(), intervalMs }),
+      world: (world, intervalMs) => {
+        const now = performance.now();
+        setState({ world, error: null, notFound: false, reconnecting: false, receivedAt: now, freshAt: now - (world.snapshotAgeMs ?? 0), intervalMs });
+      },
       fail: (err) =>
-        setState((prev) => ({
-          ...prev,
-          reconnecting: prev.world !== null,
-          error: prev.world ? null : describeError(err),
-          notFound: prev.world === null && err instanceof NotFoundError,
-        })),
+        setState((prev) => {
+          if (prev.world) return prev.reconnecting ? prev : { ...prev, reconnecting: true };
+          // A match is not on chain yet in the moments after it is created: 404 and 5xx are expected then.
+          const early = performance.now() < quietUntil;
+          return {
+            ...prev,
+            reconnecting: false,
+            error: early ? null : describeError(err),
+            notFound: !early && err instanceof NotFoundError,
+          };
+        }),
       done: () => setFinished(true),
     };
     return startSource(specRef.current, sink, client);
@@ -189,5 +202,6 @@ export function useWorld(spec: SourceSpec): WorldFeed {
     () => (spec.kind === "local" ? { speed, paused, finished, setSpeed, setPaused } : null),
     [spec.kind, speed, paused, finished, setSpeed, setPaused],
   );
-  return { ...state, source: spec.kind, replay };
+  const stale = state.reconnecting || (state.world?.snapshotAgeMs ?? 0) > STALE_SNAPSHOT_MS;
+  return { ...state, stale, source: spec.kind, replay };
 }

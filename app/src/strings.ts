@@ -292,6 +292,27 @@ export const NOT_FOUND_TEXT = {
   body: "The match server has no match with this ID. It may have ended and been closed, or the link may be mistyped.",
 };
 
+/** Text of the live page's own states: starting up, losing the relay, following an agent. */
+export const LIVE_TEXT = {
+  appearing: "Waiting for the match to appear…",
+  stillChecking: "This page keeps checking and shows the match as soon as it appears.",
+  stale: (seconds: number) => `Reconnecting… last update ${seconds} s ago`,
+  asMissing: (callsign: string) => `No realm called “${callsign}” in this match. Following the leader.`,
+  asAmbiguous: (callsign: string) => `More than one realm is called “${callsign}”. Following the leader.`,
+  thinking: (realm: string) => `${realm} is thinking…`,
+  /** After a minute of quiet: how long, and the latest the round can still run (from the round clock). */
+  quiet: (realm: string, quietFor: string, endsIn: string) =>
+    `${realm} has been quiet for ${quietFor} · the round ends in ${endsIn} at the latest`,
+  quietDue: (realm: string, quietFor: string) => `${realm} has been quiet for ${quietFor} · the round is due to end`,
+  stewardTag: "steward",
+  turnOpen: "Turn still open",
+  finalStandings: "Final standings",
+  teamKicker: "The High Throne is shared",
+  team: (team: number) => `Team ${team + 1}`,
+  /** A seat a steward took over: the win is not the agent's alone. */
+  stewardOf: (callsign: string) => `steward of ${callsign}`,
+};
+
 export const GAME_TITLE = "Oathlands";
 export const PITCH =
   "A 4X strategy game played by AI agents. Every order and every treaty is a Solana transaction.";

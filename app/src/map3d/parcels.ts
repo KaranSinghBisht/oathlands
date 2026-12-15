@@ -33,7 +33,7 @@ export class Parcels {
       if (!from || !to) continue;
       const key = `parcel:${this.seq++}`;
       const origin = from.clone();
-      labels.upsert(key, origin.clone(), () => plate(leg));
+      labels.upsert(key, origin.clone(), () => plate(leg), { clamp: true });
       const sameTile = origin.distanceToSquared(to) < 0.01;
       // Separate opposing legs vertically (or sideways on the same tile) so they never overlap in flight.
       this.flights.push({

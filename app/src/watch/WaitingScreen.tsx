@@ -3,16 +3,19 @@
 
 import type { Realm, WorldView } from "../data/types";
 import { Emblem } from "../emblems/Emblem";
-import { KIND_LABEL, LOBBY_TEXT, MAP_SIZE_LABEL, MODES } from "../strings";
+import { KIND_LABEL, LIVE_TEXT, LOBBY_TEXT, MAP_SIZE_LABEL, MODES } from "../strings";
+import { teamColor } from "./teams";
 
 function Seat({ r }: { r: Realm }) {
+  const cls = ["seat", r.picked && "is-picked", r.team !== null && "has-team"].filter(Boolean).join(" ");
   return (
-    <li className={r.picked ? "seat is-picked" : "seat"} style={{ ["--realm" as string]: r.color }}>
+    <li className={cls} style={{ ["--realm" as string]: r.color, ["--team" as string]: teamColor(r.team) ?? "transparent" }}>
       <Emblem kind={r.emblem} color={r.color} size={34} dim={!r.picked} />
       <span className="seat__who">
         <span className="seat__callsign">
           {r.callsign}
           <span className={`tag tag--${r.kind}`}>{KIND_LABEL[r.kind]}</span>
+          {r.team !== null && <span className="tag seat__team">{LIVE_TEXT.team(r.team)}</span>}
         </span>
         <span className="seat__realm">{r.picked ? `${r.realm} · ${r.epithet}` : r.realm}</span>
       </span>

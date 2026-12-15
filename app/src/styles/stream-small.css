@@ -1,0 +1,224 @@
+/* Compact stream layout, below about 900 x 540 (`is-small`, set in WatchPage.tsx). At 854 x 480 or 640 x 360 the
+   safe area is a few hundred pixels across, so every overlay shrinks and the map keeps the middle of it. */
+
+.watch.is-stream.is-small .stream-top {
+  top: 6px;
+  left: 8px;
+  right: calc(30vw + 8px);
+  gap: 4px;
+}
+.watch.is-stream.is-small .stream-top__bar,
+.watch.is-stream.is-small .stream-standings,
+.watch.is-stream.is-small .stream-top__buttons {
+  gap: 4px;
+}
+.watch.is-stream.is-small .stream-standings li {
+  height: 24px;
+  gap: 3px;
+  padding: 0 5px 0 3px;
+  border-radius: 6px;
+}
+.watch.is-stream.is-small .stream-standings .emblem {
+  width: 16px !important;
+  height: 16px !important;
+}
+.watch.is-stream.is-small .stream-standings__rank,
+.watch.is-stream.is-small .stream-standings__renown {
+  font-size: 11px;
+}
+.watch.is-stream.is-small .steward-tag {
+  padding: 0 2px;
+  font-size: 7px;
+}
+.watch.is-stream.is-small .stream-standings .is-open::after {
+  width: 5px;
+  height: 5px;
+}
+.watch.is-stream.is-small .follow-chip,
+.watch.is-stream.is-small .final-btn {
+  height: 24px;
+  min-height: 0;
+  padding: 0 8px 0 6px;
+  gap: 5px;
+  font-size: 11px;
+}
+.watch.is-stream.is-small .follow-chip {
+  max-width: 100%;
+}
+.watch.is-stream.is-small .follow-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.watch.is-stream.is-small .follow-chip .emblem {
+  width: 14px !important;
+  height: 14px !important;
+}
+.watch.is-stream.is-small .stock-strip {
+  gap: 6px;
+  padding: 2px 8px;
+}
+.watch.is-stream.is-small .stock-strip li {
+  gap: 2px;
+  font-size: 11px;
+}
+.watch.is-stream.is-small .stock-strip .ico {
+  font-size: 12px;
+}
+.watch.is-stream.is-small .stock-strip__d {
+  font-size: 9px;
+}
+.watch.is-stream.is-small .as-note {
+  padding: 2px 6px;
+  font-size: 10px;
+}
+
+.watch.is-stream.is-small .stream-foot {
+  left: 8px;
+  bottom: calc(20vh + 6px);
+  width: calc(70vw - 16px);
+  gap: 4px;
+}
+.watch.is-stream.is-small .action-cap {
+  gap: 7px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 8px;
+}
+.watch.is-stream.is-small .action-cap .emblem {
+  width: 22px !important;
+  height: 22px !important;
+}
+.watch.is-stream.is-small .action-cap__what {
+  font-size: 12px;
+}
+/* Three lines of reason at most here; the full reason shows at any larger size. */
+.watch.is-stream.is-small .action-cap__why {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 11px;
+}
+.watch.is-stream.is-small .stream-foot .announce {
+  gap: 8px;
+  padding: 3px 8px;
+  border-width: 8px;
+}
+.watch.is-stream.is-small .stream-foot .announce__title {
+  font-size: 13px;
+}
+.watch.is-stream.is-small .stream-foot .announce__sub {
+  margin-top: 1px;
+  font-size: 10px;
+}
+.watch.is-stream.is-small .stream-foot .announce .emblem {
+  width: 20px !important;
+  height: 20px !important;
+}
+.watch.is-stream.is-small .thinking-line {
+  gap: 5px;
+  padding: 2px 10px 2px 3px;
+  font-size: 11px;
+}
+.watch.is-stream.is-small .thinking-line .emblem {
+  width: 16px !important;
+  height: 16px !important;
+}
+.watch.is-stream.is-small .lbl-market {
+  padding: 1px 5px 1px 2px;
+  font-size: 9px;
+}
+.watch.is-stream.is-small .lbl-parcel {
+  padding: 2px 6px 2px 3px;
+  font-size: 13px;
+}
+.watch.is-stream.is-small .hud:has(.stale-note) .hud__brand {
+  display: none;
+}
+.watch.is-stream.is-small .stale-note {
+  font-size: 10px;
+}
+
+/* The lobby card becomes a seat list: callsign, tag and emblem, two or three to a row. */
+.watch.is-stream.is-small .waiting {
+  padding: 6px calc(30vw + 6px) calc(20vh + 6px) 6px;
+}
+.watch.is-stream.is-small .waiting__card {
+  padding: 6px 10px 8px;
+  border-width: 8px;
+}
+.watch.is-stream.is-small .waiting__kicker {
+  font-size: 9px;
+}
+.watch.is-stream.is-small .waiting__title {
+  margin: 2px 0 4px;
+  font-size: 15px;
+}
+.watch.is-stream.is-small .waiting__count {
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+.watch.is-stream.is-small .waiting__seats {
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  gap: 4px;
+}
+.watch.is-stream.is-small .seat {
+  gap: 4px;
+  padding: 2px 5px;
+}
+.watch.is-stream.is-small .seat.is-picked {
+  border-left-width: 3px;
+}
+.watch.is-stream.is-small .seat .emblem {
+  width: 18px !important;
+  height: 18px !important;
+}
+.watch.is-stream.is-small .seat__callsign {
+  gap: 3px;
+  font-size: 11px;
+}
+.watch.is-stream.is-small .seat__callsign .tag {
+  padding: 0 3px;
+  font-size: 8px;
+}
+.watch.is-stream.is-small .seat__realm,
+.watch.is-stream.is-small .waiting__quill {
+  display: none;
+}
+
+/* The victory card keeps the winner, the standings and both buttons; the ornaments go. */
+.watch.is-stream.is-small .victory__card {
+  padding: 6px 12px;
+  border-width: 10px;
+}
+.watch.is-stream.is-small .victory__realm {
+  font-size: 24px;
+}
+.watch.is-stream.is-small .victory__who {
+  margin-top: 2px;
+  font-size: 12px;
+}
+.watch.is-stream.is-small .victory__kind {
+  margin: 4px 0;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+.watch.is-stream.is-small .victory__podium {
+  margin-bottom: 6px;
+}
+.watch.is-stream.is-small .victory__podium li {
+  padding: 1px 6px;
+  font-size: 12px;
+}
+.watch.is-stream.is-small .victory__podium .emblem {
+  width: 16px !important;
+  height: 16px !important;
+}
+.watch.is-stream.is-small .victory__team li {
+  font-size: 12px;
+}
+.watch.is-stream.is-small .victory .btn {
+  min-height: 0;
+  padding: 4px 12px;
+  font-size: 12px;
+}

@@ -1,6 +1,6 @@
 import type { Realm } from "../data/types";
 import { Emblem } from "../emblems/Emblem";
-import { AGE_NUMERALS, AGES, KIND_LABEL } from "../strings";
+import { AGE_NUMERALS, AGES, KIND_LABEL, LIVE_TEXT } from "../strings";
 import { Icon } from "../ui/icons";
 
 interface Props {
@@ -19,7 +19,7 @@ function Row({ r, leader, highlight }: { r: Realm; leader: boolean; highlight: b
       <span className="standing__who">
         <span className="standing__realm">{r.realm}</span>
         <span className="standing__callsign">
-          {r.callsign}
+          {r.steward ? LIVE_TEXT.stewardOf(r.callsign) : r.callsign}
           <span className={`tag tag--${r.kind}`}>{KIND_LABEL[r.kind]}</span>
         </span>
       </span>

@@ -18,6 +18,19 @@ export interface Feed {
   cracks: { a: number; b: number; at: number }[];
 }
 
+/** A reason or signature the relay matched on a later poll replaces the chronicle line that lacked it. */
+function withLateDetails(chronicle: GameEvent[], events: GameEvent[]): GameEvent[] {
+  const latest = new Map(events.map((e) => [e.seq, e]));
+  let changed = false;
+  const out = chronicle.map((e) => {
+    const now = latest.get(e.seq);
+    if (!now || ((e.why || !now.why) && (e.signature || !now.signature))) return e;
+    changed = true;
+    return now;
+  });
+  return changed ? out : chronicle;
+}
+
 const EMPTY: Feed = {
   chronicle: [],
   cues: [],
@@ -66,7 +79,7 @@ export function useFeed(
       const added = (prevSeq === null ? world.events : fresh).filter(
         (e) => !known.has(e.seq),
       );
-      const chronicle = [...added.slice().reverse(), ...prev.chronicle].slice(
+      const chronicle = [...added.slice().reverse(), ...withLateDetails(prev.chronicle, world.events)].slice(
         0,
         CHRONICLE_MAX,
       );

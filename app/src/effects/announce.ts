@@ -1,6 +1,6 @@
-// The loud moments get a banner across the top of the map: first contact, treaties, wars, broken oaths, a capital
-// falling, a new age, a renounced alliance, an abdication and a realm's end. Sentences come from the engine
-// (crates/wasm/src/events.rs); numbers are read from them where the event carries no field for them.
+// The loud moments get a banner across the top of the map: first contact, treaties, wars, broken oaths, a city
+// falling, a new age, a renounced alliance, an abdication or a steward taking over, and a realm's end. Sentences come
+// from the engine (crates/wasm/src/events.rs); numbers are read from them where the event carries no field for them.
 
 import type { GameEvent, WorldView } from "../data/types";
 import { AGES } from "../strings";
@@ -10,6 +10,8 @@ export type Tone = "gold" | "blood" | "ink" | "sky";
 
 export interface Announcement {
   id: string;
+  /** The event it announces. */
+  seq: number;
   at: number;
   tone: Tone;
   title: string;
@@ -18,7 +20,7 @@ export interface Announcement {
   other: number | null;
 }
 
-type Headline = Omit<Announcement, "id" | "at" | "seat" | "other">;
+type Headline = Omit<Announcement, "id" | "seq" | "at" | "seat" | "other">;
 
 function nameOf(world: WorldView, seat: number | null): string {
   if (seat === null) return "A realm";
@@ -34,11 +36,16 @@ function treatyHeadline(world: WorldView, e: GameEvent, a: string, b: string): H
   return { tone: "sky", title: `${a} and ${b} swear a truce`, sub: `Sworn${until}. Breaking it costs Renown.` };
 }
 
-function captureHeadline(world: WorldView, e: GameEvent, a: string, b: string): Headline | null {
+const CAPTURED = /captured (.+?) \(/;
+
+function captureHeadline(world: WorldView, e: GameEvent, a: string, b: string): Headline {
   const delta = renownDelta(e.text);
   const city = world.cities.find((c) => c.tile === e.tile);
-  if (!(delta !== null && delta >= 15) && !city?.capital) return null;
-  return { tone: "blood", title: `The capital of ${b} falls`, sub: `${city?.name ?? "It"} is taken by ${a}` };
+  const name = city?.name ?? CAPTURED.exec(e.text)?.[1] ?? null;
+  if ((delta !== null && delta >= 15) || city?.capital) {
+    return { tone: "blood", title: `The capital of ${b} falls`, sub: `${name ?? "It"} is taken by ${a}` };
+  }
+  return { tone: "blood", title: `${a} takes ${name ?? "a city"}`, sub: `from ${b}` };
 }
 
 function oathHeadline(e: GameEvent, a: string, b: string): Headline {
@@ -75,9 +82,17 @@ function headline(world: WorldView, e: GameEvent): Headline | null {
       return { tone: "blood", title: `${a} is no more`, sub: "Its last city has fallen" };
     case "abdicated":
       return { tone: "ink", title: `${a} abdicates`, sub: "A steward plays on in its name" };
+    case "silenced":
+      return { tone: "ink", title: `${a}'s ruler falls silent`, sub: "A steward rules in their name" };
     default:
       return null;
   }
+}
+
+/** The banner for one event, or null when the event is not a loud one. */
+export function announcementOf(world: WorldView, e: GameEvent, at: number): Announcement | null {
+  const h = headline(world, e);
+  return h ? { ...h, id: `ann-${e.seq}`, seq: e.seq, at, seat: e.seat, other: e.other } : null;
 }
 
 export function announcementsFor(events: GameEvent[], world: WorldView, now: number, spreadMs: number): Announcement[] {
@@ -87,6 +102,7 @@ export function announcementsFor(events: GameEvent[], world: WorldView, now: num
   return loud.map(({ e, h }, i) => ({
     ...h,
     id: `ann-${e.seq}`,
+    seq: e.seq,
     at: now + (loud.length > 1 ? (i * spreadMs) / loud.length : 0),
     seat: e.seat,
     other: e.other,

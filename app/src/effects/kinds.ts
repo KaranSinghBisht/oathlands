@@ -60,8 +60,9 @@ const KINDS: Record<string, Treatment> = {
   realm_eliminated: { cue: "eliminated", chronicle: "loud", blood: true },
   round_advanced: { cue: null, chronicle: "divider" },
   match_won: { cue: null, chronicle: "loud" },
-  abdicated: { cue: null, chronicle: "normal" },
+  abdicated: { cue: null, chronicle: "loud" },
   turn_ended: { cue: null, chronicle: "hidden" },
+  silenced: { cue: null, chronicle: "loud" },
 };
 
 const UNKNOWN: Treatment = { cue: null, chronicle: "normal" };

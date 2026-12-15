@@ -135,7 +135,26 @@ function normRealm(r: Obj): Realm | null {
       gold: cleanInt(stock.gold), lore: cleanInt(stock.lore),
     },
     techs: { war: cleanInt(techs.war), crown: cleanInt(techs.crown), coin: cleanInt(techs.coin), lore: cleanInt(techs.lore) },
+    turnEnded: typeof r.turnEnded === "boolean" ? r.turnEnded : null,
+    steward: r.steward === true,
   };
+}
+
+/**
+ * Relays before Dec 15 rank a winning team's members 1 and 2, which reads as if one of them lost; there every member
+ * ranks first and everyone else after them in their existing order. Newer views rank finished matches themselves
+ * (credited winners share 1; fallen or steward-run seats follow the finishers) and carry `turnEnded` on every row,
+ * which marks them: their ranks are kept as they are.
+ */
+function shareTeamRanks(realms: Realm[], phase: Phase, winnerTeam: number | null): Realm[] {
+  if (phase !== "finished" || winnerTeam === null) return realms;
+  if (realms.some((r) => r.turnEnded !== null)) return realms;
+  const winners = realms.filter((r) => r.team === winnerTeam);
+  if (winners.length === 0) return realms;
+  const rest = realms.filter((r) => r.team !== winnerTeam).sort((a, b) => a.rank - b.rank || a.seat - b.seat);
+  const rank = new Map<number, number>(winners.map((r) => [r.seat, 1]));
+  rest.forEach((r, i) => rank.set(r.seat, winners.length + i + 1));
+  return realms.map((r) => ({ ...r, rank: rank.get(r.seat) ?? r.rank }));
 }
 
 function normStance(s: Obj): Stance | null {
@@ -193,10 +212,12 @@ export function normalizeWorld(raw: unknown): WorldView {
   const cols = Math.min(25, Math.max(1, cleanInt((raw.map as Obj).cols, 15)));
   const rows = Math.min(40, Math.max(1, cleanInt((raw.map as Obj).rows, 11)));
   const tiles = compact(arr(raw.tiles), normTile).filter((t) => t.col < cols && t.row < rows);
+  const phase = oneOf(raw.phase, PHASES, "playing");
+  const winnerTeam = seatOrNull(raw.winnerTeam);
   return {
     matchId: cleanText(raw.matchId, 64),
     programId: cleanText(raw.programId, 64),
-    phase: oneOf(raw.phase, PHASES, "playing"),
+    phase,
     mode: raw.mode === "banners" ? "banners" : "crown",
     round: cleanInt(raw.round),
     roundsTotal: cleanInt(raw.roundsTotal),
@@ -205,13 +226,14 @@ export function normalizeWorld(raw: unknown): WorldView {
     tiles,
     cities: compact(arr(raw.cities), normCity),
     armies: compact(arr(raw.armies), normArmy),
-    realms: compact(arr(raw.realms), normRealm),
+    realms: shareTeamRanks(compact(arr(raw.realms), normRealm), phase, winnerTeam),
     stances: compact(arr(raw.stances), normStance),
     offers: compact(arr(raw.offers), normOffer),
     events: dedupe(compact(arr(raw.events), normEvent).sort((a, b) => a.seq - b.seq)),
     winner: normWinner(raw.winner),
-    winnerTeam: seatOrNull(raw.winnerTeam),
+    winnerTeam,
     victory: raw.victory == null ? null : cleanText(raw.victory, 16),
+    snapshotAgeMs: typeof raw.snapshotAgeMs === "number" && raw.snapshotAgeMs >= 0 ? cleanInt(raw.snapshotAgeMs) : null,
     recentSignatures: Array.isArray(raw.recentSignatures)
       ? raw.recentSignatures.map(cleanSignature).filter((s): s is string => s !== null).slice(0, 8)
       : [],

@@ -11,19 +11,14 @@
 .watch.is-stream .hud__tx {
   display: none;
 }
-.watch.is-stream .announce {
-  top: 104px;
-  right: 30vw;
-  max-width: min(640px, calc(70vw - 36px));
-}
 .watch.is-stream .replaybar {
   left: 35%;
   bottom: calc(18vh + 12px);
   width: min(560px, calc(70vw - 36px));
 }
-.watch.is-stream .final-btn,
 .watch.is-stream .flat-note {
   right: calc(30vw + 12px);
+  bottom: calc(20vh + 12px);
 }
 
 .stream-top {
@@ -48,13 +43,42 @@
 }
 .stream-top .stream-standings,
 .stream-top .follow-chip,
-.stream-top .stock-strip {
+.stream-top .stock-strip,
+.stream-top .final-btn {
   position: static;
   translate: none;
   pointer-events: auto;
 }
-.stream-top .follow-chip {
+.stream-top__buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
+  min-width: 0;
+}
+.as-note {
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(58, 20, 12, 0.9);
+  border: 1px solid rgba(224, 120, 90, 0.75);
+  color: var(--parch-0);
+  font-size: 13px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* The outage notice sits beside the round: the right of the header is under Byte's avatar. */
+.stale-note {
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.ring.is-stale {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.ring.is-stale .ring__fill {
+  stroke: #8a929c;
 }
 @media (max-width: 1380px) {
   .watch.is-stream .hud .chip__long {
@@ -121,6 +145,25 @@
 }
 .stream-standings .is-you {
   box-shadow: 0 0 0 1px var(--gilt);
+}
+/* The round waits on these realms: their turn is still open. */
+.stream-standings .is-open {
+  border-style: dashed;
+}
+.stream-standings .is-open::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-left: 1px;
+  border-radius: 50%;
+  background: #ffe9a8;
+  box-shadow: 0 0 6px rgba(255, 220, 140, 0.8);
+  animation: turn-open 1.4s ease-in-out infinite;
+}
+@keyframes turn-open {
+  50% {
+    opacity: 0.45;
+  }
 }
 .stream-standings__rank,
 .stream-standings__renown {
@@ -203,11 +246,33 @@
 .watch:not(.is-stream) .watch__map:has(.replaybar, .speed) .action-cap {
   bottom: 92px;
 }
-.watch.is-stream .action-cap {
+/* Banner, "thinking" line and caption, stacked from the bottom of the safe area so they never cover each other. */
+.stream-foot {
+  position: absolute;
+  z-index: 6;
   left: 16px;
+  bottom: calc(20vh + 12px);
+  width: min(640px, calc(70vw - 32px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+.stream-foot > .announce,
+.stream-foot > .action-cap,
+.stream-foot > .thinking-line {
+  position: static;
   translate: none;
-  bottom: calc(18vh + 28px);
-  max-width: min(560px, calc(70vw - 36px));
+  margin: 0;
+  max-width: 100%;
+}
+.stream-foot > .action-cap {
+  max-width: min(560px, 100%);
+}
+.action-cap__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .action-cap__what {
   font-family: var(--font-title);
@@ -222,10 +287,63 @@
   color: #d9ccb0;
 }
 
+.thinking-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px 5px 7px;
+  border-radius: 999px;
+  background: rgba(10, 13, 18, 0.86);
+  border: 1px solid color-mix(in srgb, var(--realm) 60%, transparent);
+  color: var(--parch-0);
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 15px;
+  animation: fade-in 0.6s ease both;
+}
+.thinking-line.is-leaving {
+  animation: thinking-out 0.45s ease forwards;
+}
+@keyframes thinking-out {
+  to {
+    opacity: 0;
+  }
+}
+/* A seat a steward runs: on the follow chip and its standings chip. */
+.steward-tag {
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(217, 180, 104, 0.6);
+  background: rgba(217, 180, 104, 0.18);
+  color: var(--gilt-hi);
+  font-family: var(--font-text);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* Teams: a bar in the team's colour under each standings chip. */
+.stream-standings li.has-team {
+  box-shadow: inset 0 -3px 0 var(--team);
+}
+.stream-standings li.has-team.is-you {
+  box-shadow: 0 0 0 1px var(--gilt), inset 0 -3px 0 var(--team);
+}
+.watch:not(.is-stream) .thinking-line {
+  position: absolute;
+  z-index: 6;
+  right: 16px;
+  bottom: 16px;
+}
+.watch:not(.is-stream) .watch__map:has(.replaybar, .speed) .thinking-line {
+  bottom: 92px;
+}
+
+/* Above every phase, the victory card included. */
 .safe-debug {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 60;
   pointer-events: none;
 }
 .safe-debug__avatar {

@@ -1,0 +1,161 @@
+/* Full cards in stream layout (lobby, map generation, victory, waiting and error states). Each is centred in Byte's
+   safe area, the left 70% x top 80% of the frame, and shrinks to fit it rather than scroll past it. */
+
+.watch.is-stream .waiting {
+  padding: 12px calc(30vw + 12px) calc(20vh + 12px) 12px;
+  overflow: hidden;
+}
+.watch.is-stream .waiting__card {
+  width: min(640px, 100%);
+  max-height: 100%;
+  padding: 18px 24px 16px;
+  border-width: 16px;
+  overflow: hidden;
+}
+.watch.is-stream .waiting__title {
+  margin: 4px 0 6px;
+  font-size: clamp(18px, 2.1vw, 30px);
+}
+.watch.is-stream .waiting__body {
+  margin-bottom: 10px;
+  font-size: 15px;
+}
+.watch.is-stream .waiting__count {
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+.watch.is-stream .waiting__seats {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px;
+}
+.watch.is-stream .seat {
+  padding: 5px 8px;
+  gap: 8px;
+}
+.watch.is-stream .seat .emblem {
+  width: 28px !important;
+  height: 28px !important;
+}
+.watch.is-stream .seat__callsign {
+  font-size: 14px;
+}
+.watch.is-stream .seat__realm {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.watch.is-stream .waiting__quill {
+  margin-top: 10px;
+}
+/* The start rules are the longest text on the card; on a short frame the seats matter more. */
+@media (max-height: 860px) {
+  .watch.is-stream .waiting__body {
+    display: none;
+  }
+}
+
+.watch.is-stream .victory {
+  padding: 8px calc(30vw + 8px) calc(20vh + 8px) 8px;
+}
+.watch.is-stream .victory__card {
+  width: min(560px, 100%);
+  max-height: 100%;
+}
+@media (max-height: 860px) {
+  .watch.is-stream .victory__card {
+    padding: 16px 28px 14px;
+  }
+  .watch.is-stream .victory__emblem {
+    margin: 8px 0 4px;
+  }
+  .watch.is-stream .victory__emblem .emblem {
+    width: 64px !important;
+    height: 64px !important;
+  }
+  .watch.is-stream .victory__realm {
+    font-size: clamp(26px, 4vw, 44px);
+  }
+  .watch.is-stream .victory__kind {
+    margin: 8px 0 10px;
+  }
+  .watch.is-stream .victory__podium {
+    margin-bottom: 10px;
+  }
+}
+@media (max-height: 640px) {
+  .watch.is-stream .victory__emblem,
+  .watch.is-stream .victory__epithet,
+  .watch.is-stream .victory__kicker {
+    display: none;
+  }
+}
+
+.watch--empty.is-stream {
+  padding: 12px calc(30vw + 12px) calc(20vh + 12px) 12px;
+}
+.watch--empty.is-stream .loading-card {
+  max-width: min(440px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+}
+.loading-card__note {
+  font-size: 14px !important;
+  color: var(--ink-2);
+}
+@media (max-width: 899px), (max-height: 539px) {
+  .watch--empty.is-stream .loading-card {
+    padding: 10px 14px;
+    border-width: 10px;
+  }
+  .watch--empty.is-stream .loading-card__title {
+    font-size: 18px;
+    margin-bottom: 4px;
+  }
+  .watch--empty.is-stream .loading-card p {
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  .watch--empty.is-stream .loading-card__note {
+    font-size: 12px !important;
+  }
+  .watch--empty.is-stream .btn {
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+}
+
+/* Teams in the lobby: a bar and a tag in the team's colour. */
+.seat.has-team {
+  box-shadow: inset 0 -3px 0 var(--team);
+}
+.seat__team {
+  border-color: var(--team);
+  color: var(--ink-0);
+  background: color-mix(in srgb, var(--team) 35%, transparent);
+}
+.victory__podium li.has-team {
+  box-shadow: inset 4px 0 0 var(--team);
+}
+
+/* A team victory names the team and lists every member. */
+.victory__emblem--team {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+.victory__team {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.victory__team li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+}

@@ -3,6 +3,7 @@ import { shortSig } from "../data/sanitize";
 import type { WorldView } from "../data/types";
 import type { SourceKind } from "../data/useWorld";
 import { EXPLORER_TX, GAME_TITLE, MODES, SOURCE_CHIP, TX_CAPTION } from "../strings";
+import { StaleNotice } from "./StaleNotice";
 
 function useCountdown(seconds: number, receivedAt: number, round: number, active: boolean): { left: number; total: number } {
   const [now, setNow] = useState(() => performance.now());
@@ -19,14 +20,14 @@ function useCountdown(seconds: number, receivedAt: number, round: number, active
   return { left, total: Math.max(1, totals.current.get(round) ?? seconds) };
 }
 
-function CountdownRing({ left, total }: { left: number; total: number }) {
+function CountdownRing({ left, total, stale }: { left: number; total: number; stale: boolean }) {
   const r = 15;
   const c = 2 * Math.PI * r;
   const frac = Math.min(1, left / total);
   return (
-    <svg className="ring" viewBox="0 0 40 40" aria-hidden>
+    <svg className={stale ? "ring is-stale" : "ring"} viewBox="0 0 40 40" aria-hidden>
       <circle cx="20" cy="20" r={r} className="ring__track" />
-      <circle cx="20" cy="20" r={r} className={left < 10 ? "ring__fill is-low" : "ring__fill"} strokeDasharray={c} strokeDashoffset={c * (1 - frac)} transform="rotate(-90 20 20)" />
+      <circle cx="20" cy="20" r={r} className={left < 10 && !stale ? "ring__fill is-low" : "ring__fill"} strokeDasharray={c} strokeDashoffset={c * (1 - frac)} transform="rotate(-90 20 20)" />
       <text x="20" y="24.5" className="ring__text">{Math.ceil(left)}</text>
     </svg>
   );
@@ -35,8 +36,13 @@ function CountdownRing({ left, total }: { left: number; total: number }) {
 interface Props {
   world: WorldView;
   receivedAt: number;
-  reconnecting: boolean;
+  /** Polls fail or the relay serves a cached board: the clock stops and the notice says how old the board is. */
+  stale: boolean;
+  /** When the board on screen was confirmed from the chain. */
+  freshAt: number;
   source: SourceKind;
+  /** Stream layout hides the right of the header, so the outage notice sits beside the round instead. */
+  stream: boolean;
 }
 
 function RoundText({ world }: { world: WorldView }) {
@@ -52,9 +58,14 @@ function RoundText({ world }: { world: WorldView }) {
   );
 }
 
-export function Header({ world, receivedAt, reconnecting, source }: Props) {
+export function Header({ world, receivedAt, stale, freshAt, source, stream }: Props) {
   const showRing = world.phase === "playing" && source === "relay";
-  const { left, total } = useCountdown(world.roundEndsInSeconds, receivedAt, world.round, showRing);
+  // The clock stops while the data is stale: counting down a round the page cannot see would look live. A cached
+  // board still arrives with a fresh countdown, so the last live value is what stays on screen.
+  const live = useCountdown(world.roundEndsInSeconds, receivedAt, world.round, showRing && !stale);
+  const held = useRef(live);
+  if (!stale) held.current = live;
+  const { left, total } = stale ? held.current : live;
   const sig = world.recentSignatures[0] ?? null;
   const chip = SOURCE_CHIP[source];
   return (
@@ -70,11 +81,12 @@ export function Header({ world, receivedAt, reconnecting, source }: Props) {
         </span>
       )}
       <div className="hud__round">
-        {showRing && <CountdownRing left={left} total={total} />}
+        {showRing && <CountdownRing left={left} total={total} stale={stale} />}
         <RoundText world={world} />
+        {stream && stale && <StaleNotice className="chip chip--warn stale-note" since={freshAt} />}
       </div>
       <div className="hud__tx">
-        {reconnecting && <span className="chip chip--warn">Reconnecting…</span>}
+        {!stream && stale && <StaleNotice className="chip chip--warn" since={freshAt} />}
         {sig ? (
           <a href={EXPLORER_TX(sig)} target="_blank" rel="noreferrer noopener" className="hud__sig">
             <span className="hud__sig-label">{source === "chain" ? "This step's transaction" : "Latest transaction"}</span>
